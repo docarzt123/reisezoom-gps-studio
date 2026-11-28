@@ -95,6 +95,7 @@ from core import fitmeta as cfitmeta   # 10.11.2026 — Drohnenflug im Video-Ass
 from core import medienexport as cmedex
 from core import oeffnen_mit as coeffnen
 from core import entwickeln as cent   # 08.10.2026 — Fotos/Clips exportieren (oben importiert, damit es ins Paket kommt)
+from core import pisten as cpisten   # 28.11.2026 — Pisten und Lifte aus OpenStreetMap
 from core import schonend as cschonend   # 13.10.2026 — Einlesen/Inhaltssuche auf Hintergrund-Stufe des Systems
 from core import tempo as ctempo   # 08.09.2026 — Tempo-Kurve (Raffung, Halte, Abschnitte)
 from core import imports as cimports  # v0.9.282: universelle Track-Import-Schicht
@@ -190,7 +191,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.866"
+APP_VERSION = "0.9.867"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -613,6 +614,7 @@ except Exception:
 cphotos.set_cache_dir(APP_SUPPORT / "photo_thumb_cache")
 cent.RAW_SPEICHER = APP_SUPPORT / "photo_thumb_cache" / "raw"     # 09.10.2026 — entwickelte RAWs fürs Bearbeiten
 cclips.CACHE_DIR = APP_SUPPORT / "clip_cache"   # 02.10.2026 — Standbilder + Einzelbilder der Videoclips
+cpisten.CACHE_DIR = APP_SUPPORT / "pisten_cache"   # 28.11.2026 — Pisten und Lifte je 0,1°-Feld (30 Tage)
 
 
 _FP_SPERRE = threading.Lock()
@@ -683,6 +685,7 @@ DEFAULT_SETTINGS = {
     "dk_key": "", "fi_key": "", "linz_key": "",
     "map_style_default": "free_satellite",   # Werkseinstellung für Karten ohne eigene Wahl
     "tile_cache_mb": 2048,         # Kachel-Zwischenspeicher des Renders (0 = aus)
+    "tile_cache_ort": "",          # 28.11.2026 — eigener Speicherort des Kachel-Zwischenspeichers (leer = App-Ordner)
     # 07.09.2026 (Marc, Masca 2: «ruckelt in der Vorschau») — Vorschau-Qualität: voll | flott | schnell.
     # Wirkt NUR auf die Vorschau im Fenster (Kacheldichte, Pixelmaßstab, Geländenetz), nie auf Video/Standbild.
     "preview_quality": "voll",
@@ -1641,14 +1644,50 @@ def _active_maptiler_key() -> str:
     return key if len(key) >= 8 else ""
 
 
-def _sync_tile_cache_settings() -> None:
-    """Kachel-Zwischenspeicher des Renders an die Einstellungen koppeln."""
+def _aufgeloest_gleich(a, b) -> bool:
     try:
-        mb = int(_load_settings().get("tile_cache_mb", 2048) or 0)
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return False
+
+
+KACHEL_ORDNER_NAME = "GPS-Studio-Kachelspeicher"   # 28.11.2026 — Unterordner im gewählten Speicherort
+_TILE_CACHE_FEHLT = ""     # gewählter Speicherort nicht erreichbar (Platte ab) → ohne Zwischenspeicher weiter
+_TILE_CACHE_FEHLT_GEMELDET = ""
+
+
+def _sync_tile_cache_settings() -> None:
+    """Kachel-Zwischenspeicher des Renders an die Einstellungen koppeln.
+
+    28.11.2026 (Marc: „sollten wir nicht eine einstellung bauen, dass man das in den einstellungen einstellen kann?“ —
+    die interne Platte des Mac mini lief voll): `tile_cache_ort` = eigener Ordner (leer = App-Ordner). Ist er nicht
+    erreichbar (externe Platte nicht angesteckt), läuft die App OHNE Zwischenspeicher weiter (Kacheln aus dem Netz)
+    und legt nichts heimlich intern an — sonst liefe die interne Platte unbemerkt wieder voll. Läuft bei jeder
+    Kachel-Anfrage (core/tileproxy), merkt also von selbst, wenn die Platte wieder da ist."""
+    global _TILE_CACHE_FEHLT, _TILE_CACHE_FEHLT_GEMELDET
+    s = _load_settings()
+    try:
+        mb = int(s.get("tile_cache_mb", 2048) or 0)
     except (TypeError, ValueError):
         mb = 2048
     canim.TILE_CACHE_MAX_MB = mb
-    canim.TILE_CACHE_DIR = (APP_SUPPORT / "_tilecache") if mb > 0 else None
+    ort = str(s.get("tile_cache_ort") or "").strip()
+    if mb <= 0:
+        canim.TILE_CACHE_DIR, _TILE_CACHE_FEHLT = None, ""
+        return
+    if not ort:
+        canim.TILE_CACHE_DIR, _TILE_CACHE_FEHLT = APP_SUPPORT / "_tilecache", ""
+        return
+    p = Path(ort)
+    if p.is_dir():
+        if canim.TILE_CACHE_DIR != p:
+            _ds.bereich_anmelden("kachelspeicher", p)   # Dateischutz: Kacheln schreiben/aufräumen nur dort
+        canim.TILE_CACHE_DIR, _TILE_CACHE_FEHLT, _TILE_CACHE_FEHLT_GEMELDET = p, "", ""
+    else:
+        canim.TILE_CACHE_DIR, _TILE_CACHE_FEHLT = None, ort
+        if _TILE_CACHE_FEHLT_GEMELDET != ort:
+            _TILE_CACHE_FEHLT_GEMELDET = ort
+            log.warning("[kachelspeicher] Speicherort nicht erreichbar (%s) — Kacheln ohne Zwischenspeicher aus dem Netz", ort)
 
 
 # ── Lokaler Media-HTTP-Server (v0.9.160) ──────────────────────────────────────
@@ -1715,8 +1754,10 @@ class _MediaRequestHandler(_httpserver.BaseHTTPRequestHandler):
             _sync_region_keys()   # 18.09.2026: Schlüssel-Regionen (Weiche setzt {key} beim Abruf ein)
             _farbe = ctileproxy.farbe_aus_pfad(self.path)   # 25.10.2026 — Farbkorrektur je Kachel (statt Leinwand-Ebene)
             _schaerfe = ctileproxy.schaerfe_aus_pfad(self.path)   # 26.10.2026 — Luftbild nachschärfen je Kachel
-            if _farbe > 0 or _schaerfe > 0:
-                status, ctype, body = ctileproxy.fetch_tile_farbe(*req, _farbe, cache_dir=canim.TILE_CACHE_DIR, schaerfe=_schaerfe)
+            _schnee = ctileproxy.schnee_aus_pfad(self.path)   # 28.11.2026 — Winter: Schnee ab Höhe (core/schnee.py)
+            if _farbe > 0 or _schaerfe > 0 or _schnee > 0:
+                status, ctype, body = ctileproxy.fetch_tile_farbe(*req, _farbe, cache_dir=canim.TILE_CACHE_DIR, schaerfe=_schaerfe,
+                                                                  schnee=_schnee)
             else:
                 status, ctype, body = ctileproxy.fetch_tile(*req, cache_dir=canim.TILE_CACHE_DIR)
             self.send_response(status)
@@ -2142,8 +2183,56 @@ class Api:
 
     def tile_cache_info(self) -> dict:
         _sync_tile_cache_settings()
+        ort = str(_load_settings().get("tile_cache_ort") or "").strip()
         return {"bytes": canim.tile_cache_size_bytes(), "max_mb": canim.TILE_CACHE_MAX_MB,
-                "dir": str(canim.TILE_CACHE_DIR or "")}
+                "dir": str(canim.TILE_CACHE_DIR or ""), "ort": ort, "standard": not ort,
+                "standard_dir": str(APP_SUPPORT / "_tilecache"), "fehlt": _TILE_CACHE_FEHLT}
+
+    @_nur_einmal("kachel_cache")
+    def tile_cache_ort_setzen(self, ziel: str = "", mitnehmen: bool = True) -> dict:
+        """28.11.2026 — Speicherort des Kachel-Zwischenspeichers ändern. `ziel` = vom Nutzer gewählter Ordner (darin
+        entsteht „GPS-Studio-Kachelspeicher“), leer = zurück in den App-Ordner. `mitnehmen`: vorhandene Kacheln
+        verschieben (sonst fängt der neue Ort leer an, der alte wird geleert — so bleibt kein Doppel liegen)."""
+        try:
+            _sync_tile_cache_settings()
+            alt = canim.TILE_CACHE_DIR
+            if ziel:
+                z = Path(ziel).expanduser()
+                neu = z if z.name == KACHEL_ORDNER_NAME else z / KACHEL_ORDNER_NAME
+            else:
+                neu = APP_SUPPORT / "_tilecache"
+            try:
+                neu.mkdir(parents=True, exist_ok=True)
+                probe = neu / ".schreibprobe"
+                probe.write_bytes(b"ok")
+                probe.unlink()   # dateischutz-ok: eben selbst angelegte Schreibprobe im gewählten Kachelordner
+            except OSError as e:
+                return {"ok": False, "error": "nicht_beschreibbar", "detail": str(e)}
+            if ziel:
+                _ds.bereich_anmelden("kachelspeicher", neu)
+            verschoben = 0
+            if alt and Path(alt).is_dir() and not _aufgeloest_gleich(alt, neu):
+                for f in list(Path(alt).rglob("*.bin")):
+                    rel = f.relative_to(alt)
+                    try:
+                        if mitnehmen:
+                            (neu / rel).parent.mkdir(parents=True, exist_ok=True)
+                            _ds.verschieben(f, neu / rel, "kachelspeicher_umzug", art=_ds.ART_CACHE)
+                            verschoben += 1
+                        else:
+                            _ds.loeschen(f, "kachelspeicher_umzug", art=_ds.ART_CACHE)
+                    except OSError as e:
+                        log.warning("[kachelspeicher] %s: %s", rel, e)
+            with _SETTINGS_LOCK:
+                s = _load_settings()
+                s["tile_cache_ort"] = str(neu) if ziel else ""
+                _save_settings(s)
+            _sync_tile_cache_settings()
+            log.info("[kachelspeicher] Speicherort %s → %s (%d Kacheln mitgenommen)", alt, neu, verschoben)
+            return {"ok": True, "dir": str(neu), "verschoben": verschoben, "bytes": canim.tile_cache_size_bytes()}
+        except Exception as e:  # noqa: BLE001
+            log.exception("tile_cache_ort_setzen")
+            return {"ok": False, "error": str(e)}
 
     @_nur_einmal("kachel_cache")
     def tile_cache_clear(self) -> dict:
@@ -10826,6 +10915,7 @@ class Api:
             map_bri=float(params.get("map_bri", 0) or 0), map_hue=float(params.get("map_hue", 0) or 0),
             map_sharp=float(params.get("map_sharp", 0) or 0),
             ortho_grade=float(params.get("ortho_grade", 0) or 0),   # 25.10.2026 — Farbkorrektur je Kachel
+            ortho_schnee=float(params.get("ortho_schnee", 0) or 0),   # 28.11.2026 — Winter: Schnee ab Höhe je Kachel
             ortho_relief=float(params.get("ortho_relief", 0) or 0), map_haze=float(params.get("map_haze", 0) or 0),
             attrib_mode=str(params.get("attrib_mode", "voll") or "voll"), attrib_link=str(params.get("attrib_link", "") or ""),
             stars_enabled=bool(params.get("stars_enabled", True)), stars_twinkle=bool(params.get("stars_twinkle", True)),
@@ -14408,6 +14498,15 @@ class Api:
         except Exception as e:
             log.error("gpxinspect_append_track: %s\n%s", e, traceback.format_exc())
             return {"ok": False, "error": str(e)}
+
+    def pisten_laden(self, coords: list) -> dict:
+        """28.11.2026 — Pisten und Lifte aus OpenStreetMap rund um den Track (core/pisten: Overpass, je 0,1°-Feld
+        im App-Ordner gespeichert). `coords` = [[lon, lat], …], vom Animator auf ≤ 3000 Punkte ausgedünnt."""
+        try:
+            return cpisten.laden(list(coords or []))
+        except Exception as e:  # noqa: BLE001
+            log.exception("pisten_laden")
+            return {"ok": False, "fehler": str(e), "features": []}
 
     def dem_hoehen(self, points: list, z: int = 13) -> dict:
         """08.09.2026 — Geländehöhen (m) je [lng, lat] aus AWS-Terrarium-Kacheln FESTER Stufe

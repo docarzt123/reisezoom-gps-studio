@@ -220,6 +220,9 @@ _WARTE_BILD_JS = """async () => {
       try { m.on('idle', on); } catch (_) { r(); } setTimeout(on, 5000); });
   }
   if (window.__rzClipWarte) { try { await window.__rzClipWarte(); } catch (_) {} }   // 02.10.2026 — Clip-Einzelbild geladen?
+  if (window.__rzPistenWarte) {   // 28.11.2026 — Pisten & Lifte: Daten da und gezeichnet? (nur das erste Bild wartet)
+    try { if (!(await window.__rzPistenWarte()) || !fertig()) await new Promise((r) => { let d = false; const on = () => { if (d) return; d = true; try { m.off('idle', on); } catch (_) {} r(); };
+                                                     try { m.on('idle', on); } catch (_) { r(); } setTimeout(on, 3000); }); } catch (_) {} }
   if (window.__rzGebaeudeWarte) {   // 03.10.2026 — 3D-Häuser: Dachfarben der sichtbaren Häuser da? Dann neu zeichnen lassen
     try { await window.__rzGebaeudeWarte();
           if (!fertig()) await new Promise((r) => { let d = false; const on = () => { if (d) return; d = true; try { m.off('idle', on); } catch (_) {} r(); };

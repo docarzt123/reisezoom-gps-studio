@@ -872,6 +872,18 @@ def farbe_aus_pfad(path: str) -> float:
     return 0.0
 
 
+def schnee_aus_pfad(path: str) -> float:
+    """`…?w=1500` → 1500.0 (Winter: Schnee ab dieser Höhe in m, core/schnee.py; 28.11.2026), sonst 0."""
+    _, _, q = path.partition("?")
+    for teil in q.split("&"):
+        if teil.startswith("w="):
+            try:
+                return max(0.0, min(9000.0, float(teil[2:])))
+            except ValueError:
+                return 0.0
+    return 0.0
+
+
 def schaerfe_aus_pfad(path: str) -> float:
     """`…?s=100` → 100.0 (Nachschärfen in %, 100 = Stärke 1,0; 26.10.2026), sonst 0."""
     _, _, q = path.partition("?")
@@ -885,15 +897,18 @@ def schaerfe_aus_pfad(path: str) -> float:
 
 
 def fetch_tile_farbe(region_id: str, z: int, x: int, y: int, transparent: bool, prozent: float,
-                     cache_dir: Optional[Path], timeout: float = 30.0, schaerfe: float = 0.0) -> tuple[int, str, bytes]:
+                     cache_dir: Optional[Path], timeout: float = 30.0, schaerfe: float = 0.0,
+                     schnee: float = 0.0) -> tuple[int, str, bytes]:
     """Wie `fetch_tile`, Bild-Kacheln mit Farbkorrektur `prozent` (25.10.2026, statt der Leinwand-Ebene, die auf
     Apple-Grafik jedes Bild ausbremste). Ergebnis eigener Eintrag im Zwischenspeicher; Ersatz-Kacheln, Gelände und
     Schatten bleiben unverändert."""
     st, ct, body = fetch_tile(region_id, z, x, y, transparent, cache_dir, timeout)
-    if ((prozent <= 0 and schaerfe <= 0) or st != 200 or not (ct or "").startswith("image/") or ist_ersatz(body)
+    if ((prozent <= 0 and schaerfe <= 0 and schnee <= 0) or st != 200 or not (ct or "").startswith("image/") or ist_ersatz(body)
             or region_id in (SCHATTEN_ID, ms.TERRAIN_AWS_PROXY_ID, ms.TERRAIN_AWS_ROH_PROXY_ID)):
         return st, ct, body
     sch = f":s{schaerfe:g}" if schaerfe > 0 else ""   # 26.10.2026 — Nachschärfen eigener Eintrag
+    from . import schnee as _schnee
+    sch += f":w{schnee:g}{_schnee.VERSION}" if schnee > 0 else ""   # 28.11.2026 — Winter (Schnee ab Höhe) eigener Eintrag
     cp = cache_path(Path(cache_dir), f"farbe:{FARB_VERSION}:{prozent:g}{sch}:{region_id}/{z}/{x}/{y}/{int(bool(transparent))}") if cache_dir else None
     if cp is not None and cache_fresh(cp):
         try:
@@ -903,7 +918,13 @@ def fetch_tile_farbe(region_id: str, z: int, x: int, y: int, transparent: bool, 
         except (OSError, ValueError):
             pass
     from . import farbkorrektur
-    body2, ct2 = farbkorrektur.kachel(body, ct, prozent, schaerfe)
+    body2, ct2 = body, ct
+    if schnee > 0:   # zuerst der Schnee (rechnet mit den Original-Helligkeiten), danach Farbe/Schärfe
+        try:
+            body2, ct2 = _schnee.kachel(body2, ct2, z, x, y, schnee, cache_dir)
+        except Exception as e:  # noqa: BLE001 — Kachel lieber ohne Schnee als gar nicht
+            _log.warning("Schnee %s/%d/%d/%d: %s", region_id, z, x, y, e)
+    body2, ct2 = farbkorrektur.kachel(body2, ct2, prozent, schaerfe)
     if cp is not None and body2 is not body:
         try:
             cp.parent.mkdir(parents=True, exist_ok=True)

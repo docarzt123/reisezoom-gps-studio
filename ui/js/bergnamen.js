@@ -198,13 +198,17 @@
       }
       // Halo nach Einstellung (Deckkraft 0–100 %)
       const sch = klemme(+E.schatten, 0, 100) / 100;
-      const [r, g, b] = hexRgb(E.farbe);
+      let [r, g, b] = hexRgb(E.farbe);
+      // 28.11.2026 (Testvideo Winter: „Rumsla Egg“ weiß auf Schnee kaum lesbar) — liegt Schnee auf der Karte (E.winter),
+      // werden HELLE Namen dunkel mit hellem Rand; eine selbst gewählte dunkle Farbe bleibt, wie sie ist
+      let hc = "16,26,34";
+      if (E.winter && (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6) { [r, g, b] = [27, 39, 51]; hc = "255,255,255"; }
       // Standard 65 %: erster Schatten 65 %, zweiter 45 % (Spezifikation); der Regler skaliert beide
       // 01.11.2026 (Marc: Lesbarkeit auf allen Untergründen) — zum weichen Halo ein feiner, klarer Rand rundum: helle
       // Namen bleiben auch auf hellen Karten (Straßenkarte, Strand, Schnee) lesbar
       const rr = Math.max(0.6, 0.0011 * H).toFixed(2), ra = Math.min(0.85, sch * 1.1).toFixed(2);
-      const halo = sch > 0 ? [`${rr}px 0 0 rgba(16,26,34,${ra})`, `-${rr}px 0 0 rgba(16,26,34,${ra})`, `0 ${rr}px 0 rgba(16,26,34,${ra})`, `0 -${rr}px 0 rgba(16,26,34,${ra})`,
-        `0 0 ${(0.0045 * H).toFixed(1)}px rgba(16,26,34,${sch.toFixed(2)})`, `0 ${(0.0012 * H).toFixed(1)}px ${(0.002 * H).toFixed(1)}px rgba(16,26,34,${Math.min(1, sch * 0.45 / 0.65).toFixed(2)})`].join(", ") : "none";
+      const halo = sch > 0 ? [`${rr}px 0 0 rgba(${hc},${ra})`, `-${rr}px 0 0 rgba(${hc},${ra})`, `0 ${rr}px 0 rgba(${hc},${ra})`, `0 -${rr}px 0 rgba(${hc},${ra})`,
+        `0 0 ${(0.0045 * H).toFixed(1)}px rgba(${hc},${sch.toFixed(2)})`, `0 ${(0.0012 * H).toFixed(1)}px ${(0.002 * H).toFixed(1)}px rgba(${hc},${Math.min(1, sch * 0.45 / 0.65).toFixed(2)})`].join(", ") : "none";
       const schrift = SCHRIFTEN[E.schrift] || SCHRIFTEN.cormorant;
       const neu = new Set(gewaehlt.map(c => c.k.key));
       for (const c of gewaehlt) {

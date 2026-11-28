@@ -14,6 +14,34 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.867] – 2026-11-28
+
+### Added
+- **Ski runs and lifts on the map** (Map → “Ski area” → **Runs & lifts**): downhill runs coloured by difficulty
+  (green, blue, red, black, freeride orange), cross-country trails purple, lifts as a dark dashed line — under the
+  track, in the preview and in the video. Data from OpenStreetMap, fetched once for the area of the tour (in fields of
+  about 11 × 7 km) and kept for 30 days, so a second ski day in the same resort needs no download. Runs mapped as areas
+  are drawn as a light fill instead of an outline. A ski day (activity “ski”) switches it on by itself, once per
+  project, and makes the marker the 3D skier (like the drone for drone flights; ⌘Z undoes it). On a lift (the track runs
+  along a lift line from OpenStreetMap for at least 150 m) the skier stands still and upright instead of skiing uphill. A tour spread over more than about 40 fields (a road trip) is not queried.
+- **Winter aerial image: snow above an altitude** (Map → “Winter” → **Snow**, with a slider for the snow line): the
+  app's aerial maps get snow above the chosen altitude, with a soft transition of ±150 m. Steep rock faces stay grey,
+  forest stays dark like snowy forest seen from above (detected as dark and grainy, so trees don't turn white), relief
+  and shadows of the photo are kept (bluish in the shade), meadows below the snow line look wintry. Computed per tile
+  in the tile proxy like the colour correction, so preview and video are identical and tiles are cached. A ski day
+  switches it on by itself, once per project, with the snow line 200 m below the lowest point of the tour.
+  Mountain names turn dark with a light outline on snow so they stay readable (a custom dark colour is kept).
+- **Tile cache location** (Settings → Map providers → Storage): choose a folder for the tile cache, e.g. on an external
+  drive when the internal one is full. The app creates “GPS-Studio-Kachelspeicher” there and moves the existing tiles
+  along (or starts empty). If the drive is not connected, the app keeps working without the cache and creates nothing
+  on the internal drive; once the drive is back, it is used again. “Default” moves it back.
+
+### Fixed
+- **A dialog that opened on top of another left the one below without working buttons.** Seen when a file was
+  opened from the Finder while “New in GPS Studio …” was showing: the “Add to archive?” question appeared on top,
+  and afterwards “No thanks” did nothing and closing with × left the app with an empty window (the start waited for
+  the first dialog forever). The dialog below now keeps its buttons, its × and its click-outside.
+
 ## [0.9.866] – 2026-11-20
 
 ### Behoben

@@ -619,7 +619,7 @@ async function openSettingsModal(reiter) {
         </div>
 
         <div class="set-subpanel" data-subpanel="speicher" hidden>
-          <p class="set-help">${t("settings.maps.help.speicher1", "Der Kachel-Zwischenspeicher hält geladene Kartenkacheln auf der Platte (im App-Support-Ordner). Vorschau und Render teilen ihn sich: Der zweite Render derselben Gegend geht spürbar schneller, die Server der Landesvermessungen und von OpenStreetMap werden geschont — deren Nutzungsbedingungen verlangen so einen Speicher sogar. Mapbox-Kacheln werden nicht gespeichert.")}</p>
+          <p class="set-help">${t("settings.maps.help.speicher1", "Der Kachel-Zwischenspeicher hält geladene Kartenkacheln auf der Platte (ab Werk im App-Ordner, der Ort lässt sich unten ändern). Vorschau und Render teilen ihn sich: Der zweite Render derselben Gegend geht spürbar schneller, die Server der Landesvermessungen und von OpenStreetMap werden geschont — deren Nutzungsbedingungen verlangen so einen Speicher sogar. Mapbox-Kacheln werden nicht gespeichert.")}</p>
           <p class="set-help">${t("settings.maps.help.speicher2", "Die Größe ist eine Obergrenze: Läuft der Speicher voll, fliegen die ältesten Kacheln zuerst. 2 GB sind ein guter Wert; 0 schaltet ihn aus. „Leeren“ hilft, wenn eine Gegend neu befliegen wurde und du die frischen Bilder sehen willst.")}</p>
           <p class="muted" style="margin:14px 0 4px; display:flex; justify-content:space-between; align-items:baseline;">
             <span>${t("settings.tilecache.label", "Kachel-Zwischenspeicher (Render)")}</span>
@@ -630,6 +630,20 @@ async function openSettingsModal(reiter) {
             <span class="muted" style="font-size:11px;">MB</span>
             <button class="btn" id="md-tc-clear" type="button" style="margin-left:auto;">${t("settings.tilecache.clear", "Leeren")}</button>
           </div>
+          <!-- 28.11.2026 (Marc: „sollten wir nicht eine einstellung bauen, dass man das in den einstellungen einstellen kann?“) —
+               eigener Speicherort, z. B. eine externe Platte, wenn die interne voll ist -->
+          <p class="muted" style="margin:14px 0 4px;">${t("settings.tilecache.ort", "Speicherort")}</p>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <code id="md-tc-ort" style="flex:1 1 220px; min-width:0; overflow-wrap:anywhere; font-size:11px;">${String(tcInfo.ort || tcInfo.standard_dir || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</code>
+            <button class="btn" id="md-tc-ort-waehlen" type="button">${t("settings.tilecache.ort_waehlen", "Ordner wählen …")}</button>
+            <button class="btn btn-subtle" id="md-tc-ort-standard" type="button" ${tcInfo.ort ? "" : "hidden"}>${t("settings.tilecache.ort_standard", "Standard")}</button>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="md-tc-ort-mit" checked>
+            <span>${t("settings.tilecache.ort_mitnehmen", "Vorhandene Kacheln mitnehmen")}</span>
+          </label>
+          <p class="set-help" id="md-tc-ort-fehlt" style="color:var(--warn, #d08a00);" ${tcInfo.fehlt ? "" : "hidden"}>${t("settings.tilecache.ort_fehlt", "Der Ordner ist gerade nicht erreichbar (Platte nicht angesteckt?). Die App lädt die Kacheln so lange ohne Zwischenspeicher aus dem Netz und legt nichts auf der internen Platte an.")}</p>
+          <p class="set-help">${t("settings.maps.help.speicher_ort", "Läuft die interne Platte voll, leg den Speicher auf eine externe Platte. Die App legt dort den Ordner „GPS-Studio-Kachelspeicher“ an. Ist die Platte einmal nicht angesteckt, geht alles weiter, nur ohne Zwischenspeicher.")}</p>
           <p class="set-help" style="margin-top:18px;">${t("settings.maps.help.test", "Nur zum Testen: „OSM erzwingen“ lässt die App laufen, als wäre kein Mapbox-Token da — Mapbox-Stile weichen dann auf „Satellit (kostenlos)“ aus. Der Token bleibt gespeichert. So siehst du, was ein Nutzer ohne Token bekommt.")}</p>
           <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12.5px; cursor:pointer;">
             <input type="checkbox" id="md-force-osm" ${forceOsm ? "checked" : ""}>
@@ -1228,6 +1242,29 @@ function _bindSettingsModalHandlers() {
     document.getElementById("md-cli-hilfe")?.addEventListener("click", (e) => { e.preventDefault(); api().open_user_guide(t("settings.cli.manual_anker", "8b-kommandozeile-gpsstudio-f-r-skripte")).catch(() => null); });
   })();
   document.getElementById("md-maptiler-link")?.addEventListener("click", (e) => { e.preventDefault(); api().open_url("https://cloud.maptiler.com/account/keys/"); });
+  // 28.11.2026 — Speicherort des Kachel-Zwischenspeichers
+  const _tcOrtSetzen = async (ziel) => {
+    const mit = !!document.getElementById("md-tc-ort-mit")?.checked;
+    const r = await rzWarten("tile_cache_ort", () => api().tile_cache_ort_setzen(ziel, mit), {
+      titel: t("settings.tilecache.ort_umzug", "Kachel-Speicher zieht um"),
+      text: mit ? t("settings.tilecache.ort_umzug_text", "Die vorhandenen Kacheln werden verschoben …") : "" }).catch(() => ({ ok: false }));
+    if (r && r.ok) {
+      const o = document.getElementById("md-tc-ort"); if (o) o.textContent = r.dir || "";
+      const sd = document.getElementById("md-tc-ort-standard"); if (sd) sd.hidden = !ziel;
+      const fe = document.getElementById("md-tc-ort-fehlt"); if (fe) fe.hidden = true;
+      const sz = document.getElementById("md-tc-size"); if (sz) sz.textContent = t("settings.tilecache.size", "{mb} MB belegt").replace("{mb}", String(Math.round((r.bytes || 0) / 1048576)));
+      toast(t("settings.tilecache.ort_ok", "Kachel-Speicher liegt jetzt in {ort}").replace("{ort}", r.dir || ""), "success", 5000);
+    } else {
+      toast(r && r.error === "nicht_beschreibbar" ? t("settings.tilecache.ort_nicht_beschreibbar", "In diesen Ordner kann die App nicht schreiben — bitte einen anderen wählen.")
+                                                 : ((r && r.error) || t("common.error", "Fehler")), "error", 6000);
+    }
+  };
+  document.getElementById("md-tc-ort-waehlen")?.addEventListener("click", async () => {
+    const res = await api().pick_file("folder", []).catch(() => []);   // warte-ok: Systemdialog
+    const ziel = Array.isArray(res) ? res[0] : res;
+    if (ziel) await _tcOrtSetzen(String(ziel));
+  });
+  document.getElementById("md-tc-ort-standard")?.addEventListener("click", () => _tcOrtSetzen(""));
   document.getElementById("md-tc-clear")?.addEventListener("click", async () => {
     const r = await rzWarten("tile_cache_clear", () => api().tile_cache_clear()).catch(() => ({ ok: false }));
     if (r && r.ok) {

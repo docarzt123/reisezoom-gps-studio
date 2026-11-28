@@ -477,8 +477,10 @@
   M.ski = (t, p, r = 0) => {   // Skifahrer, wiegt sich und setzt die Stöcke abwechselnd
     const w = Math.sin(2 * PI * p) * (1 - r), sx = 0.06 * w;
     for (const s of [0.13, -0.13]) { t.kasten(s + sx - 0.05, s + sx + 0.05, -0.75, 0.9, 0.0, 0.03, "farbe2"); t.kasten(s + sx - 0.05, s + sx + 0.05, 0.9, 0.98, 0.03, 0.07, "farbe2"); }
-    const m = t.mensch({ x: sx, boden: 0.03, neig: 28, beine: [{ h: 42, k: 62, seit: -3 * w }, { h: 42, k: 62, seit: -3 * w }],
-      arme: [{ h: 25 + 25 * Math.max(0, w), e: 60 }, { h: 25 + 25 * Math.max(0, -w), e: 60 }], kleid: "farbe", hose: "dunkel", kopf: "helm", helm: "weiss" });
+    // 28.11.2026 — Ruhe (Halt, Pause, Liftfahrt): aufrechter, Knie nur leicht gebeugt, Stöcke ruhig neben dem Körper
+    const bh = mix(42, 14, r), bk = mix(62, 20, r), ah = mix(25, 12, r);
+    const m = t.mensch({ x: sx, boden: 0.03, neig: mix(28, 8, r), beine: [{ h: bh, k: bk, seit: -3 * w }, { h: bh, k: bk, seit: -3 * w }],
+      arme: [{ h: ah + 25 * Math.max(0, w), e: mix(60, 35, r) }, { h: ah + 25 * Math.max(0, -w), e: mix(60, 35, r) }], kleid: "farbe", hose: "dunkel", kopf: "helm", helm: "weiss" });
     m.haende.forEach((h, i) => { const vor = (i ? -w : w) > 0 ? 0.45 : -0.15;
       t.rohr(h, [h[0] * 1.5, h[1] + vor, 0.02], 0.012, "grau", 5); t.rohr([h[0] * 1.45, h[1] + vor * 0.92, 0.1], [h[0] * 1.45, h[1] + vor * 0.92, 0.11], 0.05, "dunkel", 6); });
   };

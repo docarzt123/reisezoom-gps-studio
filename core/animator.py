@@ -262,6 +262,7 @@ class AnimatorConfig:
     ortho_relief: float = 0.0          # 17.09.2026 — Relief (Hillshade) über den Luftbildern, nur „Satellit (kostenlos)"
     map_haze: float = 0.0               # 17.09.2026 — Dunst entfernen (Schwarzpunkt je Kanal auf der Leinwand), 0 = aus
     ortho_grade: float = 0.0            # 25.10.2026 — Farbkorrektur der Luftbilder je Kachel (Weiche `?g=`), 0 = aus
+    ortho_schnee: float = 0.0           # 28.11.2026 — Winter: Schnee ab dieser Höhe in m je Kachel (Weiche `?w=`), 0 = aus
     # 07.09.2026 (Marc, Konzept Kartenquellen §6) — Quellenzeile: "voll" = alle Nennungen im Bild (MapLibre baut sie
     # aus den Quellen), "kurz" = Kurznamen + «bearbeitet» + Link zu den vollständigen Angaben (attrib_link)
     attrib_mode: str = "voll"
@@ -1995,7 +1996,8 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             ortho={"sat": getattr(cfg, "ortho_sat", 25.0), "con": getattr(cfg, "ortho_con", 8.0),
                    "bri": getattr(cfg, "ortho_bri", 0.0), "hue": getattr(cfg, "ortho_hue", 0.0),
                    "relief": getattr(cfg, "ortho_relief", 0.0),   # 17.09.2026 — Relief-Ebene im Stapel
-                   "grade": getattr(cfg, "ortho_grade", 0.0)},    # 25.10.2026 — Farbkorrektur je Kachel
+                   "grade": getattr(cfg, "ortho_grade", 0.0),     # 25.10.2026 — Farbkorrektur je Kachel
+                   "schnee": getattr(cfg, "ortho_schnee", 0.0)},  # 28.11.2026 — Winter: Schnee ab Höhe je Kachel
             # 07.09.2026: Kacheldichte am Pixelmaßstab des Renders (DSF × SSAA), s. mapstyles.tile_size_for
             dpr=_render_dsf(cfg.width, cfg.height) * _render_ss(cfg.width, cfg.height))
     cfg.map_engine = _spec["engine"]

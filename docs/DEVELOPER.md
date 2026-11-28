@@ -3147,6 +3147,50 @@ sie da. Originale je Ebene in `map.__rzLabelOrig[id] = {mz, xz, ts, is}`,
 Reset bei `style.load`. Messung: AUDIT-01 bei 50 % — POI-Ebene `poi_r1`
 minzoom 15 → 13.9 in der Vorschau, sichtbar wie im Schnappschuss.
 
+**Pisten & Lifte (28.11.2026):** `core/pisten.py` holt Pisten (`piste:type`, Schwierigkeit `piste:difficulty`) und Lifte
+(`aerialway`) aus OpenStreetMap über Overpass (Server-Liste aus `core/highlights.OVERPASS_SERVER`, eigene Schleife —
+die Ortsdaten-Abkürzung von `_http_overpass` kennt keine Pisten). Abgefragt wird ein Raster aus 0,1°-Feldern, die der
+Track samt 0,02° Rand berührt (`felder_fuer`), alle fehlenden in **einer** Abfrage; das Ergebnis wird je Feld in
+`APP_SUPPORT/pisten_cache/feld_<lat>_<lon>.json` abgelegt (30 Tage, `VERSION` im Format). Mehr als `MAX_FELDER` (40)
+= Reise → abgelehnt (`fehler: zu_gross`). Overpass fällt aus → abgelaufene Felder statt nichts, sonst `fehlend`.
+Flächenpisten (`area=yes`, geschlossen) werden Polygone, Multipolygon-Relationen fallen weg, Routen-Relationen geben
+ihre Tags an die Mitglieder. Brücke `Api.pisten_laden(coords)`. Frontend (`modules/animator/ui/module.js`, Abschnitt
+„Pisten & Lifte“): Schalter `#anim-mc-pisten` ↔ `animator.pisten_lifte`, GeoJSON-Quelle `rz-pisten-src`, Ebenen
+`rz-pisten-flaeche|saum|linie|lift-saum|lift` vor `preview-ghost` (unter dem Track), nach jedem Stilwechsel neu
+(`rebuildPreviewLayers`), Daten je Track einmal (`_pistenDaten`, Schlüssel aus Punktzahl + Anfang/Ende). Skitour
+(`_gpxStats.activity === "ski"`) → einmal je Projekt an (`pisten_auto`); dazu `_skiAuto`: Laufpunkt `marker_dot_style: "ski"`, `marker_dot_fz_stil: "3d"`, bei 3D-Röhre Kopf „punkt“, Merker `marker_dot_ski_auto` (wie `_drohneAuto`), ein gemeinsamer Toast. Szene-Render: `window.__rzPistenWarte` im
+Warteblock von `core/szene.py` (erstes Bild wartet bis 60 s auf die Daten). Nennung: GeoJSON-Attribution
+„Pisten © OpenStreetMap“, im Kurzmodus `osm`. Fremde Pistenkacheln scheiden aus: OpenSnowMap verbietet Massenabrufe
+durch Apps, OpenSkiMap die direkte Nutzung seiner Vektorkacheln; OpenMapTiles (Grundkarte) hat keine Pisten.
+Tests: `tests/test_pisten.py` (ohne Netz), `tests/test_pisten_ui.py` (WebKit, feste Testdaten im Speicher).
+
+**Winter-Luftbild — Schnee ab Höhe (28.11.2026):** `core/schnee.py` rechnet je Luftbild-Kachel in der Weiche: Parameter
+`w=<m>` an der Kachel-Adresse (`tileproxy.schnee_aus_pfad`, `fetch_tile_farbe(..., schnee=)`; eigener Zwischenspeicher-
+Eintrag `:w<m><VERSION>`, Schnee VOR Farbkorrektur/Schärfe). Höhe aus AWS-Terrarium derselben Kachel (ab z15 aus der
+Elternkachel geschnitten). Formel `rechnen()`: Höhenanteil smoothstep(Grenze±150 m), Fels 1−smoothstep(38°, 58°),
+Wald = dunkel (Kasten-Mittel L 0,34→0,20) × körnig (örtliche Streuung 0,025→0,06), Schneefarbe nach Luftbild-Helligkeit
+zwischen Schatten (0,60/0,66/0,78) und Licht (0,97/0,97/0,99), Wald entsättigt statt weiß, unterhalb Winterwiese
+(55 % Farbe, ×0,97/0,99/1,03, Anteil 0,7). Kastenfilter über Summen mit gespiegeltem Rand (sonst Kachelkanten), kein
+scipy. Adressen: `mapstyles.ortho_schnee/mit_schnee` ↔ `util.js rzOrthoSchnee/rzMitSchnee` (stack_style auf allen
+`rz-raster*` inkl. Sentinel), live über `rz-mapadjust.js` (setTiles). Animator: `#anim-mc-schnee` ↔
+`animator.winter_schnee`, `#anim-schnee-m` ↔ `winter_schnee_m`, `_currentOrtho().schnee`; klassischer Render
+`AnimatorConfig.ortho_schnee` / Parameter `ortho_schnee`. Skitour: `_schneeAuto` (Grenze = floor((ele_min−200)/50)·50,
+Merker `schnee_auto`), ein gemeinsamer Toast mit Pisten und Skifahrer (`_skiAuto(path, mitPisten, schneeM)`).
+Tests: `tests/test_schnee.py`, Schnee-Teil in `tests/test_pisten_ui.py`. Bergnamen auf Schnee: `_bnEinst().winter` (= `_currentSchnee() > 0`) → `ui/js/bergnamen.js` färbt helle Namen
+(Luma > 0,6) #1b2733 mit weißem Rand statt dunklem (Test-Teil A3 in `tests/test_bergnamen.py`). Skifahrer im Lift:
+`_liftAnteil(f)` aus `_pisDaten` (Track ≥ 150 m dichter als 30 m an einer Liftlinie, Gitter 250 m, weich über ±4 Punkte)
+→ in `_modellBewegung("ski")` Ruhe = max(Ruhe, Lift); `M.ski` mischt mit der Ruhe in eine aufrechte Pose. Mit
+Skifahrer holt die App die Pistendaten auch bei ausgeschalteter Ebene, und `__rzPistenWarte` wartet dann auf sie.
+
+**Speicherort des Kachel-Zwischenspeichers (28.11.2026):** Einstellung `tile_cache_ort` (leer = `APP_SUPPORT/_tilecache`).
+`_sync_tile_cache_settings()` (läuft bei jeder Kachel-Anfrage) setzt `canim.TILE_CACHE_DIR` auf den Ordner, meldet ihn
+beim Dateischutz als Bereich `kachelspeicher` an — oder, wenn er fehlt (Platte ab), auf `None` und merkt den Ort in
+`_TILE_CACHE_FEHLT` (dann ohne Zwischenspeicher, nichts wird intern angelegt). `Api.tile_cache_ort_setzen(ziel,
+mitnehmen)` legt `<ziel>/GPS-Studio-Kachelspeicher` an (Schreibprobe), verschiebt die `*.bin` über `_ds.verschieben`
+(oder löscht sie ohne Mitnehmen) und speichert die Einstellung unter `_SETTINGS_LOCK`. `tile_cache_info` liefert
+zusätzlich `ort`, `standard`, `standard_dir`, `fehlt`. Oberfläche: Einstellungen → Kartenanbieter → Speicher
+(`#md-tc-ort*`). Test: `tests/test_kachelspeicher_ort.py`.
+
 **Bilder im .rzproj-Paket (20.11.2026):** Alle Bildfelder laufen über `projektpaket.bild_eintraege(proj)`. Das sind die Listen
 aus `BILD_FELDER` (photos.path, signs/tourmap_signs.imageSrc) PLUS deren Unterlisten aus `UNTERLISTEN`
 (`signs[].weitere[].imageSrc`, `tourmap_signs[].weitere[].imageSrc`, mehrere Fotos einer Stelle). Beim Export setzt
@@ -3804,6 +3848,13 @@ bekomme ich einen Token?" → „OK" — und der Einstellungsdialog war weg, sam
    gibt `restorePrevious` mit — eine Funktion, die die Knöpfe des unteren Dialogs neu
    verdrahtet. Für die Einstellungen ist das `_bindSettingsModalHandlers()`, das genau
    deshalb aus `openSettingsModal()` herausgelöst wurde.
+3. **Seit 28.11.2026: ohne `restorePrevious` kommen die echten Knoten zurück.** Der Stapel hebt Rumpf und
+   Fußzeile zusätzlich als DOM-Knoten auf (Handler bleiben dran) und merkt sich `closeEl.onclick`/`overlay.onclick`
+   des unteren Dialogs. Ohne `restorePrevious` werden die Knoten zurückgesetzt, mit `restorePrevious` wie bisher das
+   HTML (sonst hinge jeder `addEventListener` beim Neu-Verdrahten doppelt). × und Daneben-Klick gehören danach in
+   beiden Fällen wieder dem unteren Dialog — vorher hingen sie am oberen, und das `onClose` des unteren lief nie.
+   Gefunden im Klicktest: Datei per Finder geöffnet, während „Neu in GPS Studio …“ offen war → Archiv-Frage darüber →
+   danach „Nein, danke“ tot, × ließ den Start (der auf das `onClose` wartet) hängen. Test: `tests/test_dialog_stapel_knoepfe.py`.
 
 `closeAllModals()` räumt den ganzen Stapel. **Nicht** über `openModal({}).close()`: Bei
 offenem Dialog legt `openModal` den aktuellen Zustand auf den Stapel, und `close()` holte

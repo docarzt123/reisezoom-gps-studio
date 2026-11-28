@@ -716,6 +716,15 @@ MapTiler-Schlüssel und der **Kachel-Zwischenspeicher** (Standard 2 GB;
 „Leeren"-Knopf). Geladene Kacheln bleiben auf der Platte — der zweite Render
 derselben Gegend geht schneller.
 
+**Wo der Kachel-Speicher liegt (seit v0.9.867).** Unter **Einstellungen → Kartenanbieter → Speicher** steht der
+**Speicherort** — ab Werk der App-Ordner. Läuft die interne Platte voll, wähle mit **„Ordner wählen …“** einen Ordner
+auf einer externen Platte. Die App legt dort den Ordner „GPS-Studio-Kachelspeicher“ an und nimmt die vorhandenen
+Kacheln mit (Haken **„Vorhandene Kacheln mitnehmen“**; ohne Haken fängt der neue Ort leer an und der alte wird
+geleert). Ist die Platte einmal nicht angesteckt, geht alles weiter — die Kacheln kommen dann ohne Zwischenspeicher
+aus dem Netz, und die App legt nichts auf der internen Platte an. In den Einstellungen steht in dem Fall ein Hinweis.
+Sobald die Platte wieder da ist, nutzt die App den Ordner von selbst wieder. **„Standard“** holt den Speicher zurück in
+den App-Ordner.
+
 **Vor einem Video-Render mit Mapbox-Stil** erinnert die App einmal je Sitzung an
 die Rechtelage. Sie sperrt nichts: Wer Rechte gekauft hat oder nur privat
 schaut, rendert einfach weiter.
@@ -2995,6 +3004,26 @@ Funktioniert nur wenn kein Slider/Input gerade Fokus hat. Wenn du gerade einen S
 **🪧 Highlights als Editorial-Hinweis-Pin (seit v0.9.851).** Unter **Highlights → Stil** gibt es **„Editorial (Symbol und Text, ohne Kasten)“**: ein rundes dunkles Symbol mit Ring in der Akzentfarbe an einer feinen Linie über der Stelle, rechts daneben klein die Art („Höchster Punkt“) und groß der Wert („1219 m“) — ohne Kasten, mit weichem Schatten. Schrift, Größe, Akzent- und Textfarbe stellst du wie bei jedem Schild ein; im Schild-Editor gibt es dafür jetzt auch **Cormorant Garamond** und **Manrope**. Neue Videos aus dem Video-Assistenten nehmen ihn für Highlights und wichtige Orte. Auch die Einblendungen kennen beide Schriften; eine Schrift, die du selbst wählst, bleibt beim Wechsel des Karten-Looks erhalten, wenn die Einblendung sie fest hat (z. B. der Gipfeltitel).
 
 **⛰ Bergnamen im Gelände (seit v0.9.851).** Unter **Karte → 3D auf der Karte → Bergnamen** stehen die Namen der Gipfel im Bild mit ihrer Höhe darunter — in einer Serifenschrift (Cormorant Garamond), ohne Kasten, mit weichem Schatten, über dem Gipfel eine feine Linie. Nahe Gipfel stehen größer als ferne; höchstens **vier** Namen gleichzeitig (hochkant zwei), sie überdecken sich nicht, und **Gipfel hinter einem Berg** bleiben weg. **Schilder stehen vorn:** Steht ein Schild (höchster Punkt, steilste Stelle …) auf einem Namen, blendet der Name aus. Namen blenden weich ein und aus, im Video Bild für Bild genau wie in der Vorschau. Die Gipfel kommen aus OpenStreetMap (über OpenFreeMap, dieselben Kacheln wie die Beschriftung); die eingebauten Gipfelnamen der Karte werden dann ausgeblendet, damit nichts doppelt steht. Unter dem Schalter: **Schrift** (Cormorant Garamond, Georgia, Manrope, IBM Plex Sans, Systemschrift, Caveat), **Größe**, **Farbe** und **Schatten**. In **neuen Projekten** sind die Bergnamen an, bestehende Projekte bleiben, wie sie waren. Im Video-Assistenten gibt es den Schalter im Reiter **Stil** unter „Selbst einstellen“. Gilt in Animator und Tour-Map.
+
+**Winter: Schnee auf dem Luftbild (seit v0.9.867).** Die Luftbilder sind im Sommer aufgenommen — für Skitage oder
+Winterwanderungen legt die App unter **Karte → Winter → Schnee** Schnee darauf. Mit dem Regler stellst du die
+**Schneegrenze** ein (z. B. „ab 1500 m“); darunter wird die Landschaft winterlich blass, darüber weiß, mit weichem
+Übergang. Steile Felswände bleiben grau, **Wald bleibt dunkel** wie verschneiter Wald von oben (die Bäume werden nicht
+weiß), Relief und Schatten bleiben erhalten, im Schatten wirkt der Schnee leicht bläulich. Vorschau und Video sehen
+gleich aus. Das gilt für die Luftbild-Karten der App (Satellit kostenlos), nicht für Mapbox-Satellit oder die
+gezeichneten Karten. Dächer, Straßen und Seen bleiben, wie sie im Luftbild sind. Ist eine Tour als **Ski** eingeordnet,
+schaltet die App den Schnee von selbst ein, mit der Grenze 200 m unter dem tiefsten Punkt der Tour. **Bergnamen** werden auf Schnee dunkel mit hellem Rand, damit sie lesbar bleiben (eine selbst gewählte dunkle Farbe bleibt).
+
+**Pisten und Lifte (seit v0.9.867).** Für Skitage: Unter **Karte → Skigebiet → Pisten & Lifte** zeigt die Karte die
+Skipisten und Lifte aus OpenStreetMap — Abfahrten nach Schwierigkeit gefärbt (grün = sehr leicht, blau = leicht,
+rot = mittel, schwarz = schwer, orange = Freeride), Loipen lila, Skitouren-Routen braun, Lifte als dunkle gestrichelte
+Linie. Pisten, die in OpenStreetMap als Fläche eingetragen sind, erscheinen als zarte Farbfläche. Alles liegt unter
+deinem Track und ist im Video genauso zu sehen wie in der Vorschau. Die App holt die Pisten einmal für die Gegend der
+Tour (das dauert beim ersten Mal bis zu einer Minute, daneben steht „Pisten werden geladen …“, danach z. B.
+„581 Pisten, 65 Lifte“) und merkt sie sich 30 Tage — ein zweiter Skitag im selben Gebiet lädt nichts mehr. Ist eine
+Tour als **Ski** eingeordnet, schaltet die App die Pisten von selbst ein und macht den Laufpunkt zum **3D-Skifahrer**, der sich wiegt und die Stöcke setzt — im **Lift** (der Track läuft an einer Liftlinie entlang) steht er ruhig und aufrecht (einmal je Projekt; was du danach änderst, bleibt; ⌘Z nimmt es zurück).
+Eine weitläufige Tour (eine ganze Reise) ist zu groß dafür — die Pisten gibt es für ein Skigebiet, nicht für die
+halben Alpen. Antwortet der Dienst gerade nicht, steht das neben dem Schalter; später einfach noch einmal einschalten.
 
 **🏠 3D-Häuser (seit v0.9.779).** Unter **Karte → 🏠 3D-Häuser** stehen die Gebäude als Klötze in echter Grundfläche und Höhe auf der Karte — ab Stadtteil-Zoom, unter dem Track, auf dem 3D-Gelände. Die Daten kommen aus OpenStreetMap: Grundrisse sind in Deutschland fast vollständig, die Höhe stammt aus Stockwerken oder Metern, sonst gibt es eine Standardhöhe (auf dem Land oft gleich hohe Klötze). Beim allerersten Abspielen in einer neuen Gegend zeigt der Play-Knopf kurz ⏳, solange die Vorschau vorbereitet wird — einmal drücken genügt. Mit **↥ wachsen** daneben steigen die Häuser beim Heranfliegen aus dem Boden (zwischen Zoom 14 und 15,8) — schön bei einem Anflug auf eine Stadt; aus, stehen sie gleich voll da. Im **Schnell-Video** gibt es die Häuser als Zutat **🏠 3D-Häuser** unter „Mehr“ — vorgewählt, wenn die Tour durch einen Ort führt. Auf Luftbild-Karten bekommt jedes Haus die **Farbe seines Dachs aus dem Luftbild** (rote Ziegel, graue Flachdächer …), die Wände wirken durch das Licht etwas dunkler. Besteht ein Gebäude aus mehreren Teilen (Sockel, Turm), bekommen alle dieselbe Farbe. Keine Fassaden oder Dachformen — dafür frei nutzbar, auch im Video.
 

@@ -532,6 +532,21 @@ function mountAnimator(body, headerActions, opts) {
               <label class="anim-bn-feld"><span>${t("map_config.bn_farbe", "Farbe")}</span><input type="color" id="anim-bn-farbe" value="#f4f1e9"></label>
               <label class="anim-bn-feld"><span>${t("map_config.bn_schatten", "Schatten")}</span><input type="range" id="anim-bn-schatten" min="0" max="100" step="5" value="65"></label>
             </div>
+            <!-- 28.11.2026 (Nutzerwunsch: „eine Karte wie opensnowmap.org … Abfahrten und Lifte“) — Pisten nach Schwierigkeit
+                 gefärbt und Lifte, aus OpenStreetMap (core/pisten.py); bei Skitouren von selbst an -->
+            <div class="anim-3d-reihe"><span class="anim-3d-was">${t("map_config.pisten", "Skigebiet")}</span><div class="chip-row">
+              <label class="chip-toggle" title="${t("map_config.pisten_tip", "Skipisten und Lifte aus OpenStreetMap auf der Karte: Abfahrten nach Schwierigkeit gefärbt (grün, blau, rot, schwarz, Freeride orange), Loipen lila, Lifte als dunkle Linie. Die App holt sie einmal für die Gegend der Tour und merkt sie sich.")}"><input type="checkbox" id="anim-mc-pisten"><span>${t("map_config.chip.pisten", "Pisten & Lifte")}</span></label>
+              <span class="muted anim-pisten-stand" id="anim-pisten-stand" aria-live="polite"></span>
+            </div></div>
+            <!-- 28.11.2026 (Marc: „schnee ab höhe X“, Vorschlag mit Bildprobe → „ja, bau genau so“) — Winter-Luftbild:
+                 Schnee ab einer Höhe, je Kachel in der Weiche (core/schnee.py); Fels und Wald bleiben dunkel -->
+            <div class="anim-3d-reihe" id="anim-schnee-zeile"><span class="anim-3d-was">${t("map_config.winter", "Winter")}</span><div class="chip-row">
+              <label class="chip-toggle" title="${t("map_config.schnee_tip", "Legt Schnee auf das Luftbild — ab der eingestellten Höhe, mit weichem Übergang. Steile Felswände bleiben grau, Wald bleibt dunkel wie verschneiter Wald von oben, Relief und Schatten bleiben erhalten. Wirkt auf die Luftbild-Karten der App (Satellit kostenlos), nicht auf Mapbox oder gezeichnete Karten.")}"><input type="checkbox" id="anim-mc-schnee"><span>${t("map_config.chip.schnee", "Schnee")}</span></label>
+              <span class="anim-schnee-regler" id="anim-schnee-regler" hidden>
+                <input type="range" id="anim-schnee-m" min="300" max="4000" step="50" value="1500" aria-label="${t("map_config.schnee_grenze", "Schneegrenze")}">
+                <span class="muted" id="anim-schnee-m-v"></span>
+              </span>
+            </div></div>
             <!-- 06.10.2026 (Marc: „das mit dem Flug hab ich nicht kapiert — da geht es nicht um die Häuser?") — eigene Zeile:
                  betrifft die Strecke (Linie in echter Flughöhe), nicht die Häuser -->
             <!-- 06.10.2026 (Marc: „verstecke den Button bis dahin, das verwirrt, das müssen wir anders machen") — verborgen,
@@ -1974,13 +1989,26 @@ function mountAnimator(body, headerActions, opts) {
   function _bnEinst() {
     const v = (id) => document.getElementById(id);
     return { an: !!v("anim-bn-an")?.checked, schrift: v("anim-bn-schrift")?.value || "cormorant", groesse: +(v("anim-bn-groesse")?.value || 100),
-             farbe: v("anim-bn-farbe")?.value || "#f4f1e9", schatten: +(v("anim-bn-schatten")?.value ?? 65) };
+             farbe: v("anim-bn-farbe")?.value || "#f4f1e9", schatten: +(v("anim-bn-schatten")?.value ?? 65),
+             winter: _currentSchnee() > 0 };   // 28.11.2026 — auf Schnee helle Namen dunkel (ui/js/bergnamen.js)
   }
   const _bnNeu = () => {
     const m_ = document.getElementById("anim-bn-mehr"); if (m_) m_.hidden = !document.getElementById("anim-bn-an")?.checked;
     try { if (_bn) _bn.aktualisieren(); if (map && map.triggerRepaint) map.triggerRepaint(); } catch (_) {}
     try { _applyAttribText(); } catch (_) {}
   };
+  // 28.11.2026 — Winter: Schnee ab Höhe (projektweit; wirkt über die Kachel-Adressen, s. _currentOrtho().schnee)
+  bindSetting("anim-mc-schnee", _MODKEY, "winter_schnee", { type: "bool", onLoad: () => { _schneeZeile(); try { _bnNeu(); } catch (_) {} },
+    onChange: () => { _schneeZeile(); _applyMapAdjust(); try { _bnNeu(); } catch (_) {} } });   // Bergnamen: auf Schnee dunkel
+  bindSetting("anim-schnee-m", _MODKEY, "winter_schnee_m", { type: "number", onLoad: () => { _schneeZeile(); _applyMapAdjust(); } });
+  { let _schneeT = 0;   // beim Ziehen erst nach kurzer Ruhe neu laden (jede Zwischenstellung holte sonst alle Kacheln)
+    document.getElementById("anim-schnee-m")?.addEventListener("input", () => { _schneeZeile(); clearTimeout(_schneeT); _schneeT = setTimeout(_applyMapAdjust, 400); });
+    document.getElementById("anim-schnee-m")?.addEventListener("change", () => { clearTimeout(_schneeT); _applyMapAdjust(); }); }
+  // 28.11.2026 — Pisten & Lifte (projektweit gespeichert)
+  bindSetting("anim-mc-pisten", _MODKEY, "pisten_lifte", { type: "bool",
+    // onLoad läuft schon beim Aufbau des Moduls, vor `let map` — erst danach anwenden
+    onLoad: () => { setTimeout(() => { try { _pistenAnwenden(); } catch (e) { applog("warn", "[pisten] " + e); } }, 0); },
+    onChange: () => { try { _pistenAnwenden(); } catch (e) { applog("warn", "[pisten] " + e); } try { _applyAttribText(); } catch (_) {} } });
   bindSetting("anim-bn-an", _MODKEY, "bergnamen_an", { type: "bool",
     onLoad: () => { const el = document.getElementById("anim-bn-an"); if (el) el.checked = _bnAn(); _bnNeu(); }, onChange: _bnNeu });
   bindSetting("anim-bn-schrift", _MODKEY, "bergnamen_schrift", { onChange: _bnNeu });
@@ -3696,6 +3724,7 @@ function mountAnimator(body, headerActions, opts) {
     // Audit F-4 (05.10.2026): 3D-Häuser kommen aus OpenFreeMap/OpenStreetMap (ODbL) — im Kurzmodus stand das nicht im
     // Bild, wenn die Basiskarte etwas anderes war (Luftbild, Mapbox). Gilt für Vorschau und Szene-Render (dieselbe Seite).
     try { if ((document.getElementById("anim-mc-gebaeude")?.checked || document.getElementById("anim-bn-an")?.checked) && !ids.includes("openfreemap")) ids.push("openfreemap"); } catch (_) {}   // 01.11.2026 — auch Bergnamen
+    try { if (document.getElementById("anim-mc-pisten")?.checked && !ids.includes("osm")) ids.push("osm"); } catch (_) {}   // 28.11.2026 — Pisten aus OpenStreetMap
     return ids;
   }
   function _attribKurzText() {
@@ -7386,6 +7415,177 @@ function mountAnimator(body, headerActions, opts) {
                           // 3D-Klötze gibt MapLibre über queryRenderedFeatures nicht heraus → aus der Kachelquelle zählen
                           anzahl: () => { try { const l = map.getLayer(GEB_EBENE); return l ? map.querySourceFeatures(l.source, { sourceLayer: "building" }).length : 0; } catch (_) { return -1; } },
                           reihenfolge: () => { try { const ids = map.getStyle().layers.map(l => l.id); return { geb: ids.indexOf(GEB_EBENE), track: ids.indexOf("preview-line") }; } catch (_) { return null; } } };   // Prüfstand
+  // ── Pisten & Lifte (28.11.2026) ─────────────────────────────────────────────
+  // Nutzerwunsch (iOS-Feedback): Skitage wie auf OpenSnowMap — Abfahrten nach Schwierigkeit, dazu die Lifte; die Straßen
+  // der Grundkarte helfen beim Skifahren nicht. Daten: OpenStreetMap über core/pisten.py (Overpass, je 0,1°-Feld
+  // gespeichert). Fremde Pistenkacheln dürfen wir für Videos nicht laden (OpenSnowMap/OpenSkiMap verbieten das), und
+  // die OpenMapTiles-Daten der Grundkarte kennen keine Pisten. Hier: eine GeoJSON-Quelle, vier Linien-Ebenen unter dem
+  // Track (heller Saum + Farbe, je für Pisten und Lifte), ab Zoom 10. Vorschau und Szene-Render nutzen dieselbe Seite;
+  // der Render wartet vor dem ersten Bild auf die Daten (window.__rzPistenWarte, core/szene.py).
+  const PIS_SRC = "rz-pisten-src", PIS_EBENEN = ["rz-pisten-flaeche", "rz-pisten-saum", "rz-pisten-linie", "rz-pisten-lift-saum", "rz-pisten-lift"];
+  let _pisDaten = null, _pisFuer = "", _pisLaeuft = null, _pisAutoFuer = "";
+  // Farben wie auf europäischen Pistenplänen (OSM piste:difficulty); Loipe/Skitour/Rodeln ohne Stufe eigene Farben
+  const _PIS_FARBE = ["match", ["get", "stufe"],
+    "novice", "#2e9e48", "easy", "#1f6fd1", "intermediate", "#d42a2a", "advanced", "#1d1d1f", "expert", "#1d1d1f",
+    "freeride", "#ef8a00", "extreme", "#ef8a00",
+    ["match", ["get", "typ"], "nordic", "#7a4cc2", "skitour", "#b5651d", "sled", "#8a5a2b", "#6f7682"]];
+  function _pistenAn() { return !!document.getElementById("anim-mc-pisten")?.checked; }
+  function _pistenStand(text, laedt) {
+    const el = document.getElementById("anim-pisten-stand"); if (!el) return;
+    el.innerHTML = laedt ? `<span class="spinner"></span> ${_animEscapeHtml(text)}` : _animEscapeHtml(text || "");
+  }
+  function _pistenSchluessel(co) {
+    const a = co[0] || [], b = co[co.length - 1] || [];
+    return co.length + ":" + (+a[0]).toFixed(4) + "," + (+a[1]).toFixed(4) + ":" + (+b[0]).toFixed(4) + "," + (+b[1]).toFixed(4);
+  }
+  function _pistenStandAus(r) {
+    if (!r) return t("map_config.pisten_fehler", "Pisten konnten nicht geladen werden");
+    if (r.fehler === "zu_gross") return t("map_config.pisten_zu_gross", "Tour zu weitläufig für Pisten (höchstens ein Skigebiet)");
+    if (r.fehler === "kein_track") return "";
+    const n = r.n_pisten || 0, l = r.n_lifte || 0;
+    if (!n && !l) return (r.fehlend && r.fehlend.length) ? t("map_config.pisten_offline", "OpenStreetMap antwortet gerade nicht — später noch einmal einschalten")
+                                                          : t("map_config.pisten_keine", "Keine Pisten in der Nähe der Tour");
+    return t("map_config.pisten_anzahl", "{n} Pisten, {l} Lifte").replace("{n}", String(n)).replace("{l}", String(l));
+  }
+  // Daten für den aktuellen Track (einmal je Track; die Gegend liegt danach im Speicher der App)
+  function _pistenDaten() {
+    const co = Array.isArray(currentCoords) ? currentCoords : [];
+    if (co.length < 2) return Promise.resolve(null);
+    const key = _pistenSchluessel(co);
+    if (_pisDaten && _pisFuer === key) return Promise.resolve(_pisDaten);
+    if (_pisLaeuft && _pisLaeuft.key === key) return _pisLaeuft.p;
+    const schritt = Math.max(1, Math.ceil(co.length / 3000)), pts = [];
+    for (let i = 0; i < co.length; i += schritt) pts.push([+co[i][0], +co[i][1]]);
+    pts.push([+co[co.length - 1][0], +co[co.length - 1][1]]);
+    if (_pistenAn()) _pistenStand(t("map_config.pisten_laedt", "Pisten werden geladen …"), true);
+    const p = api().pisten_laden(pts)   // warte-ok: Ladeanzeige neben dem Schalter (_pistenStand)
+      .catch((e) => { applog("warn", "[pisten] laden: " + e); return null; })
+      .then((r) => {
+        if (_pisLaeuft && _pisLaeuft.key === key) _pisLaeuft = null;
+        const fc = { type: "FeatureCollection", features: (r && r.features) || [] };
+        // immer übernehmen (auch leer: neue Tour ohne Pisten / zu weitläufig → die alten verschwinden). Nur gemerkt,
+        // wenn nichts fehlt — fiel Overpass aus, fragt das nächste Einschalten/der nächste Track noch einmal.
+        _pisDaten = fc;
+        _pisFuer = (r && !(r.fehlend && r.fehlend.length)) ? key : "";
+        _pistenStand(_pistenAn() ? _pistenStandAus(r) : "", false);
+        applog("info", "[pisten] " + (r ? `${r.n_pisten || 0} Pisten, ${r.n_lifte || 0} Lifte, ${r.felder || 0} Felder (${r.aus_cache || 0} gespeichert)` + (r.fehler ? " · " + r.fehler : "") : "keine Antwort"));
+        return fc;
+      });
+    _pisLaeuft = { key, p };
+    return p;
+  }
+  function _pistenEbenenWeg() {
+    if (!map) return;
+    for (const id of PIS_EBENEN) { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); } catch (_) {} }
+  }
+  function _pistenEbenen(fc) {
+    if (!map || !map.getStyle) return;
+    try { if (!map.getStyle()) return; } catch (_) { return; }
+    const src = map.getSource(PIS_SRC);
+    if (src) src.setData(fc); else map.addSource(PIS_SRC, { type: "geojson", data: fc, attribution: t("map_config.pisten_quelle", "Pisten © OpenStreetMap") });
+    const breite = (a, b, c) => ["interpolate", ["linear"], ["zoom"], 11, a, 14, b, 17, c];
+    const linie = ["==", ["geometry-type"], "LineString"];
+    const istLift = ["all", linie, ["==", ["get", "art"], "lift"]], istPiste = ["all", linie, ["==", ["get", "art"], "piste"]];
+    // Flächenpisten (in OSM als Fläche eingetragen) zart gefüllt statt umrandet — der Umriss gab zwei Randlinien neben
+    // der Mittellinie (Sichtprobe Ischgl 28.11.2026)
+    const def = {
+      "rz-pisten-flaeche": { type: "fill", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": _PIS_FARBE, "fill-opacity": 0.16 } },
+      // Saum nur gut 1 px breiter als die Farbe: breiter ließ die Farben in Videos bei Zoom 12 blass wirken (Render-Probe 28.11.)
+      "rz-pisten-saum": { filter: istPiste, paint: { "line-color": "#ffffff", "line-opacity": 0.7, "line-width": breite(2.4, 4.4, 8) } },
+      "rz-pisten-linie": { filter: istPiste, paint: { "line-color": _PIS_FARBE, "line-opacity": 1, "line-width": breite(1.4, 2.8, 5.5) } },
+      "rz-pisten-lift-saum": { filter: istLift, paint: { "line-color": "#ffffff", "line-opacity": 0.9, "line-width": breite(2.5, 4.5, 7.5) } },
+      "rz-pisten-lift": { filter: istLift, paint: { "line-color": "#16171a", "line-width": breite(1.2, 2.2, 3.5), "line-dasharray": [2.5, 1] } },
+    };
+    // unter den Track, über die 3D-Häuser (wie diese vor „preview-ghost“ einhängen)
+    const vor = ["preview-ghost", "preview-ghost-gpx", "preview-shadow", "preview-glow", "preview-line"].find(id => map.getLayer(id));
+    for (const id of PIS_EBENEN) {
+      if (!map.getLayer(id)) {
+        const fl = def[id].type === "fill";
+        map.addLayer(Object.assign({ id, type: "line", source: PIS_SRC, minzoom: 10,
+                                     layout: fl ? {} : { "line-cap": "round", "line-join": "round" } }, def[id]), vor);
+      } else {
+        try { map.setLayoutProperty(id, "visibility", "visible"); } catch (_) {}
+        if (vor) { try { map.moveLayer(id, vor); } catch (_) {} }
+      }
+    }
+  }
+  function _pistenAnwenden() {
+    if (!map) return Promise.resolve(false);
+    if (!_pistenAn()) { _pistenEbenenWeg(); _pistenStand("", false); return Promise.resolve(false); }
+    return _pistenDaten().then((fc) => {
+      if (!fc || !_pistenAn()) return false;
+      try { _pistenEbenen(fc); } catch (e) { applog("warn", "[pisten] Ebenen: " + e); return false; }
+      return true;
+    });
+  }
+  // Skitour erkannt (Fortbewegung „ski“ im Archiv bzw. aus der Datei) → einmal je Projekt einschalten, mit Hinweis.
+  // Wer danach ausschaltet, dem bleibt es aus (`pisten_auto` merkt das erste Mal); ⌘Z nimmt es zurück. Nie im Render.
+  function _pistenAuto(path) {
+    if (!path || _pisAutoFuer === path || window.__rzRenderMode || _isStaticFrame) return false;
+    _pisAutoFuer = path;
+    if (String((_gpxStats || {}).activity || "") !== "ski" || _pistenAn()) return false;
+    const proj = (typeof getActiveProject === "function") ? getActiveProject() : null;
+    if (!proj) {
+      toast(t("animator.pisten_tipp", "Skitour erkannt: Unter Karte → „Skigebiet“ kannst du Pisten und Lifte einblenden."), "info", 6000);
+      return false;
+    }
+    // nur am eigenen Merker: `pisten_lifte` erbt ein neues Projekt aus den Vorgaben (Test 28.11.: stand schon auf false)
+    if (proj[_MODKEY] && proj[_MODKEY].pisten_auto) return false;
+    applog("info", "[pisten] Skitour erkannt — Pisten & Lifte an: " + String(path).split(/[\\/]/).pop());
+    const c = document.getElementById("anim-mc-pisten");
+    if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+    try { if (typeof saveProjectSettings === "function") saveProjectSettings(_MODKEY, { pisten_auto: true }); } catch (_) {}
+    return true;   // Hinweis zeigt _skiAuto (ein Toast für Pisten + Skifahrer)
+  }
+  // 28.11.2026 (Marc: „ja, skifahrer als default“) — eine Skitour bekommt den 3D-Skifahrer als Laufpunkt, wie ein
+  // Drohnenflug die Drohne: einmal je Projekt (`marker_dot_ski_auto`), wer danach etwas anderes wählt, dem bleibt es;
+  // ⌘Z nimmt es zurück. Mit 3D-Röhre wird ihr Kopf zum Punkt (sonst säße der Kometen-Pfeil statt des Skifahrers vorn).
+  let _skiFuer = "";
+  function _skiAuto(path, mitPisten, schneeM) {
+    // ein Hinweis für alles, was die Skitour-Erkennung gesetzt hat
+    const melden = (ski) => {
+      const teile = [];
+      if (mitPisten) teile.push(t("animator.ski_teil_pisten", "Pisten und Lifte sind eingeblendet"));
+      if (schneeM) teile.push(t("animator.ski_teil_schnee", "Schnee liegt ab {m} m").replace("{m}", String(schneeM)));
+      if (ski) teile.push(t("animator.ski_teil_laufpunkt", "der Laufpunkt ist ein 3D-Skifahrer"));
+      if (teile.length) toast(t("animator.ski_erkannt", "Skitour erkannt: {was}. Ändern unter Karte → „Skigebiet“ / „Winter“ und Track-Editor → Laufpunkt; ⌘Z nimmt es zurück.")
+                                .replace("{was}", teile.join(", ")), "success", 9000);
+      return ski;
+    };
+    if (!path || _skiFuer === path || window.__rzRenderMode || _isStaticFrame) return melden(false);
+    if (String((_gpxStats || {}).activity || "") !== "ski") return melden(false);
+    _skiFuer = path;
+    if (_isReiseroute || _reiseAktiv() || _nurOrteEt() || ["ski", "bild", "drohne"].includes(dotStil())) return melden(false);
+    const proj = (typeof getActiveProject === "function") ? getActiveProject() : null;
+    if (!proj || (proj[_MODKEY] && proj[_MODKEY].marker_dot_ski_auto)) return melden(false);
+    const sel = document.getElementById("anim-dot-style");
+    if (!sel) return melden(false);
+    applog("info", "[ski] Skitour erkannt — Laufpunkt Skifahrer (3D): " + String(path).split(/[\\/]/).pop());
+    if (_roehreGewaehlt() && !_roehreMapbox()) _kopfSetzen("punkt");
+    const fz = document.getElementById("anim-dot-fz-stil"); if (fz) fz.value = "3d";
+    _dotStilVorBild = sel.value; sel.value = "ski"; sel.dispatchEvent(new Event("change"));
+    try { _dotKachelnAlle(); } catch (_) {}
+    if (typeof saveProjectSettings === "function") saveProjectSettings(_MODKEY, { marker_dot_ski_auto: true });
+    return melden(true);
+  }
+  // Je Track nur EINMAL warten — fällt Overpass aus, wartete sonst jedes Bild erneut bis zu 60 s.
+  let _pisGewartet = "";
+  window.__rzPistenWarte = async () => {
+    const an = _pistenAn(), ski = dotStil() === "ski";   // 28.11.2026 — der Skifahrer braucht die Lifte (Ruhe im Lift)
+    if ((!an && !ski) || !map) return true;
+    const key = _pistenSchluessel(Array.isArray(currentCoords) ? currentCoords : []);
+    if (_pisGewartet === key) return true;
+    _pisGewartet = key;
+    if (_pisDaten && _pisFuer === key && (!an || map.getLayer("rz-pisten-linie"))) return true;
+    await Promise.race([an ? _pistenAnwenden() : _pistenDaten(), new Promise(r => setTimeout(r, 60000))]);
+    return true;
+  };
+  window.__rzPisten = { an: () => _pistenAn(), anwenden: () => _pistenAnwenden(), daten: () => _pisDaten,
+                        ebenen: () => PIS_EBENEN.filter(id => map && map.getLayer(id)),
+                        sichtbar: () => { try { return map.getLayer("rz-pisten-linie") && map.getLayoutProperty("rz-pisten-linie", "visibility") !== "none"; } catch (_) { return false; } },
+                        reihenfolge: () => { try { const ids = map.getStyle().layers.map(l => l.id); return { pisten: ids.indexOf("rz-pisten-linie"), track: ids.indexOf("preview-line") }; } catch (_) { return null; } },
+                        stand: () => document.getElementById("anim-pisten-stand")?.textContent || "",
+                        lift: (f) => _liftAnteil(f), bewegung: (f) => _modellBewegung("ski", f) };   // Prüfstand
   // ── Flug in der Luft (05.10.2026) ─────────────────────────────────────────
   // Drohnen-, Gleitschirm- und Segelflüge: die Linie in ihrer echten Höhe über Grund (rz-line3d mit `agl`),
   // senkrechte Lotlinien (Vorhang) und ein Schatten am Boden; der Laufpunkt schwebt mit. Höhe über Grund: bei DJI
@@ -8675,6 +8875,7 @@ function mountAnimator(body, headerActions, opts) {
       dotSetzen(trackFracAusAnker(_da));
     } catch (e) { rzSwallow(e, "dot@rebuild"); }
     try { _gebaeudeAnwenden(); } catch (e) { applog("warn", "[gebaeude] " + e); }   // 02.10.2026 — 3D-Häuser nach jedem Stilwechsel
+    try { _pistenAnwenden(); } catch (e) { applog("warn", "[pisten] " + e); }   // 28.11.2026 — Pisten & Lifte nach jedem Stilwechsel
     _flugAnwenden(false).catch((e) => applog("warn", "[flug3d] " + e));   // 05.10.2026 — Flug in der Luft
   }
 
@@ -10238,8 +10439,55 @@ function mountAnimator(body, headerActions, opts) {
           ruhe = zurueck > 0 ? Math.min(sm(0.1, 0.5, zurueck), sm(0.1, 0.5, still(1))) : 0;
         }
       }
+      if (art === "ski") ruhe = Math.max(ruhe, _liftAnteil(frac));   // 28.11.2026 — im Lift steht der Skifahrer ruhig
     } catch (_) { /* Bewegung ist Zierde — im Fehlerfall einfach ohne */ }
     return { phase, ruhe };
+  }
+  // 28.11.2026 (Testvideo: der Skifahrer „fuhr“ im Sessellift bergauf) — Lift-Abschnitte des Tracks: liegt er auf
+  // mindestens 150 m dicht (< 30 m) an einer Liftlinie aus OpenStreetMap (Daten der Pisten-Ebene, _pisDaten), ist das
+  // eine Liftfahrt → der Skifahrer geht in die Ruhepose. Weiche Ränder über ±4 Punkte.
+  let _liftCache = null;
+  function _liftAnteil(f) {
+    const c = currentCoords;
+    if (!c || c.length < 2 || !_pisDaten) return 0;
+    if (!_liftCache || _liftCache.c !== c || _liftCache.d !== _pisDaten) _liftCache = { c, d: _pisDaten, a: _liftAbschnitte(c, _pisDaten) };
+    const a = _liftCache.a;
+    if (!a) return 0;
+    return a[Math.max(0, Math.min(c.length - 1, Math.round(+f || 0)))];
+  }
+  function _liftAbschnitte(c, fc) {
+    const lifte = ((fc && fc.features) || []).filter(f => f.properties && f.properties.art === "lift" && f.geometry && f.geometry.type === "LineString");
+    if (!lifte.length) return null;
+    const lat0 = (+c[0][1]) * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+    const P = (p) => [(+p[0]) * kx, (+p[1]) * ky];
+    const segs = [];
+    for (const f of lifte) { const g = f.geometry.coordinates.map(P); for (let k = 1; k < g.length; k++) segs.push([g[k - 1], g[k]]); }
+    const G = 250, R = 30, gitter = new Map(), schl = (x, y) => Math.floor(x / G) + "," + Math.floor(y / G);
+    segs.forEach((sg, si) => {
+      const x0 = Math.min(sg[0][0], sg[1][0]) - R, x1 = Math.max(sg[0][0], sg[1][0]) + R, y0 = Math.min(sg[0][1], sg[1][1]) - R, y1 = Math.max(sg[0][1], sg[1][1]) + R;
+      for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gy = Math.floor(y0 / G); gy <= Math.floor(y1 / G); gy++) {
+        const k = gx + "," + gy; if (!gitter.has(k)) gitter.set(k, []); gitter.get(k).push(si);
+      }
+    });
+    const abstand = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+      const u = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
+      return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); };
+    const n = c.length, nah = new Uint8Array(n), pts = c.map(P);
+    for (let i = 0; i < n; i++) {
+      const kand = gitter.get(schl(pts[i][0], pts[i][1])); if (!kand) continue;
+      for (const si of kand) { if (abstand(pts[i], segs[si][0], segs[si][1]) < R) { nah[i] = 1; break; } }
+    }
+    const roh = new Float32Array(n);
+    for (let i = 0; i < n;) {
+      if (!nah[i]) { i++; continue; }
+      let j = i, len = 0;
+      while (j + 1 < n && nah[j + 1]) { len += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]); j++; }
+      if (len >= 150) for (let k = i; k <= j; k++) roh[k] = 1;   // kurz unter einem Lift durch = kein Lift
+      i = j + 1;
+    }
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let s0 = 0, m0 = 0; for (let k = -4; k <= 4; k++) { const q = i + k; if (q >= 0 && q < n) { s0 += roh[q]; m0++; } } out[i] = s0 / m0; }
+    return out;
   }
   window.__rzModellBewegung = (art, frac) => _modellBewegung(art, frac);   // Prüfstand (test_laufpunkt_modell3d)
   function _modellZeigen(pos, brg, frac, agl, sk) {
@@ -14839,11 +15087,43 @@ function mountAnimator(body, headerActions, opts) {
     return null;
   }
   window.__rzKartenlookJetzt = () => _currentKartenlook();   // Prüfstand
+  // 28.11.2026 — Winter: Schneegrenze in m, 0 = aus (Spiegel der Projektwerte winter_schnee / winter_schnee_m)
+  function _currentSchnee() {
+    if (!document.getElementById("anim-mc-schnee")?.checked) return 0;
+    const v = parseFloat(document.getElementById("anim-schnee-m")?.value);
+    return isFinite(v) ? Math.max(300, Math.min(4000, Math.round(v))) : 1500;
+  }
+  function _schneeZeile() {
+    const an = !!document.getElementById("anim-mc-schnee")?.checked;
+    const r = document.getElementById("anim-schnee-regler"); if (r) r.hidden = !an;
+    const v = parseFloat(document.getElementById("anim-schnee-m")?.value) || 1500;
+    const l = document.getElementById("anim-schnee-m-v"); if (l) l.textContent = t("map_config.schnee_ab", "ab {m} m").replace("{m}", String(Math.round(v)));
+  }
+  // Skitour → Schnee an, Grenze 200 m unter dem tiefsten Trackpunkt (das ganze Skigebiet weiß), einmal je Projekt
+  // (`schnee_auto`); ausschalten bleibt aus. Liefert die Grenze oder 0.
+  let _schneeFuer = "";
+  function _schneeAuto(path) {
+    if (!path || _schneeFuer === path || window.__rzRenderMode || _isStaticFrame) return 0;
+    if (String((_gpxStats || {}).activity || "") !== "ski") return 0;
+    _schneeFuer = path;
+    const c = document.getElementById("anim-mc-schnee"), r = document.getElementById("anim-schnee-m");
+    if (!c || !r || c.checked) return 0;
+    const proj = (typeof getActiveProject === "function") ? getActiveProject() : null;
+    if (!proj || (proj[_MODKEY] && proj[_MODKEY].schnee_auto)) return 0;
+    const tief = parseFloat((_gpxStats || {}).ele_min);
+    const m = isFinite(tief) ? Math.max(300, Math.min(4000, Math.floor((tief - 200) / 50) * 50)) : 1200;
+    r.value = String(m); r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true }));
+    c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));
+    try { if (typeof saveProjectSettings === "function") saveProjectSettings(_MODKEY, { schnee_auto: true }); } catch (_) {}
+    applog("info", "[schnee] Skitour erkannt — Schnee ab " + m + " m");
+    return m;
+  }
   function _currentOrtho() {
     const g = (id, d) => { const v = parseFloat(document.getElementById(id)?.value); return isFinite(v) ? v : d; };
     return { sat: g("anim-osat", 25), con: g("anim-ocon", 8), bri: g("anim-obri", 0), hue: g("anim-ohue", 0), relief: g("anim-orelief", 0),
              schatten: g("anim-oschatten", 55), grade: g("anim-ograde", 70),   // 25.10.2026 — Farbkorrektur je Kachel
-             schaerfe: g("anim-osharp", 100) };   // 26.10.2026 — Nachschärfen je Kachel
+             schaerfe: g("anim-osharp", 100),   // 26.10.2026 — Nachschärfen je Kachel
+             schnee: _currentSchnee() };   // 28.11.2026 — Winter: Schnee ab Höhe (0 = aus)
   }
   /** 17.09.2026 — Dunst (0…100) aus der sichtbaren Optik-Gruppe (Zwillinge wie die Schärfe). */
   function _currentHaze() {
@@ -25963,6 +26243,13 @@ function mountAnimator(body, headerActions, opts) {
     _demVorwaermen(res.coords);
     try { _flugAuto(path); } catch (e) { applog("warn", "[flug3d] automatisch: " + e); }
     try { _drohneAuto(path); } catch (e) { applog("warn", "[drohne] automatisch: " + e); }
+    let _pisAuto = false;
+    try { _pisAuto = _pistenAuto(path); if (!_pisAuto) _pistenAnwenden(); } catch (e) { applog("warn", "[pisten] automatisch: " + e); }
+    let _schAuto = 0;
+    try { _schAuto = _schneeAuto(path); } catch (e) { applog("warn", "[schnee] automatisch: " + e); }
+    try { _skiAuto(path, _pisAuto, _schAuto); } catch (e) { applog("warn", "[ski] automatisch: " + e); }
+    // Skifahrer ohne Pisten-Ebene: Liftdaten trotzdem holen (im Lift steht er ruhig, _liftAnteil)
+    try { if (dotStil() === "ski" && !_pistenAn()) _pistenDaten().catch(() => {}); } catch (_) {}
   }
   // 04.10.2026 — Geländehöhen für die ruhige Kamera (api.dem_hoehen, Stufe 13) schon beim Laden des Tracks im
   // Hintergrund holen: der erste Probelauf in einer neuen Gegend wartete sonst ~2,7 s auf das Netz, bevor sich etwas
@@ -32068,6 +32355,7 @@ function mountAnimator(body, headerActions, opts) {
       ortho_relief: _currentOrtho().relief, map_haze: _currentHaze(),   // 17.09.2026 — Relief + Dunst (WYSIWYG)
       ortho_grade: _currentGrade(), ortho_schatten: _currentOrtho().schatten,   // 23.10.2026 — Farbkorrektur + Schatten
       ortho_schaerfe: _currentOrtho().schaerfe,   // 26.10.2026 — Nachschärfen je Kachel (wirkt über die Kachel-Adressen der Seite)
+      ortho_schnee: _currentOrtho().schnee,   // 28.11.2026 — Winter: Schnee ab Höhe je Kachel
       ferne_dunst: parseFloat(document.getElementById("anim-ferne")?.value) || 0,
       attrib_mode: document.getElementById("anim-ov-attrib-mode")?.value || "voll",
       attrib_link: (document.getElementById("anim-ov-attrib-link")?.value || "").trim(),

@@ -94,7 +94,10 @@
           // 26.10.2026 — Nachschärfen nur auf den Landesluftbildern (nicht Sentinel-2: 10 m/px, da würde nur Rauschen lauter)
           const sch = (l.id !== "rz-raster-sentinel" && typeof window.rzMitSchaerfe === "function" && typeof window.rzOrthoSchaerfe === "function")
             ? window.rzOrthoSchaerfe(adj) : null;
-          const neu = alt.map(u => { const f = window.rzMitFarbe(u, g); return sch == null ? f : window.rzMitSchaerfe(f, sch); });
+          // 28.11.2026 — Winter: Schnee ab Höhe (`w=`) auf allen Luftbild-Ebenen der Weiche, auch Sentinel-2
+          const w = typeof window.rzOrthoSchnee === "function" ? window.rzOrthoSchnee(adj) : 0;
+          const neu = alt.map(u => { let f = window.rzMitFarbe(u, g); if (sch != null) f = window.rzMitSchaerfe(f, sch);
+                                     return typeof window.rzMitSchnee === "function" ? window.rzMitSchnee(f, w) : f; });
           if (neu.join("|") !== alt.join("|") && typeof src.setTiles === "function") src.setTiles(neu);
         } catch (_) {}
       }

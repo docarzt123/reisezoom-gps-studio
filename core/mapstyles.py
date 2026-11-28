@@ -672,6 +672,21 @@ def mit_schaerfe(url: str, s: int) -> str:
     return ohne + ("&" if "?" in ohne else "?") + f"s={s}" if s > 0 else ohne
 
 
+def ortho_schnee(adj) -> int:
+    """Winter: Schnee ab dieser Höhe in m (`adjust["schnee"]`, 0 = aus; 28.11.2026), Spiegel von util.js rzOrthoSchnee."""
+    try:
+        v = float((adj or {}).get("schnee", 0)) if isinstance(adj, dict) else 0.0
+    except (TypeError, ValueError):
+        v = 0.0
+    return max(0, min(9000, int(round(v))))
+
+
+def mit_schnee(url: str, w: int) -> str:
+    """Kachel-Adresse der Weiche mit `w=` (Schnee ab Höhe, core/schnee), Spiegel von util.js rzMitSchnee."""
+    ohne = re.sub(r"([?&])w=[^&]*(&|$)", lambda m: m.group(1) if m.group(2) else "", url).rstrip("?&")
+    return ohne + ("&" if "?" in ohne else "?") + f"w={w}" if w > 0 else ohne
+
+
 def mit_farbe(url: str, g: int) -> str:
     """Kachel-Adresse der Weiche mit `g=` (Farbkorrektur je Kachel, core/farbkorrektur), Spiegel von util.js rzMitFarbe."""
     ohne = re.sub(r"([?&])g=[^&]*(&|$)", lambda m: m.group(1) if m.group(2) else "", url).rstrip("?&")
@@ -694,7 +709,8 @@ def stack_style(stack: list[dict], proxy_base: str = "", adjust=None, dpr: float
                           "maxzoom": BASE_LAYER["maxzoom"], "attribution": BASE_LAYER["attribution"]}
     layers.append({"id": "rz-base", "type": "raster", "source": "rz-base", "minzoom": 0})
     # Sentinel-2 (weltweit, 10 m) zwischen Untergrund und Landesdiensten (05.09.2026)
-    _sen_tiles = ([mit_farbe(proxy_base.rstrip("/") + "/tile/sentinel/{z}/{x}/{y}", _farbe)] if proxy_base
+    _schnee = ortho_schnee(adjust) if proxy_base else 0   # 28.11.2026 — Winter: Schnee ab Höhe je Kachel
+    _sen_tiles = ([mit_schnee(mit_farbe(proxy_base.rstrip("/") + "/tile/sentinel/{z}/{x}/{y}", _farbe), _schnee)] if proxy_base
                   else list(SENTINEL_LAYER["tiles"]))   # 25.10.2026 — über die Weiche (Farbkorrektur)
     sources["rz-raster-sentinel"] = {"type": "raster", "tiles": _sen_tiles, "tileSize": tile_size_for(SENTINEL_LAYER["tileSize"], dpr),
                                      "maxzoom": SENTINEL_LAYER["maxzoom"], "attribution": SENTINEL_LAYER["attribution"]}
@@ -709,7 +725,7 @@ def stack_style(stack: list[dict], proxy_base: str = "", adjust=None, dpr: float
     layers.append(lay_s)
     for r in reversed(stack):            # groß → klein = unten → oben
         sid = "rz-raster-" + r["id"] if transparent else "rz-raster"
-        src = {"type": "raster", "tiles": [(mit_schaerfe(mit_farbe(u, _farbe), ortho_schaerfe(adjust)) if proxy_base else u)
+        src = {"type": "raster", "tiles": [(mit_schnee(mit_schaerfe(mit_farbe(u, _farbe), ortho_schaerfe(adjust)), _schnee) if proxy_base else u)
                                           for u in region_tiles(r, transparent=transparent, proxy_base=proxy_base)],
                "tileSize": tile_size_for(256, dpr), "minzoom": int(r.get("minzoom", ORTHO_MINZOOM)),
                "maxzoom": int(r.get("maxzoom", 19)), "attribution": r["attribution"]}
