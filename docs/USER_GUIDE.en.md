@@ -2245,7 +2245,10 @@ On request the search field also finds **what the photos show**: “sunset”, �
   **„For another computer: include the photo previews“**. On the other computer unzip it and choose it under **Open
   another library**: the previews are taken over once (the grid does not have to generate anything), the content
   search travels along anyway, and if the photo drive has a different name there, the app asks when you open Photos
-  (see above).
+  (see above). **Since v0.9.868:** the previews only come along completely with a backup made in v0.9.868 or newer
+  (before, almost all were missing) — just make an older backup again. Your tours do not need their original track
+  files there: the library keeps its own copy of every tour, and the app uses it wherever the file is missing (tour
+  page, projects, inspector, web map …).
 
 ### 🖼 Media like in Lightroom — grid, loupe, map (since v0.9.787)
 

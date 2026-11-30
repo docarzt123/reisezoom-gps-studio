@@ -2292,7 +2292,10 @@ Si quieres, el buscador también encuentra **lo que muestran las fotos**: «pues
   **«Para otro ordenador: incluir las vistas previas de las fotos»**. En el otro ordenador descomprime el ZIP y elígelo
   en **Abrir otra biblioteca**: las vistas previas se adoptan una vez (la cuadrícula no tiene que generar nada), la
   búsqueda por contenido viaja igualmente y, si allí la unidad de fotos tiene otro nombre, la app pregunta al abrir
-  Fotos (ver arriba).
+  Fotos (ver arriba). **Desde v0.9.868:** las vistas previas solo viajan completas con una copia hecha con v0.9.868 o
+  posterior (antes faltaban casi todas): basta con volver a hacer la copia. Tus rutas no necesitan allí sus archivos
+  de track originales: la biblioteca guarda su propia copia de cada ruta y la app la usa allí donde falta el archivo
+  (página de la ruta, proyectos, inspector, mapa web …).
 
 ### 🖼 Medios como en Lightroom: cuadrícula, lupa, mapa (desde v0.9.787)
 

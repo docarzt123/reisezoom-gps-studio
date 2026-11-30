@@ -191,7 +191,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.867"
+APP_VERSION = "0.9.868"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -2057,6 +2057,7 @@ class Api:
         # Das Archiv holt sich die Tour-Zuordnung von hier (Schnitt 2).
         clib.REGISTER_HOOK = self._register_fuer_archiv
         clib.AUFNAHME_HOOK = self._archiv_aufnehmen
+        clib.ERSATZ_HOOK = lambda p: self._bibliothek_ersatz(p)[0]   # 30.11.2026 — Quelldatei fehlt → Bibliothekskopie
         # E2: Tour-Register — Alt-Einträge bekommen UUID + Fassung 1.
         if BIB_BEREIT and not CLI_MODUS:
             try:
@@ -9620,7 +9621,15 @@ class Api:
         transparent eine GPX: `.gpx` bleibt unverändert, alles andere wird
         konvertiert + im `_imports`-Cache abgelegt und der GPX-Pfad
         zurückgegeben. So arbeitet die ganze App weiter ausschließlich mit GPX.
-        Wirft `cimports.TrackImportError` bei kaputten/leeren Fremdformaten."""
+        Wirft `cimports.TrackImportError` bei kaputten/leeren Fremdformaten.
+
+        30.11.2026 (Nutzer: Bibliothek per ZIP auf einen zweiten PC, Tracks lagen dort nicht unter H:\\Data\\Tracks) —
+        fehlt die Datei, springt die Bibliothekskopie ein (`_bibliothek_ersatz`), wie im Handbuch versprochen. Vorher
+        tat das nur `animator_load_gpx`; Tour-Seite, Inspektor, Kartenbild, Web-Karte … meldeten „No such file“."""
+        if path and not os.path.exists(str(path)):
+            ersatz, _name = self._bibliothek_ersatz(str(path))
+            if ersatz:
+                path = ersatz
         return cimports.ensure_gpx(path, IMPORTS_DIR)
 
     def _track_exportname(self, src: str) -> str:
@@ -15335,7 +15344,7 @@ class Api:
             if not lb.get("ok"):
                 return {"ok": False, "grund": lb.get("grund") or "", "error": lb.get("error") or ""}
             from core import logbuch as clb
-            pts, _st = cgpx.parse_gpx(path)
+            pts, _st = cgpx.parse_gpx(self._ensure_gpx(path))   # 30.11.2026 — auch ohne Quelldatei (Bibliothekskopie)
             zeiten = [clb._epoch(getattr(p_, "time", None)) for p_ in pts]
             n = len(pts)
             gueltig = [(i, z) for i, z in enumerate(zeiten) if z is not None]
@@ -16122,6 +16131,12 @@ class Api:
                         return str(row["path"])
                 except Exception:
                     pass
+        # 30.11.2026 (Nutzer, Bibliothek auf einem zweiten PC: „Die Tour-Datei dieses Projekts wurde nicht gefunden.“) —
+        # keine Quelldatei mehr da → die Kopie der Tour in der Bibliothek.
+        for gh in geo_hashes or []:
+            snap = Api._version_pfad(str(gh or "")) if gh else None
+            if snap and Path(snap).is_file():
+                return str(snap)
         return ""
 
     def projekte_liste(self) -> dict:

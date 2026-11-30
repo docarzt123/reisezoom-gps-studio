@@ -1073,15 +1073,38 @@ def zip_sichern(ort: Path, ziel: Path, alles: bool = False,
             "bytes": ziel.stat().st_size, "roh_bytes": roh, "alles": bool(alles), "extra": len(extra or [])}
 
 
+# 30.11.2026 — Vorschaubilder liegen im Cache als `<fp>@<Kante>.jpg` (Raster 220, große Vorschau 600; seit 0.9.782),
+# ältere als `<fp>.jpg`. Gesucht wurde nur `<fp>.jpg` → in der Sicherung „für einen anderen Rechner“ fehlten fast alle
+# (Nutzer mit 455.000 Fotos: 42 KB). Mitgenommen werden alle Größen bis VORSCHAU_ZIP_MAX_PX; größere entstehen nur
+# zum Bearbeiten und brauchen ohnehin das Original.
+VORSCHAU_ZIP_MAX_PX = 600
+
+
 def vorschau_fuer_zip(fps, cache_dir: Path) -> list:
-    """(Datei, Pfad in der ZIP) für jeden Fingerabdruck, zu dem es ein Vorschaubild gibt."""
+    """(Datei, Pfad in der ZIP) für jedes Vorschaubild eines Fingerabdrucks — `<fp>.jpg` und `<fp>@<Kante>.jpg`."""
     raus, cache_dir = [], Path(cache_dir)
-    for fp in sorted({str(x) for x in (fps or []) if x}):
-        if "/" in fp or "\\" in fp or fp.startswith("."):
+    gesucht = {str(x) for x in (fps or []) if x}
+    try:
+        eintraege = list(os.scandir(cache_dir))
+    except OSError:
+        return raus
+    for e in sorted(eintraege, key=lambda e: e.name):
+        name = e.name
+        if not name.endswith(".jpg") or name.startswith("."):
             continue
-        f = cache_dir / f"{fp}.jpg"
-        if f.is_file():
-            raus.append((f, Path(VORSCHAU_ORDNER) / f.name))
+        stamm = name[:-4]
+        fp, _, kante = stamm.partition("@")
+        if fp not in gesucht:
+            continue
+        if kante:
+            if not kante.isdigit() or int(kante) > VORSCHAU_ZIP_MAX_PX:
+                continue
+        try:
+            if not e.is_file():
+                continue
+        except OSError:
+            continue
+        raus.append((Path(e.path), Path(VORSCHAU_ORDNER) / name))
     return raus
 
 

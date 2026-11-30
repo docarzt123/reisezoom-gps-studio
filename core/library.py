@@ -1836,6 +1836,9 @@ REGISTER_HOOK: Optional[Callable[[], tuple]] = None
 # die Bibliothek nicht die Wahrheit und das Löschen der Quelldatei reißt sie
 # ein. Auch das gehört eine Ebene höher (`app.py`), deshalb wieder ein Haken.
 AUFNAHME_HOOK: Optional[Callable[[sqlite3.Connection], dict]] = None
+# 30.11.2026 — fehlt die Quelldatei einer Tour (Bibliothek auf einem anderen Rechner), liefert dieser Haken den Pfad der
+# Bibliothekskopie (app.py: Api._bibliothek_ersatz) oder "". `punkte_lesen` (Logbuch, Track-Check, Einteilung …) nutzt ihn.
+ERSATZ_HOOK: Optional[Callable[[str], str]] = None
 
 _META_COLS = ["fav", "tags", "note", "cover", "recorded_user", "display_name", "hidden", "color", "check_ok"]
 # Sonderfall: in `track_meta` heißt die Spalte `activity_user` (leer = Schätzung
@@ -2592,7 +2595,15 @@ def _check_dict(d: dict) -> dict:
 
 
 def punkte_lesen(path: str, import_cache: Path):
-    """Punkte + Stats einer Archiv-Datei (auch .gpx.gz und Fremdformate)."""
+    """Punkte + Stats einer Archiv-Datei (auch .gpx.gz und Fremdformate).
+    Fehlt die Datei, springt die Bibliothekskopie ein (ERSATZ_HOOK, 30.11.2026)."""
+    if ERSATZ_HOOK is not None and path and not os.path.exists(str(path)):
+        try:
+            ersatz = ERSATZ_HOOK(str(path))
+        except Exception:  # noqa: BLE001
+            ersatz = ""
+        if ersatz:
+            path = ersatz
     p = Path(path)
     gpx_path = str(p)
     if p.suffix.lower() != ".gpx" and not p.name.lower().endswith(".gpx.gz"):

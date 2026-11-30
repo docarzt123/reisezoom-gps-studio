@@ -5378,6 +5378,10 @@ Test: `test_tourwerte_gleich`.
   als `extra` in `zip_sichern` (Ordner `VORSCHAU_ORDNER = "_vorschau_fotos"`, nie Teil einer weiteren Sicherung).
   `_bib_oeffnen` startet `vorschau_uebernehmen` im Hintergrund (Stempel = Anzahl:jüngste mtime). Schlüssel bleibt gültig,
   weil `fotos.fp` beim Umbiegen nicht neu berechnet wird. Test `test_bibliothek_anderer_rechner`.
+  **30.11.2026 (v0.9.868):** Der Cache benennt seit 0.9.782 `<fp>@<Kante>.jpg` (Raster 220, groß 600); `vorschau_fuer_zip`
+  suchte nur `<fp>.jpg` und nahm fast nichts mit. Jetzt ein `scandir` über den Cache: `<fp>.jpg` und `<fp>@<Kante>.jpg`
+  bis `VORSCHAU_ZIP_MAX_PX` (600); größere entstehen nur zum Bearbeiten. Test Teil D mit der echten Benennung
+  (`photos.thumb_ablegen`) und dem Raster ohne Original (`thumb_gecacht(..., nur_cache=True)`).
 
 ## Stille Foto-Nachschau (04.10.2026, v0.9.781)
 
@@ -7288,6 +7292,15 @@ gehalten; weil er abbrach, füllte sich der Vorschaubild-Cache nie, und es began
 jedes Mal von vorn. Mit Cache dauert derselbe Vorgang 1,7 s.
 
 ## Die Bibliothek springt ein, wenn die Quelldatei fehlt (12.09.2026)
+
+**30.11.2026 (v0.9.868) — an einer Stelle für alle Leser:** `Api._ensure_gpx(path)` nimmt bei fehlender Datei
+`_bibliothek_ersatz(path)`; damit lesen Tour-Seite (`tour_seite_daten`), Inspektor, Kartenbild, Web-Karte, Reise-Seite …
+die Bibliothekskopie (vorher nur `animator_load_gpx`). Projekte: `_tour_pfad_aufloesen` fällt zuletzt auf
+`Api._version_pfad(geo_hash)` zurück (betrifft `projekt_aktivieren` ohne `gpx_paths` und `projekte_liste.exists`).
+`clib.punkte_lesen` (Logbuch, Track-Check, Einteilung) fragt bei fehlender Datei `clib.ERSATZ_HOOK` (gesetzt in
+`Api.__init__` → `_bibliothek_ersatz`); im Klicktest stand sonst rechts auf der Tour-Seite weiter „[Errno 2] No such file“.
+Anlass: Nutzer brachte seine Bibliothek per ZIP auf einen zweiten PC, die Tracks lagen dort nicht unter H:\\Data\\Tracks.
+Test `tests/test_bibliothek_quelle_fehlt.py` (Gegenprobe alt: 4 FAIL).
 
 `animator_load_gpx` prüft vor dem Parsen, ob die Datei existiert. Fehlt sie,
 sucht `_bibliothek_ersatz` die Tour über ihren Pfad im Archiv, holt den

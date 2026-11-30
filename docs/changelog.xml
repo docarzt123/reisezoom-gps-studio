@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Sat, 28 Nov 2026 14:46:13 +0000</lastBuildDate>
+<lastBuildDate>Sun, 29 Nov 2026 07:43:56 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.867</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-867</link>
+<guid isPermaLink="false">gps-studio-v0.9.867</guid>
+<pubDate>Sat, 28 Nov 2026 12:00:00 +0000</pubDate>
+<description>Pisten und Lifte auf der Karte — Für deine Skitage: Unter Karte → „Skigebiet“ zeigt die Karte die Pisten nach Schwierigkeit gefärbt (grün, blau, rot, schwarz, Freeride orange), Loipen und die Lifte – unter deinem Track, in der Vorschau und im Video. Die Daten kommen aus OpenStreetMap, die App holt sie einmal für dein Skigebiet und merkt sie sich. Ist eine Tour als Ski eingeordnet, sind die Pisten von selbst an, und als Laufpunkt fährt ein 3D-Skifahrer mit – im Lift steht er ruhig.
+
+Schnee auf dem Luftbild — Die Luftbilder sind im Sommer aufgenommen. Unter Karte → „Winter“ legt die App jetzt Schnee darauf, ab einer Höhe, die du mit dem Regler einstellst. Felswände bleiben grau, der Wald bleibt dunkel wie verschneiter Wald von oben, das Relief bleibt sichtbar. Bei Skitouren ist der Schnee von selbst an, und die Bergnamen werden auf Schnee dunkel, damit man sie lesen kann.
+
+Kachel-Speicher auf eine andere Platte legen — Die App speichert geladene Kartenkacheln, damit der nächste Render schneller geht. Läuft deine interne Platte voll, kannst du den Speicher jetzt unter Einstellungen → Kartenanbieter → Speicher auf eine externe Platte legen. Ist die Platte mal nicht angesteckt, geht alles weiter, nur ohne Zwischenspeicher.
+
+Leeres Fenster beim Start behoben — Hast du direkt nach einem Update eine Tour per Doppelklick geöffnet, während „Neu in GPS Studio“ noch offen war, kam die Frage „Tour ins Archiv aufnehmen?“ darüber. Danach reagierte „Nein, danke“ nicht mehr, und nach dem Schließen blieb das Fenster leer. Jetzt funktioniert der Dialog darunter wieder ganz normal.</description>
+</item>
 <item>
 <title>v0.9.866</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-866</link>
@@ -219,19 +232,6 @@ Laufpunkt hinter dem Berg — Läuft die Tour hinter einem Hang, blendet der Lau
 Die Kamera schaut um Geländefalten herum — Schnell-Video, Assistent und die automatischen Kamerafahrten blicken dort steiler hinunter, wo Laufpunkt oder Linie hinter einer Falte verschwinden würden. Deine eigenen Keyframes bleiben unberührt.
 
 Fotos direkt auf der Karte verschieben — Ein geöffnetes Foto ziehst du einfach auf der Karte. Oben wählst du „Strecke“ (rastet auf dem Track ein, die Kamera hält dann an der neuen Stelle) oder „frei“ (bleibt, wo du loslässt).</description>
-</item>
-<item>
-<title>v0.9.845</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-845</link>
-<guid isPermaLink="false">gps-studio-v0.9.845</guid>
-<pubDate>Wed, 28 Oct 2026 12:00:00 +0000</pubDate>
-<description>Einheiten für die Einblendungen — Strecke in Kilometern, Meilen oder Seemeilen, Höhe in Metern oder Fuß, Tempo in km/h, mph, Knoten, m/s oder als Pace (min/km, bei Meilen min/mi). Einstellen im Feld-Editor der Einblendung; gilt fürs ganze Projekt, auch für Höhepunkt-Schilder und den Maßstab. „Automatisch“ nimmt bei Meilen mph und bei Seemeilen Knoten.
-
-Bearbeitete Touren lassen sich wieder löschen — Hattest du eine Tour bearbeitet oder aus Fotos gemacht, ließ sie sich im Archiv nicht löschen. Jetzt wandert die ganze Tour mit allen Versionen in den Papierkorb.
-
-Logo oben in der Mitte — Das GPS-Studio-Logo sitzt bei neuen Projekten oben mittig. Unten rechts lag es immer auf Nordpfeil und Maßstab. Bestehende Projekte behalten ihre Position.
-
-Videos tragen ihre Herkunft — Jedes exportierte Video sagt in seinen Metadaten, dass es mit GPS Studio gemacht wurde, mit Version, System, Größe und Bildrate, dazu den Titel deiner Tour. Nichts Persönliches. Hilft, wenn mal ein Video bei jemandem nicht läuft.</description>
 </item>
 </channel>
 </rss>

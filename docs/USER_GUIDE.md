@@ -2386,7 +2386,10 @@ Das Suchfeld findet auf Wunsch auch, **was auf den Fotos zu sehen ist**: „Sonn
   ZIP* mit dem Häkchen **„Für einen anderen Rechner: Vorschaubilder der Fotos mitnehmen“**. Auf dem anderen Rechner
   die ZIP entpacken und unter **Andere Bibliothek öffnen** wählen: Die Vorschaubilder werden einmal übernommen (das
   Raster muss nichts neu erzeugen), die Inhaltssuche reist ohnehin mit, und heißt das Foto-Laufwerk dort anders, fragt
-  die App beim Öffnen der Fotos nach (siehe oben).
+  die App beim Öffnen der Fotos nach (siehe oben). **Seit v0.9.868:** Die Vorschaubilder kommen erst mit einer
+  Sicherung aus v0.9.868 oder neuer vollständig mit (vorher fehlten fast alle) — eine ältere Sicherung einfach neu
+  erstellen. Deine Touren brauchen ihre Original-Track-Dateien dort nicht: Die Bibliothek hat von jeder Tour eine
+  eigene Kopie, und die nimmt die App überall, wo die Datei fehlt (Tour-Seite, Projekte, Inspektor, Web-Karte …).
 
 ### 🖼 Medien wie in Lightroom — Raster, Lupe, Karte (seit v0.9.787)
 

@@ -14,6 +14,19 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.868] – 2026-11-30
+
+### Fixed
+- **Library on a second computer: tours without their source file.** A library brought to another computer (ZIP
+  backup) knew all tours, but where the original track files were missing (e.g. a watched folder on a drive that does
+  not exist there) the tour page showed no line and the message “No such file”, and opening a project said “The tour
+  file of this project was not found”. The library keeps its own copy of every tour — it is now used wherever a tour is
+  read (tour page, logbook, track check, projects, inspector, map image, web map …), not only in the animator.
+- **ZIP backup “for another computer” now really contains the photo thumbnails.** The backup looked for thumbnails
+  under an old file name and took almost none along (a library with 455,000 photos brought 42 KB), so the media view on
+  the other computer stayed empty. Grid and large thumbnails now come along; a backup made with this version shows the
+  photos there even without the originals.
+
 ## [0.9.867] – 2026-11-28
 
 ### Added
