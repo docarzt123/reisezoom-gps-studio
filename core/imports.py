@@ -43,6 +43,7 @@ import gpxpy.gpx
 from . import dateischutz as _ds  # 14.09.2026: jeder Datei-Eingriff geprüft + gesichert
 
 from . import sensors as _sensors
+from . import trackio as _tio
 from . import fitmeta as _fitmeta
 
 _log = logging.getLogger("core.imports")
@@ -51,6 +52,25 @@ _log = logging.getLogger("core.imports")
 # Sensor-tragende Parser (FIT/TCX) liefern 5-Tupel mit zusätzlichem extra-Dict
 # `(lat, lon, ele, time_iso, {field: value})`. `_split_rows()` trennt beides.
 Point = Tuple[float, float, Optional[float], Optional[str]]
+
+
+class _Punkte(list):
+    """Punktliste, die zusätzlich weiß, an welchen Indizes eine neue Etappe beginnt (30.11.2026).
+    Bleibt für alle Aufrufer eine normale Liste; `write_gpx` macht daraus mehrere <trkseg>.
+    Vorher wurden mehrere Linien/Tracks einer KML/GeoJSON aneinandergehängt — die Luftlinie
+    zwischen zwei Tagen zählte als Strecke, die Nacht als Fahrzeit."""
+    seg_starts: frozenset = frozenset()
+
+
+def _mit_etappen(rows: list, starts) -> list:
+    out = _Punkte(rows)
+    out.seg_starts = frozenset(i for i in starts if 0 < i < len(rows))
+    return out
+
+
+# 30.11.2026 — KMZ ist ein ZIP: vor dem Entpacken die angegebenen Größen begrenzen (ZIP-Bombe).
+KMZ_MAX_BYTES = 2 * 1024 ** 3
+KMZ_MAX_EINTRAEGE = 20000
 
 
 class TrackImportError(Exception):
@@ -200,6 +220,14 @@ def _nmea_coord(val: str, hemi: str) -> Optional[float]:
     return dd
 
 
+def _nmea_zeit_key(s: str) -> str:
+    """Zeitfeld als Schlüssel für RMC↔GGA — „100000.1“ und „100000.10“ sind derselbe Zeitpunkt."""
+    try:
+        return f"{float(s):010.3f}"
+    except (TypeError, ValueError):
+        return str(s or "").strip()
+
+
 def _parse_nmea(path: str) -> List[Point]:
     # RMC liefert Datum+Zeit+lat/lon, GGA liefert lat/lon+Höhe (ohne Datum).
     # Wir nehmen RMC als Rückgrat und ziehen die Höhe per Tageszeit aus GGA.
@@ -220,36 +248,39 @@ def _parse_nmea(path: str) -> List[Point]:
                 lon = _nmea_coord(f[5], f[6])
                 if lat is None or lon is None:
                     continue
-                hhmmss = f[1].split(".")[0]
-                rmc.append((hhmmss, f[9], lat, lon))
+                rmc.append((f[1].strip(), f[9], lat, lon))
             elif typ == "GGA" and len(f) >= 10:
                 # GGA-Felder: time, lat, N/S, lon, E/W, fix, numsat, hdop, alt, M …
                 lat = _nmea_coord(f[2], f[3])
                 lon = _nmea_coord(f[4], f[5])
                 if lat is None or lon is None:
                     continue
-                hhmmss = f[1].split(".")[0]
                 alt = None
                 try:
                     alt = float(f[9]) if f[9] not in ("", None) else None
                 except ValueError:
                     alt = None
                 if alt is not None:
-                    gga_alt[hhmmss] = alt
+                    gga_alt[_nmea_zeit_key(f[1])] = alt
                 gga_only.append((lat, lon, alt))
 
     pts: List[Point] = []
     if rmc:
-        for hhmmss, ddmmyy, lat, lon in rmc:
+        for zeit, ddmmyy, lat, lon in rmc:
             tiso = None
+            hhmmss, _, bruch = zeit.partition(".")
             if len(ddmmyy) == 6 and len(hhmmss) == 6:
                 try:
                     dt = datetime.strptime(ddmmyy + hhmmss, "%d%m%y%H%M%S")
+                    # 30.11.2026 — Sekundenbruchteile behalten (10-Hz-Logger: zehn Punkte je Sekunde
+                    # hatten sonst dieselbe Zeit, und die Höhe aus GGA landete nur am letzten)
+                    if bruch.isdigit():
+                        dt = dt.replace(microsecond=int((bruch + "000000")[:6]))
                     dt = dt.replace(tzinfo=timezone.utc)
                     tiso = dt.isoformat()
                 except ValueError:
                     tiso = None
-            pts.append((lat, lon, gga_alt.get(hhmmss), tiso))
+            pts.append((lat, lon, gga_alt.get(_nmea_zeit_key(zeit)), tiso))
     else:
         # Nur GGA vorhanden → Position + Höhe, aber keine Zeit (GGA hat kein Datum)
         for lat, lon, alt in gga_only:
@@ -273,7 +304,11 @@ def _parse_kml_string(data: str) -> List[Point]:
     pts: List[Point] = []
 
     # 1) gx:Track — <when>…</when> + <gx:coord>lon lat ele</gx:coord> (paarweise)
+    # 30.11.2026 — jeder gx:Track (auch innerhalb gx:MultiTrack) ist eine eigene Etappe
+    starts = []
     for trk in _iter_local(root, "track"):
+        if pts:
+            starts.append(len(pts))
         whens = [w.text.strip() for w in _iter_local(trk, "when") if w.text]
         coords = [c.text.strip() for c in trk if _localname(c.tag) == "coord" and c.text]
         for i, c in enumerate(coords):
@@ -285,7 +320,7 @@ def _parse_kml_string(data: str) -> List[Point]:
             tiso = _norm_iso(whens[i]) if i < len(whens) else None
             pts.append((lat, lon, ele, tiso))
     if pts:
-        return pts
+        return _mit_etappen(pts, starts)
 
     # 2) Klassische <coordinates>lon,lat,ele …</coordinates>
     # 14.10.2026 (Web-Version, Bugreport: Google-Maps-Route a → b „mit gerader Linie zurück und viel zu großer
@@ -315,9 +350,11 @@ def _parse_kml_string(data: str) -> List[Point]:
         return out
 
     for ls in _iter_local(root, "linestring"):
+        if pts:
+            starts.append(len(pts))   # 30.11.2026 — jede Linie eine Etappe (mehrere Tage in einer KML)
         pts.extend(_coords(ls))
     if pts:
-        return pts
+        return _mit_etappen(pts, starts)
     return _coords(root)
 
 
@@ -328,6 +365,9 @@ def _parse_kml(path: str) -> List[Point]:
 
 def _parse_kmz(path: str) -> List[Point]:
     with zipfile.ZipFile(path) as z:
+        infos = z.infolist()
+        if len(infos) > KMZ_MAX_EINTRAEGE or sum(i.file_size for i in infos) > KMZ_MAX_BYTES:
+            raise TrackImportError(_i18n.t_aktiv("import.err_kmz_zu_gross", "KMZ ist zu groß zum Einlesen."))
         # doc.kml bevorzugt, sonst erste .kml im Archiv
         names = z.namelist()
         kml_name = "doc.kml" if "doc.kml" in names else next(
@@ -389,8 +429,11 @@ def _parse_geojson(path: str) -> List[Point]:
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
         data = json.load(fh)
     pts: List[Point] = []
+    starts = []
 
-    def emit_line(coords, times):
+    def emit_line(coords, times, neu=True):
+        if pts and neu:
+            starts.append(len(pts))   # 30.11.2026 — jede Linie (auch je Teil einer MultiLineString) eine Etappe
         for i, c in enumerate(coords):
             if not isinstance(c, (list, tuple)) or len(c) < 2:
                 continue
@@ -415,7 +458,7 @@ def _parse_geojson(path: str) -> List[Point]:
                     seg_times = times[si] if si < len(times) else None
                 emit_line(seg, seg_times)
         elif gtype == "Point":
-            emit_line([coords], times if isinstance(times, list) else None)
+            emit_line([coords], times if isinstance(times, list) else None, neu=False)
 
     t = data.get("type")
     if t == "FeatureCollection":
@@ -425,7 +468,7 @@ def _parse_geojson(path: str) -> List[Point]:
         handle_geometry(data.get("geometry"), data.get("properties"))
     elif t in ("LineString", "MultiLineString", "Point"):
         handle_geometry(data, None)
-    return pts
+    return _mit_etappen(pts, starts)
 
 
 def _parse_igc(path: str) -> List[tuple]:
@@ -686,10 +729,22 @@ def _split_rows(rows: List[tuple]) -> tuple[List[Point], List[dict]]:
     """Rows (4-/5-Tupel) → (Geometrie-4-Tupel, Liste der extra-Dicts)."""
     pts: List[Point] = []
     extras: List[dict] = []
-    for r in rows:
+    starts_alt = getattr(rows, "seg_starts", frozenset())
+    starts = set()
+    neu_ab = False
+    for k, r in enumerate(rows):
+        if k in starts_alt:
+            neu_ab = True
+        # 30.11.2026 — dieselbe Regel „gültiger Punkt“ wie beim Lesen (core/trackio.punkt_gueltig): Ungültiges
+        # gar nicht erst in die Cache-GPX schreiben, sonst stünden GPX und Sensor-Begleitdatei versetzt.
+        if not _tio.punkt_gueltig(r[0], r[1]):
+            continue
+        if neu_ab:
+            starts.add(len(pts))
+            neu_ab = False
         pts.append((r[0], r[1], r[2], r[3]))
         extras.append(r[4] if len(r) >= 5 and isinstance(r[4], dict) else {})
-    return pts, extras
+    return _mit_etappen(pts, starts), extras
 
 
 def parse_points(path: str) -> List[Point]:
@@ -714,7 +769,11 @@ def _gpx_xml_gpxpy(points: List[Point], name) -> str:
     gpx.tracks.append(trk)
     seg = gpxpy.gpx.GPXTrackSegment()
     trk.segments.append(seg)
-    for row in points:
+    starts = getattr(points, "seg_starts", ())
+    for k, row in enumerate(points):
+        if k in starts:
+            seg = gpxpy.gpx.GPXTrackSegment()
+            trk.segments.append(seg)
         lat, lon, ele, tiso = row[0], row[1], row[2], row[3]
         t = None
         if tiso:
@@ -749,7 +808,10 @@ def _gpx_xml_schnell(points: List[Point], name) -> Optional[str]:
     teile = []
     anhaengen = teile.append
     ms = _gu.make_str
-    for row in points:
+    starts = getattr(points, "seg_starts", ())
+    for k, row in enumerate(points):
+        if k in starts:
+            anhaengen("\n    </trkseg>\n    <trkseg>")
         # wie GPXTrackPoint.__init__: `latitude or 0` (0.0 und None werden zu „0")
         lat, lon, ele, tiso = row[0] or 0, row[1] or 0, row[2], row[3]
         if (type(lat) not in (float, int) or type(lon) not in (float, int)

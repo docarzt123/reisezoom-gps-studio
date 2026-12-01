@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -191,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.868"
+APP_VERSION = "0.9.870"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -383,7 +384,23 @@ SESSIONS_FILE = APP_SUPPORT / "sessions.json"
 # erreichbar (externe Platte ab, NAS weg), startet die App trotzdem und sagt
 # es; sie legt NIEMALS stillschweigend eine leere neue Bibliothek an.
 BIB_ORT: Optional[Path] = cbib.ort_lesen(APP_SUPPORT)
-BIB_ERSTSTART = BIB_ORT is None
+
+
+def _zeiger_hinweis(zp) -> dict:
+    """30.11.2026 — Hinweis für die Oberfläche, wenn die Zeigerdatei beschädigt war (beiseitegelegt, ggf. gerettet)."""
+    if not zp or zp.get("art") != "kaputt":
+        return {}
+    gerettet = bool(zp.get("wiederhergestellt_aus"))
+    return {"art": "zeiger_wiederhergestellt" if gerettet else "zeiger_kaputt",
+            "datei": str(zp.get("datei") or ""), "beiseite": str(zp.get("beiseite") or ""),
+            "wiederhergestellt_aus": str(zp.get("wiederhergestellt_aus") or ""), "pfad": str(zp.get("pfad") or "")}
+
+
+# 30.11.2026 — Zeigerdatei nur gesperrt (Virenscanner, Sync-Dienst): das ist KEIN erster Start. Vorher führte das
+# Onboarding dann zu einer neuen, leeren Bibliothek. War sie kaputt, merkt sich BIB_HINWEIS das für die Oberfläche.
+BIB_ZEIGER_PROBLEM: Optional[dict] = cbib.zeiger_problem()
+BIB_ERSTSTART = BIB_ORT is None and (BIB_ZEIGER_PROBLEM or {}).get("art") != "gesperrt"
+BIB_HINWEIS: dict = _zeiger_hinweis(BIB_ZEIGER_PROBLEM)
 BIB = BIB_ORT or cbib.standard_ort(APP_SUPPORT)
 # Wird beim Start gesetzt (`_bib_oeffnen`). Solange False, verweigert `_lib()`
 # den Dienst und die Oberfläche zeigt den Grund.
@@ -1062,9 +1079,20 @@ def _load_settings() -> dict:
         # Sprache und alle Modul-Einstellungen dran, und der nächste Speicher-
         # vorgang schreibt die Defaults fest. Eine Kopie bleibt liegen.
         try:
-            kaputt = SETTINGS_FILE.with_suffix(".kaputt")
-            if not kaputt.exists():
-                kaputt.write_bytes(SETTINGS_FILE.read_bytes())
+            # 30.11.2026 (Prüfung) — Kopie mit Zeitstempel: vorher nur, wenn noch keine `.kaputt` lag, ein zweiter
+            # Vorfall blieb ungesichert. Derselbe kaputte Inhalt wird nicht bei jedem Laden erneut kopiert.
+            vorher = sorted(SETTINGS_FILE.parent.glob(SETTINGS_FILE.name + ".kaputt-*"))
+            alt = SETTINGS_FILE.with_suffix(".kaputt")          # Name bis 30.11.2026
+            if alt.exists():
+                vorher.append(alt)
+            kaputt = next((k for k in vorher if k.is_file() and k.read_bytes() == roh), None)
+            if kaputt is None:
+                kaputt = SETTINGS_FILE.parent / f"{SETTINGS_FILE.name}.kaputt-{time.strftime('%Y%m%d-%H%M%S')}"
+                n = 2
+                while kaputt.exists():
+                    kaputt = kaputt.with_name(f"{SETTINGS_FILE.name}.kaputt-{time.strftime('%Y%m%d-%H%M%S')}-{n}")
+                    n += 1
+                kaputt.write_bytes(roh)
             log.error("settings.json unlesbar (%s) — Kopie liegt unter %s", e, kaputt)
         except Exception:
             log.error("settings.json unlesbar (%s) und ließ sich nicht sichern", e)
@@ -1644,11 +1672,28 @@ def _active_maptiler_key() -> str:
     return key if len(key) >= 8 else ""
 
 
-def _aufgeloest_gleich(a, b) -> bool:
+def _selbe_datei(a, b) -> bool:
+    """Zeigen zwei Pfade auf dieselbe Datei bzw. denselben Ordner?
+
+    30.11.2026 (Prüfung) — ein Textvergleich (abspath/resolve) übersieht andere Schreibweisen desselben Ziels:
+    Groß-/Kleinschreibung (APFS, NTFS), Umlaute als NFC oder NFD, Symlinks. Der Geotagger hielt das Original dann
+    für einen „früheren Stand im Zielordner“, legte es in den Papierkorb, und die Kopie scheiterte. Existieren
+    beide, entscheidet das Dateisystem (samefile), sonst der normalisierte Pfad."""
     try:
-        return Path(a).resolve() == Path(b).resolve()
-    except OSError:
+        if os.path.exists(a) and os.path.exists(b):
+            return os.path.samefile(a, b)
+    except (OSError, ValueError, TypeError):
+        pass
+    try:
+        def _norm(p):
+            return unicodedata.normalize("NFC", os.path.normcase(os.path.realpath(str(p))))
+        return _norm(a) == _norm(b)
+    except (OSError, ValueError, TypeError):
         return False
+
+
+def _aufgeloest_gleich(a, b) -> bool:
+    return _selbe_datei(a, b)   # 30.11.2026 — auch andere Schreibweise desselben Ordners
 
 
 KACHEL_ORDNER_NAME = "GPS-Studio-Kachelspeicher"   # 28.11.2026 — Unterordner im gewählten Speicherort
@@ -1895,8 +1940,9 @@ def _height_visual_cfg_kwargs(params: dict) -> dict:
     damit Render und Web-Export niemals auseinanderdriften. Enthält NICHT
     gpx_path/output_path/codec/crf/transparent_background (die setzt der Caller)."""
     return dict(
-        duration_s=int(params.get("duration_s", 12)),
-        hold_s=int(params.get("hold_s", 2)),
+        # 30.11.2026 (Prüfung) — float statt int: 7,5 s wurden zu 7 s (Render rechnet ohnehin mit Bildern = s × fps)
+        duration_s=float(params.get("duration_s", 12)),
+        hold_s=float(params.get("hold_s", 2)),
         fps=int(params.get("fps", 30)),
         width=int(params.get("width", 1920)),
         height=int(params.get("height", 1080)),
@@ -3020,20 +3066,28 @@ class Api:
         """Stufe 3 (Marc: „erst mal nur POIs mit Schildern markieren"): Highlights aus
         OSM + höchster Punkt + Start/Ziel mit Ortsnamen → Schilder im Projekt."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
-            p = (daten.get("projects") or {}).get(pid)
+            with _projekte.LOCK:
+                p = (_projekte.laden(DATEN_ORT).get("projects") or {}).get(pid)
             if not p:
                 return
             a = p.get("animator") or {}
             stil = {"style": a.get("signs_style") or "signpost", "color": a.get("line_color") or "#ff6b35"}
+            # 30.11.2026 (Prüfung) — die Netzabfrage dauert Sekunden und läuft OHNE Sperre; gespeichert wird danach
+            # unter der Sperre auf einem frisch geladenen Stand. Vorher schrieb `speichern` den Stand von VOR der
+            # Abfrage zurück — alles, was der Nutzer in der Zwischenzeit geändert hatte, war weg.
             r = self._highlights_schilder_fuer(pts, stil)
             if not r["netz"]:
                 zeile("highlights", T("assistent.s_hl_netz", "Highlights: OpenStreetMap nicht erreichbar — keine Schilder"), ok=False)
                 return
-            p["signs"] = r["schilder"]
-            p["tourmap_signs"] = json.loads(json.dumps(r["schilder"]))
-            _projekte._angefasst(p)
-            _projekte.speichern(DATEN_ORT, daten)
+            with _projekte.LOCK:
+                daten = _projekte.laden(DATEN_ORT)
+                p = (daten.get("projects") or {}).get(pid)
+                if not p:
+                    return
+                p["signs"] = r["schilder"]
+                p["tourmap_signs"] = json.loads(json.dumps(r["schilder"]))
+                _projekte._angefasst(p)
+                _projekte.speichern(DATEN_ORT, daten)
             zeile("highlights", T("assistent.s_hl", "{n} Highlights als Schilder: {liste}")
                   .replace("{n}", str(len(r["gewaehlt"]))).replace("{liste}", r["kurz"] or "—")
                   + (f" · {r['start']} → {r['ziel']}" if (r["start"] or r["ziel"]) else ""))
@@ -3545,13 +3599,14 @@ class Api:
         """„Neues Projekt daraus" auf der Vorlagen-Kachel: leeres Projekt mit
         dieser Vorlage — Vertrag wie projekt_frei_anlegen."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
             vd = self._vorlagen_laden()
             v = self._vorlage_holen(vd, vorlage_id) or {}
-            p = _projekte.projekt_frei_anlegen(
-                daten, (name or "").strip() or str(v.get("name") or ""),
-                self._session_get_global_defaults(vorlage_id))
-            _projekte.speichern(DATEN_ORT, daten)
+            vorgaben = self._session_get_global_defaults(vorlage_id)
+            with _projekte.LOCK:   # 30.11.2026 (Prüfung) — Laden→Ändern→Speichern nicht neben anderen Änderungen
+                daten = _projekte.laden(DATEN_ORT)
+                p = _projekte.projekt_frei_anlegen(
+                    daten, (name or "").strip() or str(v.get("name") or ""), vorgaben)
+                _projekte.speichern(DATEN_ORT, daten)
             k = p["kontext"]
             return {"ok": True, "track_hash": k,
                     "session": _projekte.session_sicht(daten, k) | {"track_hash": k},
@@ -3856,7 +3911,7 @@ class Api:
         Arbeit bleibt lesbar, neue landet an der Menge.
         """
         try:
-            pfade = [p for p in (gpx_paths or []) if p and Path(p).exists()]
+            pfade = [v for v in (self._gpx_vorhanden(p) for p in (gpx_paths or [])) if v]   # 30.11.2026 — Kopie zählt
             if len(pfade) < 2:
                 return {"ok": False, "error": _ui_t()("schwarm.fehler.zu_wenig",
                         "Der Schwarm braucht mindestens 2 lesbare Touren mit Strecke.")}
@@ -4413,6 +4468,14 @@ class Api:
         self._bib_umzug_bericht = getattr(self, "_bib_umzug_bericht", {})
 
         ort = BIB_ORT
+        if ort is None and (BIB_ZEIGER_PROBLEM or {}).get("art") == "gesperrt":
+            # 30.11.2026 — Zeigerdatei da, aber gerade nicht lesbar: weder Erststart noch Umzug anbieten.
+            # „Erneut versuchen“ (bibliothek_erneut) liest den Zeiger neu.
+            BIB_PROBLEM = {"art": "zeiger_gesperrt", "datei": str(BIB_ZEIGER_PROBLEM.get("datei") or ""),
+                           "fehler": str(BIB_ZEIGER_PROBLEM.get("fehler") or "")}
+            log.warning("Bibliothek: Zeigerdatei gesperrt — warte auf „Erneut versuchen“ (%s)",
+                        BIB_PROBLEM["datei"])
+            return
         if ort is None:
             # Kein Zeiger. Zwei sehr verschiedene Fälle.
             if cumzug.noetig(APP_SUPPORT):
@@ -4463,19 +4526,29 @@ class Api:
             _zuletzt = 0.0
         if time.time() - _zuletzt > DB_PRUEFUNG_TAGE * 86400:
             _t0 = time.time()
-            if not cbib.db_heil(_db):
+            _zust = cbib.db_zustand(_db)
+            if _zust is False:
                 cbib.stempel_setzen(ort, "db_geprueft_am", 0)
                 BIB_PROBLEM = {"art": "defekt", "ort": str(ort),
                                "sicherungen": cbib.sicherungen(ort)}
                 log.error("Bibliothek: Datenbank nicht lesbar — %s", _db)
                 return
-            cbib.stempel_setzen(ort, "db_geprueft_am", time.time())
-            log.info("Bibliothek: Datenbank geprüft (%.0f ms)", (time.time() - _t0) * 1000)
+            if _zust is True:
+                cbib.stempel_setzen(ort, "db_geprueft_am", time.time())
+                log.info("Bibliothek: Datenbank geprüft (%.0f ms)", (time.time() - _t0) * 1000)
+            else:
+                # Gegenprüfung 30.11.2026 — ließ sich nicht feststellen (gesperrt, langsames Laufwerk): weder „defekt“
+                # melden noch den Stempel setzen — der nächste Start prüft wieder
+                log.warning("Bibliothek: Datenbank ließ sich gerade nicht prüfen (gesperrt?) — %s", _db)
         else:
             def _db_pruefen_hinten(ort=ort, db=_db, zuletzt=_zuletzt):
                 time.sleep(BIB_SICHERUNG_WARTEN_S)   # 07.10.2026 — liest die ganze Datei; nicht gleichzeitig mit dem Start
                 t0 = time.time()
-                if cbib.db_heil(db):
+                _zh = cbib.db_zustand(db)
+                if _zh is None:
+                    log.warning("Bibliothek: Datenbank ließ sich im Hintergrund nicht prüfen (gesperrt?)")
+                    return
+                if _zh:
                     log.info("Bibliothek: Datenbank im Hintergrund geprüft (%.0f ms)", (time.time() - t0) * 1000)
                     # 02.11.2026 — auch die bestandene Hintergrund-Prüfung zählt: sonst prüfte jeder siebte Tag
                     # blockierend, obwohl täglich geprüft wurde (bei 470 000 Fotos 5 s vor dem Fenster).
@@ -4528,15 +4601,14 @@ class Api:
         # genau dann, wenn die Oberfläche ihre Listen holt.
         threading.Thread(target=self._bib_sichern_still, kwargs={"nur_wenn_alt": True}, daemon=True,
                          name="bib-sicherung").start()
-        # 05.10.2026 (§82 Schritt 2) — mitgebrachte Vorschaubilder (ZIP „für einen anderen Rechner") übernehmen
-        def _vorschau_hinten(ort=ort):
-            try:
-                r = cbib.vorschau_uebernehmen(ort, APP_SUPPORT / "photo_thumb_cache")
-                if r.get("neu"):
-                    log.info("Bibliothek: %s mitgebrachte Vorschaubilder übernommen (%s schon da)", r["kopiert"], r["da"])
-            except Exception:
-                log.exception("Bibliothek: Vorschaubilder übernehmen")
-        threading.Thread(target=_vorschau_hinten, daemon=True, name="bib-vorschau").start()
+        # 05.10.2026 (§82 Schritt 2) — mitgebrachte Vorschaubilder (ZIP „für einen anderen Rechner").
+        # 30.11.2026 (Nutzer mit 455.000 Fotos): Nicht mehr Datei für Datei in den Cache kopieren — bei einer Million
+        # Dateien dauerte das Stunden, so lange blieb das Raster leer, und die Bilder lagen danach doppelt auf der
+        # Platte. Der Cache liest sie jetzt direkt im Ordner der Bibliothek (nur lesen).
+        _vz = ort / cbib.VORSCHAU_ORDNER
+        cphotos.set_zusatz_cache([_vz] if _vz.is_dir() else [])
+        if _vz.is_dir():
+            log.info("Bibliothek: mitgebrachte Vorschaubilder werden direkt gelesen (%s)", _vz)
 
     def bibliothek_umzug_starten(self) -> dict:
         """Den Umzug des Altbestands anstoßen — sichtbar, mit Fortschritt.
@@ -4753,6 +4825,8 @@ class Api:
         zeigt sie statt des Archivs eine Erklärung mit Auswegen."""
         d = {"bereit": BIB_BEREIT, "ort": str(BIB), "problem": BIB_PROBLEM,
              "erststart": BIB_ERSTSTART}
+        if BIB_HINWEIS:   # 30.11.2026 — Zeigerdatei war beschädigt (gerettet oder nicht)
+            d["hinweis"] = dict(BIB_HINWEIS)
         # 09.09.2026 — die zuletzt benutzten Orte, damit man nach einem
         # unglücklichen „Anderen Ort wählen" mit einem Klick zurückkommt.
         try:
@@ -4854,6 +4928,11 @@ class Api:
                 except Exception:
                     fps = []
                 extra = cbib.vorschau_fuer_zip(fps, APP_SUPPORT / "photo_thumb_cache")
+                # 30.11.2026 — mitgebrachte Vorschaubilder (Bibliothek von einem anderen Rechner) liegen nicht mehr im
+                # Cache, sondern bleiben im Ordner der Bibliothek; sie gehören genauso in eine neue ZIP.
+                _schon = {str(z) for _q, z in extra}
+                extra += [(q, z) for q, z in cbib.vorschau_fuer_zip(fps, Path(BIB) / cbib.VORSCHAU_ORDNER)
+                          if str(z) not in _schon]
             res = cbib.zip_sichern(BIB, Path(ziel), alles=bool(alles), extra=extra,
                                    fortschritt=lambda n, g: _vm("zip", "Packt die Bibliothek in die ZIP-Datei: Datei {i} von {g}", n, g, i=n, g=g))   # 18.09.2026
             if res.get("ok"):
@@ -4998,8 +5077,15 @@ class Api:
     @_nur_einmal("bibliothek")
     def bibliothek_erneut(self) -> dict:
         """„Erneut suchen" — nachdem die Platte wieder dran ist."""
-        global BIB_PROBLEM
+        global BIB_PROBLEM, BIB_ORT, BIB, BIB_ERSTSTART, BIB_ZEIGER_PROBLEM, BIB_HINWEIS
         try:
+            # 30.11.2026 — war die Zeigerdatei gesperrt (oder gab es keinen Ort), sie jetzt neu lesen
+            if BIB_ORT is None or (BIB_PROBLEM or {}).get("art") == "zeiger_gesperrt":
+                BIB_ORT = cbib.ort_lesen(APP_SUPPORT)
+                BIB_ZEIGER_PROBLEM = cbib.zeiger_problem()
+                BIB_ERSTSTART = BIB_ORT is None and (BIB_ZEIGER_PROBLEM or {}).get("art") != "gesperrt"
+                BIB_HINWEIS = _zeiger_hinweis(BIB_ZEIGER_PROBLEM) or BIB_HINWEIS
+                BIB = BIB_ORT or cbib.standard_ort(APP_SUPPORT)
             BIB_PROBLEM = {}
             self._lib_conn = None
             self._bib_oeffnen()
@@ -5752,6 +5838,34 @@ class Api:
         except Exception as e:  # noqa: BLE001
             log.warning("fotos_pfade_kandidaten: %s", e)
             return {"ok": False, "error": str(e), "kandidaten": []}
+
+    def fotos_pfade_vorschlag(self, neu: str) -> dict:
+        """30.11.2026 (Nutzer: Fotos als 1:1-Kopie auf einer SSD) — der Nutzer zeigt auf den neuen Ort; welcher fehlende
+        Foto-Ordner passt dazu? Liefert {alt, neu, n_fotos, …} oder kein Vorschlag (Stichprobe nicht gefunden)."""
+        from core import pfade_umziehen as cpu
+        try:
+            if not os.path.isdir(str(neu or "")):
+                return {"ok": False, "error": _ui_t()("fotos.umziehen_fehlt", "Der neue Ort ist nicht erreichbar.")}
+            # Gegenprüfung 30.11.2026 — eigene Lese-Verbindung statt der gemeinsamen unter `_DB_LOCK`: die Suche prüft
+            # viele Dateien auf (vielleicht getrennten) Laufwerken; so lange stand sonst jede andere Anfrage der Oberfläche
+            conn = clib.open_db_lesend(LIBRARY_DB) if hasattr(clib, "open_db_lesend") else None
+            try:
+                if conn is None:
+                    with clib._DB_LOCK:
+                        v = cpu.vorschlag_fuer_ordner(self._lib(), str(neu))
+                else:
+                    v = cpu.vorschlag_fuer_ordner(conn, str(neu))
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+            log.info("[fotos] neuer Ort gewählt %s → Vorschlag %s", neu, v)
+            return {"ok": True, "vorschlag": v}
+        except Exception as e:  # noqa: BLE001
+            log.exception("fotos_pfade_vorschlag")
+            return {"ok": False, "error": str(e)}
 
     def fotos_pfade_umbiegen(self, alt: str, neu: str) -> dict:
         from core import pfade_umziehen as cpu
@@ -7659,7 +7773,7 @@ class Api:
             dest = self.pick_save_path(p.stem + "-bearbeitet.jpg", str(p.parent), ("JPEG (*.jpg)",))
             if not dest:
                 return {"ok": False, "abbruch": True}
-            if Path(dest).resolve() == p.resolve():
+            if _selbe_datei(dest, p):   # 30.11.2026 — auch andere Schreibweise desselben Originals
                 return {"ok": False, "error": _ui_t()("bearb.err_original", "Das Original wird nie überschrieben — bitte einen anderen Namen wählen.")}
             img, _ = cent.quelle_oeffnen(str(p), voll=True)
             aus = cent.anwenden(img, cent.wirksam(rz, img))
@@ -9654,7 +9768,7 @@ class Api:
         try:
             s = _load_settings()
             src = str(s.get("last_gpx_path", "") or "")
-            if not src or not os.path.exists(src):
+            if not src or not self._gpx_vorhanden(src):
                 return {"ok": False, "error": _ui_t()("error.kein_track_geladen", "Kein Track geladen.")}
             gpx_path = self._ensure_gpx(src)   # .gpx bleibt, Fremdformat → Cache-GPX
             default_name = self._track_exportname(src) + ".gpx"   # 25.09.2026 — AL-03; 26.09.: Tourname
@@ -9679,7 +9793,7 @@ class Api:
         try:
             s = _load_settings()
             src = str(s.get("last_gpx_path", "") or "")
-            if not src or not os.path.exists(src):
+            if not src or not self._gpx_vorhanden(src):
                 return {"ok": False, "error": _ui_t()("error.kein_track_geladen", "Kein Track geladen.")}
             gpx_path = self._ensure_gpx(src)
             pts, _ = cgpx.parse_gpx(gpx_path)
@@ -9709,7 +9823,7 @@ class Api:
                 fmt = "gpx"
             s = _load_settings()
             src = str(s.get("last_gpx_path", "") or "")
-            if not src or not os.path.exists(src):
+            if not src or not self._gpx_vorhanden(src):
                 return {"ok": False, "error": _ui_t()("error.kein_track_geladen", "Kein Track geladen.")}
             gpx_path = self._ensure_gpx(src)
             pts, st = cgpx.parse_gpx(gpx_path)
@@ -9835,12 +9949,44 @@ class Api:
                 return "", ""
             ersatz = Api._version_pfad(gh)
             if ersatz and Path(ersatz).is_file():
-                log.info("[ersatz] Quelldatei fehlt (%s) → Bibliothekskopie %s",
-                         Path(path).name, Path(ersatz).name)
+                gemeldet = Api.__dict__.get("_ersatz_gemeldet")
+                if gemeldet is None:
+                    gemeldet = Api._ersatz_gemeldet = set()
+                if str(path) not in gemeldet and len(gemeldet) < 20000:   # 30.11.2026 — einmal je Pfad, nicht je Aufruf
+                    gemeldet.add(str(path))
+                    log.info("[ersatz] Quelldatei fehlt (%s) → Bibliothekskopie %s",
+                             Path(path).name, Path(ersatz).name)
                 return str(ersatz), name
         except Exception:
             log.exception("_bibliothek_ersatz")
         return "", ""
+
+    def _ausgabe_stamm(self, path: str) -> str:
+        """Dateiname (ohne Endung) für Render/Export. 30.11.2026: Kommt der Track aus der Bibliothekskopie
+        (`_gpxcache/<kennung>.gpx`, Quelle fehlt), hieß das Ergebnis sonst „ad0e0ba6c45b59cb_webkarte.html“ — dann
+        der Name der Tour aus der Bibliothek."""
+        stamm = Path(str(path or "")).stem
+        if re.fullmatch(r"[0-9a-f]{16}", stamm or ""):
+            try:
+                return self._track_exportname(str(path)) or stamm
+            except Exception:  # noqa: BLE001
+                return stamm
+        return stamm
+
+    def _gpx_vorhanden(self, path: str) -> str:
+        """Lesbarer Pfad zu einer Tour: das Original, sonst die Bibliothekskopie, sonst "".
+
+        30.11.2026 (Nutzer, Bibliothek auf zweitem PC): Viele Stellen prüften
+        `Path(p).exists()` VOR `_ensure_gpx` und übersprangen die Tour still —
+        der Rückfall auf die Kopie kam nie zum Zug (Web-Karte zeigte nur den
+        ersten Track). Diese Prüfung ersetzt das reine exists() an solchen Stellen.
+        """
+        p = str(path or "")
+        if not p:
+            return ""
+        if os.path.exists(p):
+            return p
+        return self._bibliothek_ersatz(p)[0] or ""
 
     def animator_load_gpx(self, path: str, max_punkte: int = 0) -> dict:
         """Lädt eine GPX, gibt die Punkte (bis zum technischen Maximum) + Stats fürs UI zurück.
@@ -10450,8 +10596,16 @@ class Api:
             t.pop("etappe_zip", None)
             if zname not in namen:
                 continue
+            # 30.11.2026 — Name aus dem Paket: nur der reine Dateiname, gesäubert; Ziel muss unter `ordner` liegen
+            datei = re.sub(r"[^\w\-. ]+", "_", str(zname).replace("\\", "/").rsplit("/", 1)[-1].split("_", 1)[-1]).strip(". ")
+            if not datei:
+                log.warning("[etappe] Eintrag %r übergangen (ungültiger Name)", zname)
+                continue
+            ziel = ordner / datei
+            if not _paket_unter(ziel, ordner):
+                log.warning("[etappe] Eintrag %r übergangen (Ziel außerhalb)", zname)
+                continue
             roh = z.read(zname)
-            ziel = ordner / Path(zname).name.split("_", 1)[-1]
             if ziel.exists() and ziel.read_bytes() != roh:
                 k = 2
                 while (ordner / f"{ziel.stem}_{k}{ziel.suffix}").exists():
@@ -10630,6 +10784,7 @@ class Api:
         """
         try:
             pfad = (payload or {}).get("gpx_path") or ""
+            pfad = self._gpx_vorhanden(pfad) or pfad   # 30.11.2026 — Bibliothekskopie
             if not pfad or not os.path.exists(pfad):
                 return {"ok": False, "error": _ui_t()("error.gpx_nicht_gefunden", "GPX nicht gefunden")}
             ab_s = float((payload or {}).get("pause_min_s", 120) or 120)
@@ -10667,9 +10822,9 @@ class Api:
             # für alles zusammen. Ohne das rechnete die Kurve nur mit der ersten
             # Etappe und schrieb deren Dauer in das Feld, das den ganzen Reiseplan
             # bestimmt: aus 12 s wurden 5,6 s (08.09.2026 auf Marcs Rechner).
-            pfade = [q for q in (p.get("gpx_paths") or []) if q and os.path.exists(q)]
+            pfade = [v for v in (self._gpx_vorhanden(q) for q in (p.get("gpx_paths") or [])) if v]   # 30.11.2026
             if not pfade:
-                pfad = p.get("gpx_path") or ""
+                pfad = self._gpx_vorhanden(p.get("gpx_path") or "") or (p.get("gpx_path") or "")
                 if not pfad or not os.path.exists(pfad):
                     return {"ok": False, "error": _ui_t()("error.gpx_nicht_gefunden", "GPX nicht gefunden")}
                 pfade = [pfad]
@@ -10731,6 +10886,7 @@ class Api:
         """
         try:
             pfad = (payload or {}).get("gpx_path") or ""
+            pfad = self._gpx_vorhanden(pfad) or pfad   # 30.11.2026 — Bibliothekskopie
             if not pfad or not os.path.exists(pfad):
                 return {"ok": False, "error": _ui_t()("error.gpx_nicht_gefunden", "GPX nicht gefunden")}
             modus = str((payload or {}).get("pace_mode", "raw") or "raw")
@@ -10786,7 +10942,7 @@ class Api:
             tp = (t or {}).get("gpx_path", "")
             if tp:
                 tracks.append({
-                    "gpx_path": tp,
+                    "gpx_path": self._gpx_vorhanden(tp) or tp,   # 30.11.2026 — fehlt das Original: Bibliothekskopie
                     "line_color": t.get("line_color") or params.get("line_color", "#ff6b35"),
                     "name": t.get("name") or Path(tp).stem,
                     # 29.08.2026 — Start-Verzögerung je Zusatz-Tour (Sekunden)
@@ -10804,6 +10960,8 @@ class Api:
         # Single-Track-Pfad benutzt weiter `gpx_path`. Bei Multi-Track nehmen
         # wir die erste Tour als Basis für Output-Namen etc.
         gpx_path = params.get("gpx_path", "") or (tracks[0]["gpx_path"] if tracks else "")
+        if gpx_path and not Path(gpx_path).exists():
+            gpx_path = self._gpx_vorhanden(gpx_path) or gpx_path   # 30.11.2026 — Bibliothekskopie
         if not gpx_path or not Path(gpx_path).exists():
             return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
         # Multi-Track erst ab 2 Touren — sonst Single-Track-Pfad (tracks leeren).
@@ -10862,7 +11020,7 @@ class Api:
         _valid_exts = (".png",) if _still else (".mp4", ".mov")
 
         # Output-Dateiname
-        out_name = params.get("output_name") or (Path(gpx_path).stem + target_ext)
+        out_name = params.get("output_name") or (self._ausgabe_stamm(gpx_path) + target_ext)
         # Falls Endung falsch → swap auf Ziel-Endung
         out_stem, out_ext = os.path.splitext(out_name)
         if out_ext.lower() not in _valid_exts or out_ext.lower() != target_ext:
@@ -10906,8 +11064,9 @@ class Api:
             bearing=float(params.get("bearing", -10)),
             padding_pct=float(params.get("padding_pct", 8)),
             show_pins=bool(params.get("show_pins", False)),
-            duration_s=int(params.get("duration_s", 12)),
-            hold_s=int(params.get("hold_s", 5)),
+            # 30.11.2026 (Prüfung) — float wie intro_s: 7,5 s wurden per int() zu 7 s
+            duration_s=float(params.get("duration_s", 12)),
+            hold_s=float(params.get("hold_s", 5)),
             intro_s=float(params.get("intro_s", 0) or 0),  # v0.9.59; 22.08.2026: float wie duration/hold
             fps=int(params.get("fps", 30)),
             width=int(params.get("width", 1920)),
@@ -11158,6 +11317,7 @@ class Api:
                     if not _szene_pid:
                         raise RuntimeError(_ui_t()("error.render_ohne_projekt", "Rendern geht nur aus einem geöffneten Projekt."))
                     from core import szene as cszene
+                    cszene.ton_ergebnis(abholen=True)   # 30.11.2026 — Rest eines früheren Renders verwerfen
                     if _still:
                         loop.run_until_complete(cszene.render_szene_still(
                             cfg, api=self, projekt_id=str(_szene_pid), params=params,
@@ -11183,9 +11343,22 @@ class Api:
                     _fehlend = sum(int(v.get("fehlend") or 0) for v in ctileproxy.stoerungen().values())
                 except Exception:  # noqa: BLE001
                     pass
+                # 30.11.2026 — ebenso die Tonspur: gescheitert (Video stumm) oder wegen einer Sperre daneben abgelegt
+                _ton_text = ""
+                try:
+                    _tn = cszene.ton_ergebnis(abholen=True) if _szene_pid else None
+                    if _tn and not _tn.get("ok"):
+                        _ton_text = " " + _ui_t()("render.ton_fehlt", "Die Tonspur ließ sich nicht anlegen — das Video ist stumm.")
+                    elif _tn and _tn.get("daneben"):
+                        _ton_text = " " + _ui_t()("render.ton_daneben", "Die Datei war gesperrt — die Fassung mit Ton liegt daneben: {name}").replace(
+                            "{name}", Path(str(_tn["daneben"])).name)
+                    if _ton_text:
+                        rlog.warning("Render: Tonspur — %s", _tn)
+                except Exception:  # noqa: BLE001
+                    _ton_text = ""
                 self._render_state["status"] = _ui_t()("animator.progress.done", "Fertig.") + (
                     " " + _ui_t()("render.kacheln_fehlten", "{n} Kartenkacheln fehlten — dort ist das Bild weicher oder ohne Luftbild.")
-                    .replace("{n}", str(_fehlend)) if _fehlend else "")
+                    .replace("{n}", str(_fehlend)) if _fehlend else "") + _ton_text
                 self._render_state["kacheln_fehlten"] = _fehlend
                 rlog.info("Render OK in %.1fs → %s%s", time.time() - t0, out_path,
                           f" · {_fehlend} Kartenkacheln fehlten" if _fehlend else "")
@@ -11324,6 +11497,8 @@ class Api:
     def _heightanim_start_render_inner(self, params: dict) -> dict:
 
         gpx_path = params.get("gpx_path", "")
+        if gpx_path and not Path(gpx_path).exists():
+            gpx_path = self._gpx_vorhanden(gpx_path) or gpx_path   # 30.11.2026 — Bibliothekskopie
         if not gpx_path or not Path(gpx_path).exists():
             return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
 
@@ -11346,7 +11521,7 @@ class Api:
         target_ext = ".mov" if needs_mov else ".mp4"
 
         # Output-Dateiname: <gpx-stem>_height.<ext>
-        out_name = params.get("output_name") or (Path(gpx_path).stem + "_height" + target_ext)
+        out_name = params.get("output_name") or (self._ausgabe_stamm(gpx_path) + "_height" + target_ext)
         out_stem, out_ext = os.path.splitext(out_name)
         if out_ext.lower() != target_ext:
             out_name = out_stem + target_ext
@@ -11455,7 +11630,7 @@ class Api:
         einen WordPress-„Custom HTML"-Block (ohne Upload)."""
         try:
             gpx_path = params.get("gpx_path", "")
-            if not gpx_path or not Path(gpx_path).exists():
+            if not gpx_path or not self._gpx_vorhanden(gpx_path):
                 return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
             gpx_path = self._ensure_gpx(gpx_path)
             pts, _stats = cgpx.parse_gpx(gpx_path)
@@ -11464,7 +11639,7 @@ class Api:
             ds = cgpx.downsample(pts, 1000)
             distances_m = [p.dist_m for p in ds]
 
-            out_name = params.get("output_name") or (Path(gpx_path).stem + "_hoehenprofil.html")
+            out_name = params.get("output_name") or (self._ausgabe_stamm(gpx_path) + "_hoehenprofil.html")
             if not out_name.lower().endswith(".html"):
                 out_name += ".html"
             out_path = params.get("output_path") or str(RENDERS_DIR / out_name)
@@ -11539,7 +11714,7 @@ class Api:
         Liefert .html + <iframe srcdoc>-Snippet (WordPress-„Custom HTML")."""
         try:
             gpx_path = params.get("gpx_path", "")
-            if not gpx_path or not Path(gpx_path).exists():
+            if not gpx_path or not self._gpx_vorhanden(gpx_path):
                 return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
             gpx_path = self._ensure_gpx(gpx_path)
 
@@ -11630,7 +11805,7 @@ class Api:
             else:
                 html_doc = html_inner
 
-            out_name = params.get("output_name") or (Path(gpx_path).stem + "_tourkarte.html")
+            out_name = params.get("output_name") or (self._ausgabe_stamm(gpx_path) + "_tourkarte.html")
             if not out_name.lower().endswith(".html"):
                 out_name += ".html"
             out_path = params.get("output_path") or str(RENDERS_DIR / out_name)
@@ -11686,7 +11861,7 @@ class Api:
                 out = []
                 for t in tracks_in:
                     tp = (t or {}).get("path") or ""
-                    if not tp or not Path(tp).exists():
+                    if not tp or not self._gpx_vorhanden(tp):   # 30.11.2026 — Bibliothekskopie zählt
                         continue
                     try:
                         tgp = self._ensure_gpx(tp)
@@ -11705,7 +11880,7 @@ class Api:
                 return {"ok": True, "tracks": out,
                         "track": (out[0]["coords"] if out else [])}
             gpx_path = params.get("gpx_path", "")
-            if not gpx_path or not Path(gpx_path).exists():
+            if not gpx_path or not self._gpx_vorhanden(gpx_path):
                 return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
             gpx_path = self._ensure_gpx(gpx_path)
             pts, _stats = cgpx.parse_gpx(gpx_path)
@@ -11722,7 +11897,7 @@ class Api:
         optionaler DSGVO-Consent. Schreibt .html + <iframe srcdoc>-Snippet."""
         try:
             gpx_path = params.get("gpx_path", "")
-            if not gpx_path or not Path(gpx_path).exists():
+            if not gpx_path or not self._gpx_vorhanden(gpx_path):
                 return {"ok": False, "error": _ui_t()("error.gpx_datei_fehlt_oder_existiert", "GPX-Datei fehlt oder existiert nicht")}
             gpx_path = self._ensure_gpx(gpx_path)
             pts, _stats = cgpx.parse_gpx(gpx_path)
@@ -11738,7 +11913,7 @@ class Api:
             tracks_cfg = []
             for t in (params.get("tracks") or []):
                 tp = (t or {}).get("path") or ""
-                if not tp or not Path(tp).exists():
+                if not tp or not self._gpx_vorhanden(tp):   # 30.11.2026 — Bibliothekskopie zählt
                     continue
                 try:
                     tgp = self._ensure_gpx(tp)
@@ -11849,7 +12024,7 @@ class Api:
                     bg_uri, credit_html)
             else:
                 html_doc = inner
-            out_name = params.get("output_name") or (Path(gpx_path).stem + "_webkarte.html")
+            out_name = params.get("output_name") or (self._ausgabe_stamm(gpx_path) + "_webkarte.html")
             if not out_name.lower().endswith(".html"):
                 out_name += ".html"
             out_path = params.get("output_path") or str(RENDERS_DIR / out_name)
@@ -11949,10 +12124,14 @@ class Api:
     def drop_save_file(self, session_id: str, name: str, b64_content: str) -> dict:
         """Speichert eine einzelne droppe Datei in `_drops/<session>/`."""
         try:
-            if not session_id or "/" in session_id or "\\" in session_id:
+            # 30.11.2026 (Prüfung) — nur die Form aus drop_session_start: „..“ ging vorher durch und schrieb in den
+            # App-Ordner (z. B. über settings.json)
+            if not re.fullmatch(r"[0-9a-f]{1,32}", str(session_id or "")):
                 return {"ok": False, "error": _ui_t()("error.ungueltige_session_id", "Ungültige session_id")}
             # Namensbereinigung — keine Subpath-Tricks
             safe_name = os.path.basename(name) or f"unnamed_{uuid.uuid4().hex[:8]}"
+            if safe_name in (".", ".."):
+                safe_name = f"unnamed_{uuid.uuid4().hex[:8]}"
             d = DROPS_DIR / session_id
             d.mkdir(parents=True, exist_ok=True)
             dst = d / safe_name
@@ -11967,9 +12146,13 @@ class Api:
     def drop_save_text_file(self, session_id: str, name: str, content: str) -> dict:
         """Speichert eine text-Drop-Datei (z.B. GPX) ohne base64-Overhead."""
         try:
-            if not session_id or "/" in session_id or "\\" in session_id:
+            # 30.11.2026 (Prüfung) — nur die Form aus drop_session_start: „..“ ging vorher durch und schrieb in den
+            # App-Ordner (z. B. über settings.json)
+            if not re.fullmatch(r"[0-9a-f]{1,32}", str(session_id or "")):
                 return {"ok": False, "error": _ui_t()("error.ungueltige_session_id", "Ungültige session_id")}
             safe_name = os.path.basename(name) or f"unnamed_{uuid.uuid4().hex[:8]}.txt"
+            if safe_name in (".", ".."):
+                safe_name = f"unnamed_{uuid.uuid4().hex[:8]}.txt"
             d = DROPS_DIR / session_id
             d.mkdir(parents=True, exist_ok=True)
             dst = d / safe_name
@@ -12045,10 +12228,15 @@ class Api:
         Mapbox-Dashboard, Reisezoom-Blog etc.)."""
         try:
             import subprocess, webbrowser
+            # 30.11.2026 (Prüfung) — dieselbe Liste wie open_url: sonst öffnete `open` auch file://-Programme bzw.
+            # Optionen („-a …“), und unter Windows lief die URL durch `cmd /c start` (Befehle per „&“ einschleusbar).
+            url = str(url or "").strip()
+            if not url.lower().startswith(("http://", "https://", "mailto:")):
+                return {"ok": False, "error": _ui_t()("error.url_ungueltig", "Ungültige URL")}
             if sys.platform == "darwin":
                 subprocess.run(["open", url], check=False)
             elif sys.platform == "win32":
-                subprocess.run(["cmd", "/c", "start", "", url], shell=False, check=False)
+                os.startfile(url)   # noqa: S606 — ShellExecute, ohne cmd
             else:
                 webbrowser.open(url)
             return {"ok": True}
@@ -13065,6 +13253,11 @@ class Api:
             z = _zip.ZipFile(_io.BytesIO(roh))
         except Exception:
             return {"ok": False, "error": _ui_t()("projekt.import_kein_zip", "Das ist keine Projekt-Datei (.rzproj).")}
+        if _paket_zu_gross(z):               # 30.11.2026 — Zip-Bombe: nichts auspacken
+            log.warning("Projektpaket abgelehnt: %d Einträge, %d Bytes entpackt",
+                        len(z.infolist()), sum(i.file_size for i in z.infolist()))
+            return {"ok": False, "error": _ui_t()("projekt.import_zu_gross",
+                    "Die Projekt-Datei ist zu groß oder enthält zu viele Einträge.")}
         namen = set(z.namelist())
         if "menge.json" in namen:            # 05.09.2026 — Mehr-Touren-Paket (Schwarm/Reise)
             return self._menge_einspielen(z, namen, quelle)
@@ -13083,7 +13276,8 @@ class Api:
         if "track.gpx" not in namen:
             return {"ok": False, "error": _ui_t()("projekt.import_ohne_track", "Projekt-Datei ohne track.gpx — beschädigt?")}
         tour = json.loads(z.read("tour.json").decode("utf-8")) if "tour.json" in namen else {}
-        geo_hash = str(tour.get("geo_hash") or geo_hash_hint or "")
+        # 30.11.2026 — nur die Form des Archivs; alles andere wird unten aus dem Track neu berechnet
+        geo_hash = _paket_geo_hash(tour.get("geo_hash")) or _paket_geo_hash(geo_hash_hint)
 
         # 1. GPX ablegen — Ordner ist beim Archiv als Quelle registriert.
         ziel_dir = APP_SUPPORT / ("cloud_touren" if quelle == "cloud" else "projekt_importe")
@@ -13105,11 +13299,11 @@ class Api:
             geo_hash = self._track_geo_hash(str(ziel))
 
         # 2. Foto-Vorschauen daneben.
-        foto_dir = APP_SUPPORT / ("cloud_fotos" if quelle == "cloud" else "projekt_fotos") / (geo_hash or ziel.stem)
-        for name in sorted(namen):
-            if name.startswith("fotos/") or name.startswith("bilder/"):
-                (foto_dir / Path(name).parent.name).mkdir(parents=True, exist_ok=True)
-                (foto_dir / Path(name).parent.name / Path(name).name).write_bytes(z.read(name))
+        foto_wurzel = APP_SUPPORT / ("cloud_fotos" if quelle == "cloud" else "projekt_fotos")
+        foto_dir = foto_wurzel / (geo_hash or re.sub(r"[^\w\-]+", "_", ziel.stem) or "tour")
+        if not _paket_unter(foto_dir, foto_wurzel) or os.path.realpath(foto_dir) == os.path.realpath(foto_wurzel):
+            foto_dir = foto_wurzel / "tour"
+        bild_ziele = _paket_bilder_auspacken(z, namen, foto_dir)
 
         # 3. Archiv-Quelle registrieren + einlesen (normaler Scan-Weg).
         conn = self._lib()
@@ -13139,14 +13333,13 @@ class Api:
                 conn.commit()
 
         # 5. Projekte (Sessions) unter dem kanonischen geo_hash mergen.
-        projekte = (json.loads(z.read("projekte.json").decode("utf-8"))
-                    if "projekte.json" in namen else None)
+        projekte = _paket_projekt_ids(json.loads(z.read("projekte.json").decode("utf-8"))
+                                      if "projekte.json" in namen else None)   # 30.11.2026 — IDs werden Dateinamen
         n_proj = 0
         if projekte and geo_hash:
             text = json.dumps(projekte)
-            for name in sorted(namen):
-                if name.startswith("fotos/") or name.startswith("bilder/"):
-                    text = text.replace(f'"{name}"', json.dumps(str(foto_dir / Path(name).parent.name / Path(name).name)))
+            for name, bziel in bild_ziele.items():
+                text = text.replace(f'"{name}"', json.dumps(str(bziel)))
             projekte = json.loads(text)
             projekte["track_hash"] = geo_hash
             # Fotos/Schild-Bilder: Original-Pfad gibt es auf diesem Rechner meist
@@ -13339,7 +13532,7 @@ class Api:
         try:
             from core import projektpaket as archiv_m     # reiner ZIP-Helfer
             src = str(gpx_path or _load_settings().get("last_gpx_path", "") or "")
-            if not src or not os.path.exists(src):
+            if not src or not self._gpx_vorhanden(src):
                 return {"ok": False, "error": _ui_t()("error.kein_track_geladen", "Kein Track geladen.")}
             gpx_datei = self._ensure_gpx(src)
             # 18.10.2026 — Version aus dem Speicher (.gpx.gz): Kennung aus dem Namen, nicht aus der
@@ -13434,18 +13627,16 @@ class Api:
         ins Archiv — sie ist eine geplante Strecke, keine Tour."""
         import uuid as _uuid
         from core.projektpaket import bilder_umbiegen, einzelbilder_umbiegen
-        projekte = json.loads(z.read("projekte.json").decode("utf-8")) if "projekte.json" in namen else None
+        projekte = _paket_projekt_ids(json.loads(z.read("projekte.json").decode("utf-8"))
+                                      if "projekte.json" in namen else None)   # 30.11.2026 — IDs werden Dateinamen
         if not projekte or not projekte.get("projects"):
             return {"ok": False, "error": _ui_t()("projekt.import_ohne_track", "Projekt-Datei ohne track.gpx — beschädigt?")}
         kontext = "frei:" + _uuid.uuid4().hex[:12]
         foto_dir = APP_SUPPORT / ("cloud_fotos" if quelle == "cloud" else "projekt_fotos") / kontext.replace(":", "_")
-        bilder = sorted(n for n in namen if n.startswith("fotos/") or n.startswith("bilder/"))
-        for name in bilder:
-            (foto_dir / Path(name).parent.name).mkdir(parents=True, exist_ok=True)
-            (foto_dir / Path(name).parent.name / Path(name).name).write_bytes(z.read(name))
+        bild_ziele = _paket_bilder_auspacken(z, namen, foto_dir)   # 30.11.2026 — nur gültige Namen, nur in foto_dir
         text = json.dumps(projekte)
-        for name in bilder:
-            text = text.replace(f'"{name}"', json.dumps(str(foto_dir / Path(name).parent.name / Path(name).name)))
+        for name, bziel in bild_ziele.items():
+            text = text.replace(f'"{name}"', json.dumps(str(bziel)))
         projekte = json.loads(text)
         for proj in (projekte.get("projects") or {}).values():
             if not isinstance(proj, dict):
@@ -13551,16 +13742,13 @@ class Api:
         # Fotos/Schild-Bilder neben die Touren (Ordner nach Menge benannt)
         import hashlib as _hl
         foto_dir = APP_SUPPORT / ("cloud_fotos" if quelle == "cloud" else "projekt_fotos") / ("menge_" + _hl.sha1("|".join(sorted(hashes)).encode()).hexdigest()[:12])
-        for name in sorted(namen):
-            if name.startswith("fotos/") or name.startswith("bilder/"):
-                (foto_dir / Path(name).parent.name).mkdir(parents=True, exist_ok=True)
-                (foto_dir / Path(name).parent.name / Path(name).name).write_bytes(z.read(name))
-        projekte = (json.loads(z.read("projekte.json").decode("utf-8")) if "projekte.json" in namen else None) or {}
+        bild_ziele = _paket_bilder_auspacken(z, namen, foto_dir)   # 30.11.2026 — nur gültige Namen, nur in foto_dir
+        projekte = _paket_projekt_ids((json.loads(z.read("projekte.json").decode("utf-8"))
+                                       if "projekte.json" in namen else None) or {})   # 30.11.2026 — IDs werden Dateinamen
         if projekte:
             text = json.dumps(projekte)
-            for name in sorted(namen):
-                if name.startswith("fotos/") or name.startswith("bilder/"):
-                    text = text.replace(f'"{name}"', json.dumps(str(foto_dir / Path(name).parent.name / Path(name).name)))
+            for name, bziel in bild_ziele.items():
+                text = text.replace(f'"{name}"', json.dumps(str(bziel)))
             projekte = json.loads(text)
             from core.projektpaket import bilder_umbiegen, einzelbilder_umbiegen
             for proj in (projekte.get("projects") or {}).values():
@@ -13660,6 +13848,9 @@ class Api:
                 pfad = res[0]
             if not os.path.isfile(pfad):
                 return {"ok": False, "error": _ui_t()("error.datei_nicht_gefunden", "Datei nicht gefunden.")}
+            if os.path.getsize(pfad) > _PAKET_MAX_BYTES:   # 30.11.2026 — nicht erst ganz in den Speicher lesen
+                return {"ok": False, "error": _ui_t()("projekt.import_zu_gross",
+                        "Die Projekt-Datei ist zu groß oder enthält zu viele Einträge.")}
             roh = Path(pfad).read_bytes()
             out = self._umschlag_einspielen(roh, quelle="datei")
             if out.get("ok"):
@@ -16144,11 +16335,14 @@ class Api:
         und notfalls das Archiv aufgelöst; `haupt_pfad` + `exists` sagen dem
         Frontend, ob „Öffnen" sofort funktioniert."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
-            # 30.08.2026 (Marc, nach 111 „Standard"-Karten bei einem Beta-Tester): unberührte
-            # Auto-Projekte räumen sich nach 30 Tagen still auf.
-            if _projekte.auto_aufraeumen(DATEN_ORT, daten):
-                _projekte.speichern(DATEN_ORT, daten)
+            # 30.11.2026 (Prüfung) — Laden/Aufräumen/Speichern unter der Sperre; die Auflösung der Pfade danach
+            # (Dateisystem, Archiv) braucht sie nicht und liest nur aus diesem Stand.
+            with _projekte.LOCK:
+                daten = _projekte.laden(DATEN_ORT)
+                # 30.08.2026 (Marc, nach 111 „Standard"-Karten bei einem Beta-Tester): unberührte
+                # Auto-Projekte räumen sich nach 30 Tagen still auf.
+                if _projekte.auto_aufraeumen(DATEN_ORT, daten):
+                    _projekte.speichern(DATEN_ORT, daten)
             karten = _projekte.alle_projekte(daten)
             touren = daten.get("touren") or {}
             conn = self._lib()
@@ -16197,8 +16391,13 @@ class Api:
                 k["exists"] = bool(pfad)
                 # Für Kompositionen: alle Pfade prüfen (Übergabe braucht sie).
                 if k.get("ablauf") in ("reise", "schwarm"):
-                    k["pfade_ok"] = all(Path(p).exists() for p in (k.get("gpx_paths") or []))                         and len(k.get("gpx_paths") or []) >= 2
-            return {"ok": True, "projekte": karten}
+                    k["pfade_ok"] = all(self._gpx_vorhanden(p) for p in (k.get("gpx_paths") or []))                         and len(k.get("gpx_paths") or []) >= 2
+            out = {"ok": True, "projekte": karten}
+            # 30.11.2026 — projekte.json/touren.json war beschädigt und kam aus der Sicherung: einmalig melden
+            problem = _projekte.letztes_problem(abholen=True)
+            if problem:
+                out["problem"] = problem
+            return out
         except Exception as e:
             log.error("projekte_liste: %s", e)
             return {"ok": False, "error": str(e), "projekte": []}
@@ -16414,12 +16613,13 @@ class Api:
         """Öffnen aus dem Projekte-Bereich: macht das Projekt in seinem Kontext
         aktiv und liefert alles, was das Frontend zum Laden braucht."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
-            p = (daten.get("projects") or {}).get(project_id)
-            if not p:
-                return {"ok": False, "error": _ui_t()("error.projekt_nicht_gefunden", "Projekt nicht gefunden")}
-            daten.setdefault("aktiv", {})[p.get("kontext", "")] = project_id
-            _projekte.speichern(DATEN_ORT, daten)
+            with _projekte.LOCK:   # 30.11.2026 (Prüfung) — Laden→Ändern→Speichern nicht neben anderen Änderungen
+                daten = _projekte.laden(DATEN_ORT)
+                p = (daten.get("projects") or {}).get(project_id)
+                if not p:
+                    return {"ok": False, "error": _ui_t()("error.projekt_nicht_gefunden", "Projekt nicht gefunden")}
+                daten.setdefault("aktiv", {})[p.get("kontext", "")] = project_id
+                _projekte.speichern(DATEN_ORT, daten)
             # 02.09.2026 (Marc: „die App merkt sich den Stand nicht beim
             # Schließen, sondern startet immer wieder im Archiv"): Wer zuletzt
             # offen war, wird hier festgehalten — beim nächsten Start macht die
@@ -17476,24 +17676,25 @@ class Api:
             gh = self._track_geo_hash(pf)
             if not gh:
                 return {"ok": False, "error": _ui_t()("error.datei_nicht_gefunden", "Datei nicht gefunden: {p}").replace("{p}", pf)}
-            daten = _projekte.laden(DATEN_ORT)
-            p = _projekte.projekt_frei_anlegen(daten, (name or "").strip() or Path(pf).stem,
-                                               self._session_get_global_defaults(""))
-            r = _projekte.projekt_touren_setzen(daten, p["id"], [(gh, pf)])
-            if not r.get("ok"):
-                return r
-            ziel = p.setdefault("animator", {})
-            wm = ziel.get("watermark")   # aus den Vorgaben
-            for k, v in (animator or {}).items():
-                ziel[k] = v
-            # 30.09.2026 — Logo-Container: Bild aus den Vorgaben (eigenes Logo oder GPS-Studio).
-            # Wer das Wasserzeichen in den Vorgaben abgeschaltet hat, bekommt auch im
-            # Schnell-Video keins.
-            self._schnell_logo_bild(ziel, wm)
-            self._schnell_schilder_einsetzen(p, schilder)   # 01.10.2026 — Fotostopps
-            p["herkunft"] = "schnellvideo"
-            p["letztes_modul"] = "animator"
-            _projekte.speichern(DATEN_ORT, daten)
+            vorgaben = self._session_get_global_defaults("")
+            with _projekte.LOCK:   # 30.11.2026 (Prüfung) — Laden→Ändern→Speichern nicht neben anderen Änderungen
+                daten = _projekte.laden(DATEN_ORT)
+                p = _projekte.projekt_frei_anlegen(daten, (name or "").strip() or Path(pf).stem, vorgaben)
+                r = _projekte.projekt_touren_setzen(daten, p["id"], [(gh, pf)])
+                if not r.get("ok"):
+                    return r
+                ziel = p.setdefault("animator", {})
+                wm = ziel.get("watermark")   # aus den Vorgaben
+                for k, v in (animator or {}).items():
+                    ziel[k] = v
+                # 30.09.2026 — Logo-Container: Bild aus den Vorgaben (eigenes Logo oder GPS-Studio).
+                # Wer das Wasserzeichen in den Vorgaben abgeschaltet hat, bekommt auch im
+                # Schnell-Video keins.
+                self._schnell_logo_bild(ziel, wm)
+                self._schnell_schilder_einsetzen(p, schilder)   # 01.10.2026 — Fotostopps
+                p["herkunft"] = "schnellvideo"
+                p["letztes_modul"] = "animator"
+                _projekte.speichern(DATEN_ORT, daten)
             if isinstance(letzte, dict):
                 self.settings_set({"schnellvideo_letzte": letzte})
             log.info("Schnell-Video: Projekt %s für %s angelegt", p["id"], Path(pf).name)
@@ -17550,27 +17751,29 @@ class Api:
         ersetzt). Vorher ein Arbeitsstand wie bei „Vorlage anwenden"; Antwort {vorher, nachher}
         für den Undo-Schritt im Modul."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
-            p = (daten.get("projects") or {}).get(project_id)
-            if not p:
-                return {"ok": False, "error": _ui_t()("error.projekt_nicht_gefunden", "Projekt nicht gefunden")}
-            try:
-                _projekte.stand_schreiben(DATEN_ORT, p, erzwingen=True)
-            except Exception:
-                log.exception("Projekt-Stand vor Schnell-Video")
-            ziel = p.setdefault("animator", {})
-            vorher = json.loads(json.dumps(ziel))
-            patch = json.loads(json.dumps(animator or {}))
-            ziel.update(patch)
-            if "duration_s" in patch:   # 07.10.2026 (Web-Version): neue Länge → Raffung neu aus ihr ableiten
-                ziel["tempo_rate"] = None
-                ziel["tempo_basis"] = None
-            if "container" in patch:
-                self._schnell_logo_bild(ziel, (self._session_get_global_defaults("").get("animator") or {}).get("watermark"))
-            signs_vorher = json.loads(json.dumps(p.get("signs") or []))
-            n_fs = self._schnell_schilder_einsetzen(p, schilder)   # 01.10.2026 — Fotostopps (frühere ersetzen)
-            _projekte._angefasst(p)
-            _projekte.speichern(DATEN_ORT, daten)
+            vorgaben = self._session_get_global_defaults("") if "container" in (animator or {}) else {}
+            with _projekte.LOCK:   # 30.11.2026 (Prüfung) — Laden→Ändern→Speichern nicht neben anderen Änderungen
+                daten = _projekte.laden(DATEN_ORT)
+                p = (daten.get("projects") or {}).get(project_id)
+                if not p:
+                    return {"ok": False, "error": _ui_t()("error.projekt_nicht_gefunden", "Projekt nicht gefunden")}
+                try:
+                    _projekte.stand_schreiben(DATEN_ORT, p, erzwingen=True)
+                except Exception:
+                    log.exception("Projekt-Stand vor Schnell-Video")
+                ziel = p.setdefault("animator", {})
+                vorher = json.loads(json.dumps(ziel))
+                patch = json.loads(json.dumps(animator or {}))
+                ziel.update(patch)
+                if "duration_s" in patch:   # 07.10.2026 (Web-Version): neue Länge → Raffung neu aus ihr ableiten
+                    ziel["tempo_rate"] = None
+                    ziel["tempo_basis"] = None
+                if "container" in patch:
+                    self._schnell_logo_bild(ziel, (vorgaben.get("animator") or {}).get("watermark"))
+                signs_vorher = json.loads(json.dumps(p.get("signs") or []))
+                n_fs = self._schnell_schilder_einsetzen(p, schilder)   # 01.10.2026 — Fotostopps (frühere ersetzen)
+                _projekte._angefasst(p)
+                _projekte.speichern(DATEN_ORT, daten)
             if isinstance(letzte, dict):
                 self.settings_set({"schnellvideo_letzte": letzte})
             log.info("Schnell-Video in Projekt %s übernommen (%d Schlüssel%s)", project_id, len(patch),
@@ -17740,10 +17943,11 @@ class Api:
         """„⬆ neuere Fassung verfügbar" → genau dieses Projekt auf die
         neuesten Fassungen seiner Touren heben (Q16a: nur per Klick)."""
         try:
-            daten = _projekte.laden(DATEN_ORT)
-            r = _projekte.projekt_auf_neueste(daten, project_id)
-            if r.get("ok"):
-                _projekte.speichern(DATEN_ORT, daten)
+            with _projekte.LOCK:   # 30.11.2026 (Prüfung) — Laden→Ändern→Speichern nicht neben anderen Änderungen
+                daten = _projekte.laden(DATEN_ORT)
+                r = _projekte.projekt_auf_neueste(daten, project_id)
+                if r.get("ok"):
+                    _projekte.speichern(DATEN_ORT, daten)
             return r
         except Exception as e:
             log.error("projekt_fassung_aktualisieren: %s", e)
@@ -19763,7 +19967,7 @@ class Api:
                             return
                         self._write_state["current_name"] = f"Kopiere {i_c + 1}/{n_copy} …"
                     out = os.path.join(dest_dir, os.path.basename(src))
-                    if os.path.abspath(out) == os.path.abspath(src):
+                    if _selbe_datei(out, src):   # 30.11.2026 — auch andere Schreibweise des eigenen Ordners
                         # Ziel == Original → nur mit ausdrücklicher Bestätigung in-place
                         if overwrite_originals:
                             path_map[src] = src
@@ -20158,7 +20362,7 @@ class Api:
                     continue
                 dst = os.path.join(dest_folder, name)
                 try:
-                    if os.path.abspath(dst) == os.path.abspath(src):
+                    if _selbe_datei(dst, src):   # 30.11.2026 — auch andere Schreibweise
                         # Ziel == Quelle (sollte bei _drops nie passieren) → skip
                         skipped += 1
                         continue
@@ -20542,6 +20746,94 @@ def _app_neu_starten() -> None:
     threading.Timer(0.6, lambda: os._exit(0)).start()
 
 
+# 30.11.2026 (Prüfung) — Projektpakete werden zwischen Nutzern geteilt, können also von Fremden stammen. Vorher
+# wurde `geo_hash` aus tour.json ungeprüft zum Ordnernamen (absolut ersetzte den Pfad, `../..` kletterte hinaus) und
+# ein Eintrag `fotos/../x` landete eine Ebene höher — eine Datei in ~/Library/LaunchAgents wäre beim nächsten Login
+# ausgeführt worden. Jetzt: geo_hash nur in der Form, die das Archiv erzeugt, Bildnamen nur `fotos|bilder/<datei>`,
+# jedes Ziel muss nach `resolve()` unter seinem Ordner liegen. Dazu Grenzen gegen Zip-Bomben (entpackte Größe,
+# Zahl der Einträge) — großzügig: ein Paket trägt Vorschauen (Fotos 512 px, Schilder 1600 px), keine Originale.
+_PAKET_MAX_BYTES = 4 * 1024 ** 3
+_PAKET_MAX_EINTRAEGE = 50_000
+_PAKET_GEO_HASH = re.compile(r"[0-9a-f]{16}")
+_PAKET_BILD_ORDNER = ("fotos", "bilder")
+
+
+def _paket_geo_hash(wert) -> str:
+    """geo_hash aus einem Paket nur, wenn er die Form des Archivs hat (16 Hex-Zeichen), sonst ""."""
+    s = str(wert or "").strip()
+    return s if _PAKET_GEO_HASH.fullmatch(s) else ""
+
+
+def _paket_unter(ziel: Path, basis: Path) -> bool:
+    """Liegt `ziel` (nach Auflösen von `..` und Symlinks) unter `basis`?"""
+    try:
+        Path(os.path.realpath(ziel)).relative_to(os.path.realpath(basis))
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def _paket_bildziel(foto_dir: Path, name: str):
+    """Ziel einer Bild-Vorschau aus dem Paket: nur `fotos/<datei>` oder `bilder/<datei>`, Dateiname ohne Pfadteile,
+    Ziel unter `foto_dir`. None für alles andere (der Eintrag wird dann übergangen)."""
+    teile = str(name or "").replace("\\", "/").split("/")
+    if len(teile) != 2 or teile[0] not in _PAKET_BILD_ORDNER:
+        return None
+    datei = teile[1]
+    if not datei or datei in (".", "..") or not re.fullmatch(r"[\w\-. ]+", datei):
+        return None
+    ziel = foto_dir / teile[0] / datei
+    return ziel if _paket_unter(ziel, foto_dir) else None
+
+
+def _paket_bilder_auspacken(z, namen, foto_dir: Path) -> dict:
+    """Bild-Vorschauen eines Pakets nach `foto_dir` schreiben. {Name im Paket: Zielpfad} nur für gültige Einträge."""
+    out: dict = {}
+    for name in sorted(namen):
+        ziel = _paket_bildziel(foto_dir, name)
+        if ziel is None:
+            if name.startswith(_PAKET_BILD_ORDNER) and not name.endswith("/"):
+                log.warning("Projektpaket: Eintrag %r übergangen (ungültiger Name)", name)
+            continue
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        if not _paket_unter(ziel, foto_dir):     # Symlink im Ordner, der hinauszeigt
+            log.warning("Projektpaket: Eintrag %r übergangen (Ziel außerhalb)", name)
+            continue
+        ziel.write_bytes(z.read(name))
+        out[name] = ziel
+    return out
+
+
+def _paket_projekt_ids(projekte):
+    """Projekt-IDs aus einem Paket säubern: Sie werden zu Dateinamen (Arbeitsstände `projekt_staende/<id>.jsonl`,
+    Etappen-Ordner). Erlaubt bleibt, was die App selbst vergibt (Buchstaben, Ziffern, `_`, `-`); alles andere wird
+    ersetzt, die aktive ID mitgezogen. Gibt `projekte` (verändert) zurück."""
+    if not isinstance(projekte, dict) or not isinstance(projekte.get("projects"), dict):
+        return projekte
+    neu, umbenannt = {}, {}
+    for pid, proj in projekte["projects"].items():
+        sauber = str(pid or "")
+        if not re.fullmatch(r"[\w\-]{1,80}", sauber):
+            sauber = (re.sub(r"[^\w\-]+", "_", sauber).strip("_")[:60] or "import") + "_" + uuid.uuid4().hex[:6]
+            log.warning("Projektpaket: Projekt-ID %r → %r", pid, sauber)
+        while sauber in neu:
+            sauber = f"{sauber[:60]}_{uuid.uuid4().hex[:6]}"
+        umbenannt[pid] = sauber
+        if isinstance(proj, dict) and "id" in proj:
+            proj["id"] = sauber
+        neu[sauber] = proj
+    projekte["projects"] = neu
+    if projekte.get("active_project_id") in umbenannt:
+        projekte["active_project_id"] = umbenannt[projekte["active_project_id"]]
+    return projekte
+
+
+def _paket_zu_gross(z) -> bool:
+    """Zip-Bombe? Zu viele Einträge oder entpackt zu groß (die Angaben im ZIP begrenzen auch, was `read` liefert)."""
+    infos = z.infolist()
+    return len(infos) > _PAKET_MAX_EINTRAEGE or sum(max(0, i.file_size) for i in infos) > _PAKET_MAX_BYTES
+
+
 def _paket_gpx(name: str, roh: bytes) -> tuple:
     """Dateiname + Inhalt einer Tour aus einem Projekt-Paket (.rzproj / Cloud-Umschlag).
 
@@ -20551,7 +20843,13 @@ def _paket_gpx(name: str, roh: bytes) -> tuple:
     import gzip as _gz
     if roh[:2] == b"\x1f\x8b":
         try:
-            roh = _gz.decompress(roh)
+            # 30.11.2026 — begrenzt auspacken (gzip-Bombe im Paket)
+            with _gz.GzipFile(fileobj=io.BytesIO(roh)) as gz:
+                entpackt = gz.read(_PAKET_MAX_BYTES + 1)
+            if len(entpackt) > _PAKET_MAX_BYTES:
+                raise ValueError(_ui_t()("projekt.import_zu_gross",
+                                 "Die Projekt-Datei ist zu groß oder enthält zu viele Einträge."))
+            roh = entpackt
         except (OSError, EOFError):
             pass
     basis = re.sub(r"[^\w\-. ]+", "_", name)

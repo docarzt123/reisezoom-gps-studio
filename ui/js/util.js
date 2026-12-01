@@ -4264,7 +4264,8 @@ function showRenderEngineMissingModal(browsersPath, onSuccess) {
     btn.disabled = true; cancel.disabled = true;
     btn.textContent = t("animator.playwright_missing.installing");
     prog.hidden = false;
-    const r = await rzWarten("playwright_install_chromium", () => api().playwright_install_chromium());
+    // 30.11.2026 — scheitert der Aufruf selbst, blieben beide Knöpfe gesperrt (Dialog ohne Ausweg): wie ein Fehler behandeln
+    const r = await rzWarten("playwright_install_chromium", () => api().playwright_install_chromium()).catch((e) => ({ ok: false, error: String(e) })) || { ok: false };
     if (r.ok) {
       toast(t("animator.playwright_missing.success"), "success", 4000);
       openModal({}).close();

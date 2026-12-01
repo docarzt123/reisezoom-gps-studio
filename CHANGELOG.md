@@ -14,6 +14,101 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.870] – 2026-11-30
+
+Result of a full review of the app (code, security, data handling, track processing, rendering).
+
+### Security
+- **Project files from others (.rzproj).** Importing a shared project file can no longer place files outside GPS
+  Studio's own folders, even if the file was tampered with. Oversized or malformed project and KMZ files are refused
+  with a clear message instead of filling up memory.
+- **Photo metadata.** File names or descriptions containing line breaks can no longer be misread as commands by the
+  metadata writer; multi-line descriptions are now saved correctly.
+- **Web map, tour map and height profile export.** Track names, labels, waypoint names and colours can no longer break
+  the exported page or run code on the website it is embedded in. The embed code now runs the map in a protected
+  frame (`sandbox`).
+- **Opening a project from someone else** can no longer run hidden code through manipulated colours or texts in the
+  web map, data profile and route panels.
+- “Open in browser” links only open web and mail addresses. Files dropped into the app always land in their own
+  temporary folder.
+
+### Fixed
+- **Short drone flights with the 3D tube.** On a flight of under a hundred metres the tube was 12 m thick and its head
+  26 m wide — they filled half the picture. Tube thickness, distance to the ground and head now shrink with tours
+  shorter than 500 m. The tube and the flight line were also jagged and jittered at close zoom (coordinates were stored
+  with too little precision); they are smooth now, for every tour seen from close up.
+- **“Flight in the air”.** Switched on after the tube, the flight hung at the tube's fixed height instead of its real
+  altitude. Where a flight comes close to the ground, a piece of the line was missing. The switch was hidden for drone
+  GPX files without a “height above take-off” value. A gap in the terrain data at the start no longer turns the height
+  above ground into the height above sea level.
+- **Exporting a tour (archive, File menu)** keeps everything again: stages, waypoints, licence notes, sensor data and
+  stage names. Before, a silent error merged multi-day tours into one stage.
+- **GPX inspector: saving and healing** no longer merge the stages of a multi-day tour when points were added or
+  removed. GPX 1.0 files stay readable afterwards. Lap times, “set times” and “simplify” respect stage boundaries;
+  an appended track becomes its own stage (the gap between the two is not counted as distance), and the inspector
+  now shows the same distance for multi-stage tours as the archive. After “fill gap”, drawing a path or map matching,
+  length, lap times and export are correct. A file with a point at impossible coordinates no longer loses symbols,
+  names or extensions of the following points when saved, and sensor values no longer shift.
+- **Merging tours** keeps each tour's stages, heart rate and other sensor values and sub-second timestamps. Appending a
+  track recorded at several points per second no longer creates timestamps that run backwards.
+- **Reading tracks.** GPX files in ISO-8859-1 or Windows-1252 open correctly. “NaN” elevations, elevations with a
+  comma, timestamps on only some points and impossible coordinates no longer break statistics or reject the file. KML
+  multi-tracks, several KML lines and GeoJSON MultiLineStrings keep their separate stages. 10 Hz NMEA logs keep
+  tenth-of-a-second timestamps and every elevation. Geotagging works when the first track point has no time.
+  Simplifying very large zigzagging tracks takes seconds instead of minutes. Short drone flights are recognised as
+  flights.
+- **Geotagger.** If the target folder is the photos' own folder written differently (capital letters, accents,
+  shortcut), the originals now stay untouched instead of being moved to the trash.
+- **Photo backups** made within the same second no longer overwrite each other, so the untouched original is always
+  kept.
+- **Photos at a new location (Windows ↔ Mac).** Redirecting photo paths now converts the folder separators, and
+  favourites, albums, edits and manual tour assignments move along.
+- **Projects.** Changes made while the project list loads, a quick video is created or highlights are fetched are no
+  longer lost. A damaged project file is restored from the most recent backup (and you are told) instead of starting
+  with an empty list. Saving is much faster with many projects; the project list loads faster with many tours.
+- **Library.** A briefly locked file that remembers where the library is no longer makes the app think it is a first
+  start. A busy or slow drive no longer makes the app call a healthy database broken. The ZIP backup tells you which
+  files it could not read and stops if essential files are missing. When the internal trash is full, large old
+  renders are cleared first, so small backups of projects and settings are kept.
+- **Video with sound.** If the audio track could not be added, or the version with sound had to be saved next to a
+  locked file, the final message says so instead of just “Done.”. Video lengths keep fractions of a second.
+- Buttons no longer stay disabled when a library action fails; two messages were missing in all languages.
+- **Top speed never below the average.** Tracks with more than one point per second and whole-second timestamps (e.g.
+  drone flights) could show a top speed lower than the average speed.
+
+### Changed
+- **Timeline: right-click no longer deletes at once.** A right-click on a keyframe or cluster marker opens a small
+  menu with “Delete” — a click next to it or Escape closes it without changing anything.
+- **GPX inspector: an appended track is its own stage.** Appending a second recording no longer draws a straight line
+  between the two: the gap counts neither as distance nor as duration (three days appended show the sum of the three
+  days, not the time from the first start to the last finish including the nights) — the same figures the archive shows
+  for a file with several stages.
+
+### Added
+- **Web map: labels with a link.** Each label can carry a link (e.g. to a sight); in the exported map the label is then
+  clickable and opens the page like the track links.
+- **Web map: “All tracks in the track colour”.** One button gives all additional tracks the main track colour — handy
+  when lines of the base map (borders) would otherwise look like tracks.
+
+## [0.9.869] – 2026-11-30
+
+### Fixed
+- **Library on a second computer: web map tracks.** Tracks added to a web map with “Add track” were missing when the
+  project was opened on another computer whose original track files are elsewhere — several places checked for the
+  original file before the library copy could step in. Web map, tour map and height profile HTML export, video render
+  (extra tours), journey/swarm and the duration estimates now use the library copy as well.
+- **Web map export without “Choose track”.** A web map made only of added tracks can now be exported; before, the
+  export asked to load a GPX file first, so the first track had to be loaded twice.
+- **Brought-along photo thumbnails show immediately.** A library from another computer used to copy its thumbnails into
+  the cache one by one before the grid could show them — with hundreds of thousands of photos that took hours. The
+  grid now reads them straight from the library folder, and a new backup made on that computer takes them along again.
+
+### Added
+- **Media: “Choose new location …”** in the note about an unreachable drive. If a copy of your photos is somewhere else
+  (e.g. on an external SSD with a different folder name), point to that folder: the app checks a sample, asks once and
+  redirects all photo paths there (library backup first). The automatic detection still covers the same folders under
+  another drive letter.
+
 ## [0.9.868] – 2026-11-30
 
 ### Fixed

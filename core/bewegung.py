@@ -64,6 +64,10 @@ BEWEGT = ("gehen", "laufen", "rad", "fahrt", "uebersetzen", "unsicher")
 def _prior(aktivitaet: Optional[str]) -> str:
     """Die Aktivität der Tour (Archiv, Komoot …) auf einen Hinweis abbilden."""
     a = (aktivitaet or "").lower()
+    # 30.11.2026 — Drohne/Flug: ein Drohnenflug mit 14 km/h galt sonst als „unsicher“ (Rad oder Laufen?).
+    # Nicht nach „flug“ als Teilwort suchen — das stünde auch in „Ausflug“.
+    if any(w in a for w in ("drohne", "drone", "gleitschirm", "paraglid", "flight")) or a.strip() == "flug":
+        return "flug"
     if any(w in a for w in ("lauf", "run", "jog", "trail")):
         return "laufen"
     if any(w in a for w in ("rad", "bike", "cycl", "mtb", "velo", "gravel")):
@@ -79,8 +83,8 @@ def klasse(kmh: float, prior: str = "") -> str:
     """Tempo (über das Fenster gemittelt) → Bewegungsart."""
     if kmh < GEHEN_BIS_KMH:
         return "gehen"
-    if kmh >= FAHRT_AB_KMH:
-        return "fahrt"
+    if kmh >= FAHRT_AB_KMH or prior == "flug":
+        return "fahrt"      # Flug: alles Bewegte über Gehtempo (Anzeige macht daraus „Flug“, core/logbuch)
     if prior == "laufen":
         return "laufen" if kmh < LAUFEN_BIS_KMH else "unsicher"
     if prior == "rad":

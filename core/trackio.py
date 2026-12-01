@@ -10,15 +10,61 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
+import math
 import xml.sax.saxutils as _sx
 from datetime import datetime, timezone
 from typing import Optional
+
+log = logging.getLogger(__name__)
 
 
 def _get(p, key):
     if isinstance(p, dict):
         return p.get(key)
     return getattr(p, key, None)
+
+
+def punkt_gueltig(lat, lon) -> bool:
+    """DIE Regel „gültiger Punkt“ (30.11.2026) — gilt beim Lesen (core/gpx), beim verlustfreien Schreiben
+    (core/gpxpatch) und beim Umwandeln (core/imports) gleich, damit „Punkt Nr. k“ überall derselbe ist.
+    Ungültig: |lat| > 90, |lon| > 180, NaN, nicht lesbar (kaputte Logger schrieben lat 95/lon 200)."""
+    try:
+        return -90.0 <= float(lat) <= 90.0 and -180.0 <= float(lon) <= 180.0
+    except (TypeError, ValueError):
+        return False
+
+
+def _seg_nr(p):
+    s = _get(p, "seg")
+    return s if isinstance(s, int) and not isinstance(s, bool) else None
+
+
+def seg_erben(points) -> list:
+    """Punkte ohne Etappe (`seg`) — im Inspektor eingefügt, Lücke gefüllt — erben Etappe UND Quelldatei
+    (`si`) vom Vorgänger, führende vom ersten Punkt mit Etappe (30.11.2026). Ohne das galt jede Naht
+    zwischen geladenen (seg=0) und eingefügten Punkten (seg fehlt) als Etappengrenze: Länge 0 m, alle
+    Punkte gleiche Zeit nach „Zeiten setzen“, Datei in Stücke zerlegt. Hat KEIN Punkt eine Etappe, kommt
+    die Liste unverändert zurück (eine Etappe wie früher). Ergänzte Punkte werden kopiert, nie verändert."""
+    pts = list(points or [])
+    erste = next((p for p in pts if _seg_nr(p) is not None), None)
+    if erste is None:
+        return pts
+
+    def _si(p):
+        v = _get(p, "si")
+        return v if isinstance(v, int) and not isinstance(v, bool) else 0
+    vorher = (_seg_nr(erste), _si(erste))
+    out = []
+    for p in pts:
+        if _seg_nr(p) is not None:
+            vorher = (_seg_nr(p), _si(p))
+            out.append(p)
+        elif isinstance(p, dict):
+            out.append(dict(p, seg=vorher[0], si=vorher[1]))
+        else:
+            out.append(p)
+    return out
 
 
 def _iso_z(dt) -> str:
@@ -90,12 +136,14 @@ def to_gpx_string(points, name: Optional[str] = None, segmente: bool = False) ->
         f"<trk><name>{nm}</name><trkseg>",
     ]
     seg_davor = None
+    if segmente:
+        points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine neue Etappe
     for p in points:
         lat = _get(p, "lat"); lon = _get(p, "lon")
         if lat is None or lon is None:
             continue
         if segmente:
-            s_nr = _get(p, "seg")
+            s_nr = (_get(p, "si") or 0, _get(p, "seg"))   # Quelldatei + Etappe, wie core/gpxpatch
             if seg_davor is not None and s_nr != seg_davor:
                 out.append("</trkseg><trkseg>")
             seg_davor = s_nr
@@ -103,7 +151,8 @@ def to_gpx_string(points, name: Optional[str] = None, segmente: bool = False) ->
         seg = [f'<trkpt lat="{float(lat):.7f}" lon="{float(lon):.7f}">']
         if ele is not None:
             try:
-                seg.append(f"<ele>{float(ele):.2f}</ele>")
+                if math.isfinite(float(ele)):   # 30.11.2026 — kein „nan“ als Höhe in die Datei
+                    seg.append(f"<ele>{float(ele):.2f}</ele>")
             except (TypeError, ValueError):
                 pass
         dt = _parse_iso(tm)
@@ -293,8 +342,12 @@ def export_payload(points, fmt: str = "gpx", name: Optional[str] = None, origina
             from . import gpxpatch
             if gpxpatch.ist_gpx(original):
                 return gpxpatch.gpx_mit_punkten(original, points, name=name).encode("utf-8"), EXPORT_MIME["gpx"]
-        except Exception:  # noqa: BLE001 — verlustfrei ist Kür, die Datei muss kommen
-            pass
+        except Exception:  # noqa: BLE001 — die Datei muss kommen, aber der Grund gehört ins Log
+            # 30.11.2026 — vorher still verschluckt: ein Programmfehler hier fiel monatelang nicht auf
+            log.warning("verlustfreier GPX-Export fehlgeschlagen, Ausgabe aus den Punkten", exc_info=True)
     if fmt == "kmz":
         return to_kmz_bytes(points, name), EXPORT_MIME["kmz"]
+    if fmt == "gpx":
+        # 30.11.2026 — Etappen (`seg`) auch ohne Original als eigene <trkseg> schreiben
+        return to_gpx_string(points, name, segmente=True).encode("utf-8"), EXPORT_MIME["gpx"]
     return to_string(points, fmt, name).encode("utf-8"), EXPORT_MIME[fmt]

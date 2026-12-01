@@ -7598,6 +7598,7 @@ function mountAnimator(body, headerActions, opts) {
                              "preview-schweif-glow", "preview-schweif",
                              "anim-dot-glow", "anim-dot-core", "anim-dot-fz", "anim-dot-arrow"];
   let _flug = { agl: null, key: "", lade: null, lot: [], idx: 0, ebene: null, punkt: null, an: false, grund: "" };
+  const FLUG_TIEFE_HEB_M = 25;   // 30.11.2026 — Tiefenausgleich der Fluglinie gegen das Geländenetz (s. _flugSpuren)
   function _flugGewuenscht() { return !!document.getElementById("anim-mc-flug3d")?.checked || !!_roehre(); }
   // 06.11.2026 — die Röhre läuft über dieselbe Ebene, ist aber KEIN Flug: Kamera (Blickrichtung, Ausweichen, Bildmitte in
   // Flughöhe), Höhenwerte (Boden = GPX − Höhe über Grund) und Wartesprüche gelten nur für den echten Flug in der Luft.
@@ -7614,11 +7615,34 @@ function mountAnimator(body, headerActions, opts) {
     return sek > 0 ? { look: document.getElementById("anim-glut-look")?.value || "linie", sek } : null;
   }
   function _roehreGewaehlt() { return document.getElementById("anim-linie-3d")?.value === "roehre"; }
+  // 30.11.2026 (Drohnenflug über 80 m: die 12-m-Röhre und der 26-m-Kopf füllten das halbe Bild) — die Maße der Röhre
+  // sind Meter in der Landschaft und für Touren ab einigen hundert Metern gedacht. Bei kürzeren Touren schrumpfen Dicke,
+  // Abstand zum Boden und Kopf im selben Maß wie die Tour (Ausdehnung / ROEHRE_BEZUG_M): im Bild bleibt das Verhältnis
+  // von Röhre zu Strecke so, wie man es von einer kurzen Wanderung kennt.
+  const ROEHRE_BEZUG_M = 500;
+  let _roehreMass = { key: "", k: 1 };
+  function _roehreMassstab() {
+    const c = currentCoords;
+    if (!c || c.length < 2) return 1;
+    const key = c.length + "|" + c[0] + "|" + c[c.length - 1];
+    if (_roehreMass.key === key) return _roehreMass.k;
+    let w = Infinity, o = -Infinity, s = Infinity, n = -Infinity;
+    for (const p of c) { const x = +p[0], y = +p[1]; if (!isFinite(x) || !isFinite(y)) continue; if (x < w) w = x; if (x > o) o = x; if (y < s) s = y; if (y > n) n = y; }
+    let k = 1;
+    if (isFinite(w) && isFinite(s)) {
+      const d = Math.hypot((o - w) * 111320 * Math.max(0.05, Math.cos((s + n) / 2 * Math.PI / 180)), (n - s) * 110540);
+      if (d > 0) k = Math.max(0.02, Math.min(1, d / ROEHRE_BEZUG_M));
+    }
+    _roehreMass = { key, k };
+    return k;
+  }
   function _roehre() {
     const r = window.__rzRoehre;
     if (r) return +r.breiteM > 0 ? r : null;
     if (!_roehreGewaehlt()) return null;
-    const breiteM = Math.max(1, _zahlVon("anim-roehre-breite", 12)), abstand = Math.max(0, _zahlVon("anim-roehre-abstand", breiteM));
+    const mass = _roehreMassstab();
+    const breiteRoh = Math.max(1, _zahlVon("anim-roehre-breite", 12));
+    const breiteM = breiteRoh * mass, abstand = Math.max(0, _zahlVon("anim-roehre-abstand", breiteRoh)) * mass;
     const kopf = document.getElementById("anim-kopf-3d")?.value || "kometpfeil";
     return { breiteM, glanz: Math.max(0, Math.min(1, _zahlVon("anim-roehre-glanz", 0.35))),
              hebFaktor: (abstand + breiteM / 2) / breiteM,   // Mitte = Abstand + halbe Dicke über dem Boden
@@ -7776,13 +7800,17 @@ function mountAnimator(body, headerActions, opts) {
   }
   function _flugAuto(path) {
     const _igc = /\.igc$/i.test(String(path || ""));
-    _flug.istFlug = _igc || !!(_ovSeries && _ovSeries.sensors && Array.isArray(_ovSeries.sensors.rel_alt) && _ovSeries.sensors.rel_alt.length);
+    // 30.11.2026 — auch Drohnen ohne „Höhe über Start“ (GPX aus der Drohnen-App: nur am Ersteller erkannt): sonst blieb
+    // die Zeile „Flug in der Luft“ versteckt, und der Flug ließ sich gar nicht in seine echte Höhe hängen
+    let _dr = false;
+    try { _dr = _istDrohnenflug(); } catch (_) { _dr = false; }
+    _flug.istFlug = _igc || _dr || !!(_ovSeries && _ovSeries.sensors && Array.isArray(_ovSeries.sensors.rel_alt) && _ovSeries.sensors.rel_alt.length);
     _flugZeile();
     if (_isReiseroute || _reiseAktiv() || _nurOrteEt() || _luftFlug()) return;
     const proj = (typeof getActiveProject === "function") ? getActiveProject() : null;
     if (proj && proj.animator && "flug_3d" in proj.animator) return;   // im Projekt schon entschieden
     const igc = /\.igc$/i.test(String(path || ""));
-    const drohne = !igc && !!(_ovSeries && _ovSeries.sensors && Array.isArray(_ovSeries.sensors.rel_alt) && _ovSeries.sensors.rel_alt.length);
+    const drohne = !igc && (_dr || !!(_ovSeries && _ovSeries.sensors && Array.isArray(_ovSeries.sensors.rel_alt) && _ovSeries.sensors.rel_alt.length));
     if (drohne) {
       if (_flug.hinweisFuer !== path) {
         _flug.hinweisFuer = path;
@@ -7870,7 +7898,9 @@ function mountAnimator(body, headerActions, opts) {
     const ro = _roehre();
     if (ro && !document.getElementById("anim-mc-flug3d")?.checked) {   // Röhre: Mitte eine Röhrendicke + Radius über dem Boden
       _flug.agl = new Float32Array(currentCoords.length).fill(+ro.breiteM * (ro.hebFaktor != null ? +ro.hebFaktor : 1.5));
-      _flug.key = _flugSchluessel();
+      // 30.11.2026 — eigener Schlüssel: die feste Röhrenhöhe ist KEINE Flughöhe. Mit dem Schlüssel der Tour hielt „Flug in
+      // der Luft“ (danach eingeschaltet) diese Konstante für die schon geladenen Flughöhen — der Flug hing auf Röhrenhöhe.
+      _flug.key = "roehre|" + _flugSchluessel();
       return _flug.agl;
     }
     const key = _flugSchluessel();
@@ -7891,9 +7921,15 @@ function mountAnimator(body, headerActions, opts) {
       const dem = (r && r.ok && Array.isArray(r.hoehen) && r.hoehen.length === n) ? r.hoehen : null;
       if (!dem) { _flug.grund = "kein_gelaende"; return null; }
       const agl = new Float32Array(n);
-      const d0 = +dem[0] || 0;
+      // 30.11.2026 — Lücken im Gelände (Kachel fehlt): die Höhe des letzten bekannten Punkts nehmen, am Anfang die des
+      // ersten bekannten. Vorher galt bei fehlendem Startpunkt 0 m — die Höhe über Grund wurde zur Meereshöhe.
+      const _gut = (v) => v != null && isFinite(+v);
+      let d0 = 0;
+      for (let i = 0; i < n; i++) if (_gut(dem[i])) { d0 = +dem[i]; break; }
+      let dVor = d0;
       for (let i = 0; i < n; i++) {
-        const d = (dem[i] == null) ? d0 : +dem[i];
+        const d = _gut(dem[i]) ? +dem[i] : dVor;
+        dVor = d;
         const v = rel ? (+rel[i] || 0) + d0 - d : (+ele[i] || 0) - d;
         agl[i] = Math.max(0, isFinite(v) ? v : 0);
       }
@@ -8076,11 +8112,16 @@ function mountAnimator(body, headerActions, opts) {
                       halo: { stark: ro.glut.halo != null ? +ro.glut.halo : 0.45 } }] : []),
       ];
     }
+    // 30.11.2026 (Drohnenflug knapp über dem Acker: mitten im Flug fehlte ein Stück der Linie) — wo der Flug dem Boden
+    // nahe kommt (Start, Landung, tiefer Kameraflug: Höhe über Grund 0–1 m), schnitt das Geländenetz Schatten und Linie
+    // weg: bei Zoom 18 sind die 3 Bildpunkte Mindesthöhe nur ~0,4 m, das Netz weicht um mehr ab. Tiefe deshalb wie bei
+    // der Röhre so vergleichen, als läge die Spur etwas höher (gezeichnet am echten Ort); ein Berg dahinter verdeckt weiter.
+    const tiefeHebM = FLUG_TIEFE_HEB_M;
     return [
-      { coords: currentCoords, agl: nullen, color: "#000000", opacity: 0.32, width: Math.max(2, lw * 0.8), smooth: false },
+      { coords: currentCoords, agl: nullen, color: "#000000", opacity: 0.32, width: Math.max(2, lw * 0.8), smooth: false, tiefeHebM },
       { coords: lot.map(i => currentCoords[i]), agl: lot.map(i => agl[i]), lot: true, color: f ? "#ffffff" : farbe, colors: lotFarben, opacity: 0.35, width: 1.4 },
-      ...(_flug.mitGeist ? [{ coords: currentCoords, agl, color: currentGhostColor(), opacity: currentGhostOpacity(), width: lw, smooth: false }] : []),
-      { coords: currentCoords, agl, color: f ? "#ffffff" : farbe, segColors: f ? f.seg : null, opacity: 0.95 * _hauptDeckkraft(), width: lw, smooth: false },
+      ...(_flug.mitGeist ? [{ coords: currentCoords, agl, color: currentGhostColor(), opacity: currentGhostOpacity(), width: lw, smooth: false, tiefeHebM }] : []),
+      { coords: currentCoords, agl, color: f ? "#ffffff" : farbe, segColors: f ? f.seg : null, opacity: 0.95 * _hauptDeckkraft(), width: lw, smooth: false, tiefeHebM },
     ];
   }
   // ── Farben der Linie in der Luft = Farben der Bodenlinie (15.10.2026) ──
@@ -8181,7 +8222,7 @@ function mountAnimator(body, headerActions, opts) {
     try { if (_flug.an && _flug.letztPos) _flugPunkt(_flug.letztPos, _flug.letztBrg); } catch (e) { applog("warn", "[flug3d] Laufpunkt neu: " + e); }
   }
   function _flugPunkt(pos, brg, sk) {
-    if (!_flug.an || !_flug.punkt || !pos || !_flug.agl) return;
+    if (!_flug.an || !_flug.punkt || !pos || !_flug.agl || !currentCoords || !currentCoords.length) return;   // Arbeitsbereich geleert: kein Track mehr
     try { _flugGlutPruefen(); } catch (e) { applog("warn", "[röhre] Zeiten nachziehen: " + e); }
     if (brg != null && isFinite(+brg)) _flug.letztBrg = +brg;
     if (sk != null && isFinite(+sk)) _flug.letztSk = +sk;   // 19.10.2026 — Symbolwechsel nach Logbuch (klein → groß)
@@ -19882,7 +19923,8 @@ function mountAnimator(body, headerActions, opts) {
       if (!cont) return;
       const n = _routeWps.length;
       cont.innerHTML = _routeWps.map((w, i) => {
-        const resolved = w.label ? `✓ ${w.label}` : (w.lon != null ? `✓ ${_routeFmt(w.lon, w.lat)}` : "");
+        // 30.11.2026 — der Name kommt aus dem Projekt oder vom Ortsdienst (fremde Daten) und landet in innerHTML: maskieren
+        const resolved = w.label ? `✓ ${_animEscapeHtml(w.label)}` : (w.lon != null ? `✓ ${_routeFmt(w.lon, w.lat)}` : "");
         const del = n > 2 ? `<button type="button" class="btn btn-subtle route-wp-del" data-i="${i}" title="${t("route.remove", "Entfernen")}">✕</button>` : "";
         const active = _routePick === i ? " btn-primary" : "";
         const val = String(w.text || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

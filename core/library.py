@@ -597,10 +597,13 @@ def open_db(db_path: Path) -> sqlite3.Connection:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tracks_fehler ON tracks(error) WHERE error != ''")
     # 19.10.2026 — Datumsbaum und Zeitraum-Filter gehen über den Ortstag.
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tracks_tag ON tracks(tag_lokal)")
+    # 30.11.2026 — nie zurückstufen: Öffnete eine ältere App-Fassung die Datenbank, setzte sie die Nummer auf ihren
+    # Stand zurück, und die neue ließ danach alle einmaligen Migrationen erneut laufen (z. B. alle FIT-Touren neu
+    # einlesen). Gelesen wird `schema_alt` oben weiterhin vor diesem Schreiben.
     conn.execute(
         "INSERT INTO meta(key, value) VALUES('schema', ?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        (str(SCHEMA_VERSION),),
+        (str(max(schema_alt, SCHEMA_VERSION)),),
     )
     _migrate_meta_spalten(conn)
     _migrate_meta(conn)
@@ -3204,9 +3207,11 @@ def _in_den_papierkorb(p: Path) -> str:
         raise KeinPapierkorb(str(e)) from e
 
     if _sys.platform == "darwin":
-        script = ('tell application "Finder" to delete POSIX file "%s"'
-                  % str(p).replace('"', '\\"'))
-        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+        # 30.11.2026 — Pfad als Argument übergeben statt in den Skripttext einzusetzen: dort wurde nur „"“ maskiert,
+        # ein „\“ im Dateinamen verdrehte den Text (falsche Datei oder Skriptfehler).
+        r = subprocess.run(["osascript", "-e", "on run argv",
+                            "-e", 'tell application "Finder" to delete POSIX file (item 1 of argv)',
+                            "-e", "end run", str(p)], capture_output=True, text=True)
         if r.returncode != 0:
             raise OSError(r.stderr.strip() or "Papierkorb nicht erreichbar")
         return "Papierkorb"

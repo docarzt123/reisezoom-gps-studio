@@ -23,12 +23,14 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
-import json
 import logging
 import time
 
 from core import sensors as _sensors
 from core import i18n as _i18n
+# 30.11.2026 (Sicherheitsprüfung) — Daten im <script> sicher einsetzen (Wegpunkt-Namen aus fremden GPX mit „</script>“
+# brachen sonst aus dem exportierten Höhenprofil aus), Farben im <style> nur als echte Farbangabe
+from core.tourmap_html import json_fuer_script as _js, sichere_farbe as _farbe
 
 # v0.9.274 (Nutzer-Bug) — Windows: ffmpeg ohne sichtbares Konsolenfenster starten.
 
@@ -178,12 +180,12 @@ def _make_html(cfg: HeightConfig, distances_m: list[float], elevations: list[flo
     # Reihe (kein rechter Rand, keine zweite Achse).
     _sid_b = (getattr(cfg, "series_b", "") or "").strip()
     _has_b = bool(_sid_b) and bool(values_b) and len(values_b or []) == len(elevations)
-    data_json = json.dumps({
+    data_json = _js({
         "distances_m": distances_m,
         "elevations": elevations,
         "values_b": list(values_b) if _has_b else [],
     })
-    bg = cfg.background_color if not cfg.transparent_background else "transparent"
+    bg = _farbe(cfg.background_color, "#1a1a1a") if not cfg.transparent_background else "transparent"   # 30.11.2026 steht roh im <style>
     grid_color = cfg.grid_color or "#3a3a3a"
     label_color = cfg.label_color or "#cccccc"
     # v0.9.437 (Daten-Animator) — Meta der geplotteten Serie fürs Template.
@@ -191,10 +193,10 @@ def _make_html(cfg: HeightConfig, distances_m: list[float], elevations: list[flo
     _t = _i18n.uebersetzer(getattr(cfg, "ui_lang", ""))
     _s_label, _s_unit = series_meta(_sid, getattr(cfg, "series_labels", None),
                                     getattr(cfg, "series_units", None), t=_t)
-    series_id_json = json.dumps(_sid)
-    series_label_json = json.dumps(_s_label)
-    series_unit_json = json.dumps(_s_unit)
-    series_dec_json = json.dumps(_series_decimals(_sid))
+    series_id_json = _js(_sid)
+    series_label_json = _js(_s_label)
+    series_unit_json = _js(_s_unit)
+    series_dec_json = _js(_series_decimals(_sid))
     series_is_ele_js = "true" if _sid == "ele" else "false"
     # Meta der zweiten Reihe (rechte Achse).
     if _has_b:
@@ -203,11 +205,11 @@ def _make_html(cfg: HeightConfig, distances_m: list[float], elevations: list[flo
     else:
         _b_label, _b_unit = "", ""
     has_b_js = "true" if _has_b else "false"
-    series_b_label_json = json.dumps(_b_label)
-    series_b_unit_json = json.dumps(_b_unit)
-    series_b_dec_json = json.dumps(_series_decimals(_sid_b) if _has_b else 0)
-    line_color_b_json = json.dumps(getattr(cfg, "line_color_b", "#2e86de"))
-    line_width_b_json = json.dumps(float(getattr(cfg, "line_width_b", 3.0) or 3.0))
+    series_b_label_json = _js(_b_label)
+    series_b_unit_json = _js(_b_unit)
+    series_b_dec_json = _js(_series_decimals(_sid_b) if _has_b else 0)
+    line_color_b_json = _js(getattr(cfg, "line_color_b", "#2e86de"))
+    line_width_b_json = _js(float(getattr(cfg, "line_width_b", 3.0) or 3.0))
 
     # v0.9.444 — Inline-Modus: das SVG wird DIREKT ins Vorschau-DOM eingebettet
     # (kein iframe → macOS/WKWebView lässt die Karte durchscheinen). Dafür müssen
@@ -223,7 +225,7 @@ def _make_html(cfg: HeightConfig, distances_m: list[float], elevations: list[flo
     _iife_open = "(function(){" if _inline else ""
     if _inline:
         _script_end = ("(window.__rzInlineCharts=window.__rzInlineCharts||{})["
-                       + json.dumps(inline_id) + "]=function(progress){draw(progress);};"
+                       + _js(inline_id) + "]=function(progress){draw(progress);};"
                        + "draw(0);})();")
     else:
         _script_end = ("window.advanceFrame = function(progress) { draw(progress); };"
@@ -245,9 +247,9 @@ def _make_html(cfg: HeightConfig, distances_m: list[float], elevations: list[flo
 {_iife_open}
 const DATA = {data_json};
 const W = {cfg.width}, H = {cfg.height};
-const BG = {json.dumps(bg)};
+const BG = {_js(bg)};
 const TRANSPARENT = {str(cfg.transparent_background).lower()};
-const LC = {json.dumps(cfg.line_color)};
+const LC = {_js(cfg.line_color)};
 const LW = {float(cfg.line_width)};
 const SHOW_GRID = {str(cfg.grid_enabled).lower()};
 const SHOW_AXES = {str(cfg.show_axes).lower()};
@@ -263,20 +265,20 @@ const SHOW_MARKER = {str(cfg.show_marker).lower()};
 const MK_SHOW_DOT = {str(bool(cfg.marker_show_dot)).lower()};
 const TRIM_S = {float(cfg.trim_start)};
 const TRIM_E = {float(cfg.trim_end)};
-const GRID_COLOR = {json.dumps(grid_color)};
-const LBL_COLOR = {json.dumps(label_color)};
+const GRID_COLOR = {_js(grid_color)};
+const LBL_COLOR = {_js(label_color)};
 // v0.9.394 — Info-Leiste + Steigung + Wegpunkte
 const SHOW_HEADER = {str(cfg.show_stats_header).lower()};
-const STATS_FIELDS = {json.dumps(cfg.stats_fields)};
-const STATS_LABELS = {json.dumps(cfg.stats_labels)};
+const STATS_FIELDS = {_js(cfg.stats_fields)};
+const STATS_LABELS = {_js(cfg.stats_labels)};
 const SHOW_GRAD = {str(cfg.show_gradient).lower()};
-const WAYPOINTS = {json.dumps(cfg.waypoints)};
+const WAYPOINTS = {_js(cfg.waypoints)};
 // v0.9.396 — Marker vollständig konfigurierbar
-const MK_DOT_COLOR = {json.dumps(cfg.marker_dot_color)};
+const MK_DOT_COLOR = {_js(cfg.marker_dot_color)};
 const MK_DOT_SIZE = {float(cfg.marker_dot_size)};
-const MK_BG = {json.dumps(cfg.marker_bg)};
+const MK_BG = {_js(cfg.marker_bg)};
 const MK_BG_OP = {float(cfg.marker_bg_opacity)};
-const MK_BORDER = {json.dumps(cfg.marker_border_color)};
+const MK_BORDER = {_js(cfg.marker_border_color)};
 const MK_BW = {float(cfg.marker_border_width)};
 const MK_FS = {float(cfg.marker_font_size)};
 const MK_SHOW_ICON = {str(cfg.marker_show_icon).lower()};
@@ -291,7 +293,7 @@ const S_UNIT = {series_unit_json};
 const S_DEC = {series_dec_json};
 const S_IS_ELE = {series_is_ele_js};
 // 11.11.2026 — Tourwerte je Kurvenpunkt (wie Animator/Archiv, s. tour_werte); leer = aus der Kurve.
-const TOUR = {json.dumps(getattr(cfg, 'tour_werte', None) or {})};
+const TOUR = {_js(getattr(cfg, 'tour_werte', None) or {})};
 // Wert + Einheit der Serie einheitlich formatieren.
 function sFmt(v) {{ return v.toFixed(S_DEC) + (S_UNIT ? " " + S_UNIT : ""); }}
 // v0.9.438 — optionale zweite Reihe auf eigener rechter Achse.
@@ -363,16 +365,16 @@ function _rzSmooth(arr, r) {{
 // v0.9.402 — Fläche unter der Linie: füllen? Farbe? Deckkraft? Höhen-Farbzonen?
 // SYNCHRON zu modules/heightanim/ui/module.js (_rzFillStops).
 const AREA_FILL = {str(bool(cfg.area_fill)).lower()};
-const AREA_COLOR = {json.dumps(cfg.area_color)};
+const AREA_COLOR = {_js(cfg.area_color)};
 const AREA_OP = {float(cfg.area_opacity) / 100.0};
 const AREA_BANDS = {str(cfg.area_mode == "bands").lower()};
-const FILL_STOPS = {json.dumps([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#88cc66")} for s in (cfg.fill_stops or [])])};
+const FILL_STOPS = {_js([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#88cc66")} for s in (cfg.fill_stops or [])])};
 // v0.9.403 — Höhen-Farbzonen für Hintergrund + Linie
 const BG_BANDS = {str(cfg.bg_mode == "bands").lower()};
 const BG_CLIP = {str(bool(cfg.bg_clip)).lower()};
-const BG_STOPS = {json.dumps([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#1a1a1a")} for s in (cfg.bg_stops or [])])};
+const BG_STOPS = {_js([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#1a1a1a")} for s in (cfg.bg_stops or [])])};
 const LINE_BANDS = {str(cfg.line_mode == "bands").lower()};
-const LINE_STOPS = {json.dumps([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#ff6b35")} for s in (cfg.line_stops or [])])};
+const LINE_STOPS = {_js([{"ele": float(s.get("ele", 0)), "color": s.get("color", "#ff6b35")} for s in (cfg.line_stops or [])])};
 function _rzFillStops(baseColor, stops, eHiV, eSpanV, bands) {{
   const pts = [];
   (stops || []).forEach(s => {{
@@ -1637,7 +1639,7 @@ def make_standalone_html(cfg: "HeightConfig", distances_m: list, elevations: lis
     """
     import re as _re, html as _h
     page = _make_html(cfg, distances_m, elevations, values_b)
-    bg = cfg.background_color if not cfg.transparent_background else "transparent"
+    bg = _farbe(cfg.background_color, "#1a1a1a") if not cfg.transparent_background else "transparent"   # 30.11.2026 roh im <style>
     new_style = (
         "<style>"
         "html,body{margin:0;padding:0;height:100%;background:" + bg + ";overflow:hidden}"
@@ -1700,7 +1702,8 @@ def make_embed_snippet(standalone_html: str, cfg: "HeightConfig") -> str:
     w, h = int(cfg.width), int(cfg.height)
     esc = _h.escape(standalone_html, quote=True)
     _titel = _h.escape(_i18n.uebersetzer(getattr(cfg, "ui_lang", ""))("heightanim.export.titel", "Datenprofil"), quote=True)
-    return ('<iframe title="' + _titel + '" loading="lazy" '
+    from core.tourmap_html import IFRAME_SANDBOX   # 30.11.2026 — Snippet nicht im Origin der Homepage
+    return ('<iframe title="' + _titel + '" loading="lazy" sandbox="' + IFRAME_SANDBOX + '" '
             'style="width:100%;max-width:' + str(w) + 'px;aspect-ratio:' + str(w) + '/' + str(h)
             + ';border:0;display:block;margin:1rem auto" '
             'srcdoc="' + esc + '"></iframe>')

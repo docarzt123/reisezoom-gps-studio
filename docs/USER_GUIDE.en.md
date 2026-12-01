@@ -2241,6 +2241,10 @@ On request the search field also finds **what the photos show**: “sunset”, �
   another computer (e.g. `/Volumes/Fotos-1` instead of `/Volumes/Fotos`, on Windows `Y:\` instead of `Z:\`), the app
   notices when you open Photos: it checks a sample and asks once „… is now at …? Update the stock“. It backs up the
   library first; the folder tree, photo stops and content search then point at your photos again, without re-reading.
+- **Choose the new location yourself (since v0.9.869):** if a copy of your photos is somewhere else under a different
+  folder name (e.g. on an external SSD), the automatic check does not find it. Click **Choose new location …** in the
+  „Not reachable: …“ note above the media and point to the folder that matches your photo folder (or one above it).
+  The app checks a sample, asks once and redirects all paths — it backs up the library first.
 - **Take the library to another computer (since v0.9.782):** Settings → Library → *Backup as ZIP* with the box
   **„For another computer: include the photo previews“**. On the other computer unzip it and choose it under **Open
   another library**: the previews are taken over once (the grid does not have to generate anything), the content
@@ -2248,7 +2252,9 @@ On request the search field also finds **what the photos show**: “sunset”, �
   (see above). **Since v0.9.868:** the previews only come along completely with a backup made in v0.9.868 or newer
   (before, almost all were missing) — just make an older backup again. Your tours do not need their original track
   files there: the library keeps its own copy of every tour, and the app uses it wherever the file is missing (tour
-  page, projects, inspector, web map …).
+  page, projects, inspector, web map …). **Since v0.9.869:** the brought-along previews show immediately — the app
+  reads them straight from the library instead of copying them one by one first. Tracks added to a web map with „Add
+  track“ appear there again, and a web map can be exported without „Choose track“.
 
 ### 🖼 Media like in Lightroom — grid, loupe, map (since v0.9.787)
 
@@ -2520,6 +2526,11 @@ Loads a GPX file and renders an MP4 in which the track line is animated, drawn o
 - **Drop shadow under the track** (since v0.4) — makes the track look like a line floating above the map. Strength 0–10 px (default 4). With 3D terrain active, the shadow stays on the ground while the track is rendered 150 m above it → a three-dimensional 3D look.
 - **Shadow direction (global, since v0.9.478)** — right below the shadow strength, the **"Shadow direction"** slider (0–360°) sets where the light comes from: **0° = right, 90° = bottom, 180° = left, 270° = top**. It is **one shared light source** — it applies to the **track shadow** and to the **drop shadow of all signs** (waypoint signs) at the same time, so everything looks lit by the same sun.
 - **Line look and trail (new)** — in the track's appearance panel (✎ next to the tour): **Line look** *Classic*, *Ember* or *Neon*. Ember and Neon make the line glow by itself — a soft halo outside, a bright, almost white core inside; a matching colour is preselected when you switch (change it freely afterwards), and the dark outline is dropped. Looks best on aerial imagery and at dusk. **Trail** (0–15 % of the route): the last stretch behind the head shines brighter and fades out towards the back — the same in the preview, the test run and the video.
+- **Short tours and drone flights (since v0.9.870)** — the 3D tube is measured in metres in the landscape. On tours
+  smaller than 500 m (a drone flight over a field, a lap around the house) thickness, distance to the ground and head
+  shrink automatically, in proportion to the tour — otherwise the tube filled half the picture. For drone files the switch
+  **✈ Flight in the air** now also appears under **Map** when the file has no “height above take-off”: the line then hangs
+  at its real flight altitude instead of running as a tube just above the ground.
 - **3D tube, comet and afterglow (new, 06.11.2026)** — in the track's appearance panel (✎ next to the tour), **Display**
   switches between *Flat* (the line lies on the map) and *3D tube*: the track floats as a glossy tube just above the
   terrain. At the front, the **Head** is a glowing **comet** — a white ball the tube comes out of; the *Comet arrow* (default) glows the same way, with the tube coming out of its notch and the glow behind it like an engine. Right at the head the tube has the head's colour and then turns into the glow; alternatively *3D arrow*
@@ -2746,7 +2757,7 @@ If you want the track centered again: in the Tour-Map the **⤢** button at the 
 
 **Cluster and collapsing tracks (since v0.9.761):** the **Cluster** row sums up the camera tracks below it (pitch,
 rotation, zoom, position, framing): one marker per point in time where any of them has a keyframe. A click selects
-all of them at that time, dragging moves them together, right-click deletes them, a double-click in the cluster row
+all of them at that time, dragging moves them together, right-click opens a small menu with **Delete** (since v0.9.870; before, right-click deleted at once), a double-click in the cluster row
 creates all of them (a double-click in a single track only that one). Every track can be narrowed with **▾** at the
 front of its label. **If you collapse the cluster, the camera tracks below disappear completely** and everything
 moves up; the narrow cluster still shows the markers. **▸** brings them back. The app remembers this.
@@ -3153,12 +3164,12 @@ A dedicated, deliberately **lean** tab for **interactive maps for the web/blog**
 ### Workflow
 1. **Load a GPX** (the global GPX bar at the top). The track appears immediately and is fitted.
 2. Set the **track color/width**, the **map style** and the **source credit** on the left — the credit sits small in the **bottom-right corner** (default) or as a **thin bar across the full width**, the same in preview and export.
-3. **Add labels:** click **"＋ Add label"** → tap on the map. In the **label list** below, you set the **text, color and size** for each entry and delete it with 🗑. On the map each label can be **dragged** (moved); clicking it jumps to the matching row in the list. The text color (light/dark) is chosen automatically to match the selected color.
+3. **Add labels:** click **"＋ Add label"** → tap on the map. In the **label list** below, you set the **text, color and size** for each entry and delete it with 🗑. On the map each label can be **dragged** (moved); clicking it jumps to the matching row in the list. The text color (light/dark) is chosen automatically to match the selected color. **Since v0.9.870** every label also has a **link** field (e.g. to your page about a sight): with a link, the label is clickable in the exported map and opens the page just like the track links (in the same window or a new tab, depending on the setting under “Links to your pages”).
 4. Optionally enable the **GDPR button** (see below).
 5. **"Export as HTML"** — at the top right of the header (like „Export video“ in the Animator) or at the very bottom of the sidebar → a window with the output options.
 
 ### Multiple tracks (since v0.9.432) ⭐
-You can show several GPX tracks on **one** map — e.g. multiple stages of a tour or the outbound and return legs. The **first track comes from the loaded GPX** (global GPX bar). Add more in the sidebar section **"More tracks"** via **"＋ Add track"** and pick a GPX per file. For each track you set **name, colour, width** and **start/finish pins**; remove it again with 🗑. The map automatically fits to **all** tracks together, and the preview is, as always, **exactly** the export.
+You can show several GPX tracks on **one** map — e.g. multiple stages of a tour or the outbound and return legs. The **first track comes from the loaded GPX** (global GPX bar). Add more in the sidebar section **"More tracks"** via **"＋ Add track"** and pick a GPX per file. For each track you set **name, colour, width** and **start/finish pins**; remove it again with 🗑. The map automatically fits to **all** tracks together, and the preview is, as always, **exactly** the export. **Since v0.9.870:** the button **“All tracks in the track colour”** below the list gives all additional tracks the track colour from above — handy when lines of the base map (e.g. borders) would otherwise look like tracks.
 
 ### Clickable tracks — link to your page (new)
 Under **"Links to your pages"** you give the loaded track a **name** and a **link** (e.g. `https://my-site.com/mosel-day-1.html`); every further track has a link field in its row too. In the exported map, **hovering** a track with a link shows its name and highlights it. A **click shows a label** with the name and **"To the tour →"** — like at the pins; only this link opens the page. If you'd rather jump straight there, set **"Clicking a track"** to **"opens the link straight away"**. Under **"The link opens"** you choose where: **in the same window** (default: the page you embedded the map in switches to the tour page) or **in a new tab**. Normal web addresses, `mailto:` and relative addresses such as `tour.html` are allowed. Tracks without a link stay as before.

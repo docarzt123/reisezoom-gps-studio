@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from . import gpx as _gpx
+from . import trackio as _tio
 
 # Etappenname, an dem die App eine unsichtbare Übergangs-Etappe erkennt.
 UEBERGANG_NAME = _gpx.UEBERGANG_NAME
@@ -95,11 +96,12 @@ def _xml(s: str) -> str:
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
-def _trkpt(lon: float, lat: float, ele=None, zeit: Optional[str] = None) -> str:
+def _trkpt(lon: float, lat: float, ele=None, zeit: Optional[str] = None, extra: Optional[dict] = None) -> str:
     t = [f'<trkpt lat="{float(lat):.7f}" lon="{float(lon):.7f}">']
     if ele is not None:
         try:
-            t.append(f"<ele>{float(ele):.2f}</ele>")
+            if math.isfinite(float(ele)):
+                t.append(f"<ele>{float(ele):.2f}</ele>")
         except (TypeError, ValueError):
             pass
     if zeit:
@@ -107,11 +109,33 @@ def _trkpt(lon: float, lat: float, ele=None, zeit: Optional[str] = None) -> str:
             dt = datetime.fromisoformat(str(zeit).replace("Z", "+00:00"))
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            t.append("<time>" + dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") + "</time>")
+            # 30.11.2026 — Millisekunden behalten (10-Hz-Aufzeichnungen bekamen sonst Zeitdubletten)
+            t.append("<time>" + _tio._iso_z(dt) + "</time>")
         except (TypeError, ValueError):
             pass
+    if extra:
+        # 30.11.2026 — Sensorwerte (Puls, Trittfrequenz, Temperatur, Leistung) mitnehmen
+        t.append(_tio._point_extensions({"extra": extra}))
     t.append("</trkpt>")
     return "".join(t)
+
+
+def _tour_trksegs(pts) -> str:
+    """Punkte einer Tour als <trkseg>-Folge — 30.11.2026: eine mehrtägige Tour behält ihre Etappen
+    (vorher landete alles in einem Segment; die Nacht zählte als Gehzeit, die Luftlinie als Strecke)."""
+    teile = []
+    seg = object()
+    for p in pts:
+        s = getattr(p, "seg", 0)
+        if s != seg:
+            if teile:
+                teile.append("</trkseg>")
+            teile.append("<trkseg>")
+            seg = s
+        teile.append(_trkpt(p.lon, p.lat, p.ele, p.time, getattr(p, "extra", None)))
+    if teile:
+        teile.append("</trkseg>")
+    return "".join(teile)
 
 
 def _punkte_fuer_dauer(dauer_s: float, punkte_je_sekunde: float) -> int:
@@ -174,9 +198,7 @@ def zusammenfuehren(touren: Iterable, uebergaenge: Optional[list] = None, *,
                 erg.uebergaenge.append({"stil": "schnitt", "punkte": 0, "sichtbar": False})
 
         nm = tour.name or stats.name or Path(tour.path).stem
-        teile.append(f"<trk><name>{_xml(nm)}</name><trkseg>"
-                     + "".join(_trkpt(p.lon, p.lat, p.ele, p.time) for p in pts)
-                     + "</trkseg></trk>")
+        teile.append(f"<trk><name>{_xml(nm)}</name>" + _tour_trksegs(pts) + "</trk>")
         erg.etappen.append({"name": nm, "punkte": len(pts),
                             "distanz_m": float(stats.distance_m or 0), "farbe": tour.color})
         erg.punkte += len(pts)
@@ -185,7 +207,8 @@ def zusammenfuehren(touren: Iterable, uebergaenge: Optional[list] = None, *,
 
     erg.gpx = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<gpx version="1.1" creator="Reisezoom GPS Studio" '
-               'xmlns="http://www.topografix.com/GPX/1/1">\n'
+               'xmlns="http://www.topografix.com/GPX/1/1" '
+               f'xmlns:gpxtpx="{_tio._GPXTPX_NS}" xmlns:gpxpx="{_tio._GPXPX_NS}">\n'
                f"<metadata><name>{_xml(erg.name)}</name></metadata>\n"
                + "\n".join(teile) + "\n</gpx>\n")
     return erg

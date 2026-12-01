@@ -107,7 +107,7 @@ function mountTimelineBar(opts) {
         <div class="timeline-ov timeline-medien" id="tl-medien" hidden></div>
         <div class="timeline-ov timeline-ton" id="tl-ton"></div>  <!-- 02.10.2026 — Ton: Musik, Foto-Klicks, Clip-Ton (_tonGruppe) -->
         <div class="timeline-cluster-row" data-kind="__cluster">
-          <div class="lane-label cluster-label" title="${tlT('animator.lane.cluster_tip', 'Klick: alle Properties auswählen · Drag: alle zusammen verschieben · Rechtsklick: alles löschen')}">
+          <div class="lane-label cluster-label" title="${tlT('animator.lane.cluster_tip', 'Klick: alle Properties auswählen · Drag: alle zusammen verschieben · Rechtsklick: Menü (Löschen)')}">
             <span class="lane-klapp" role="button" title="${tlT("animator.lane.klapp_tip", "Spur klein- oder aufklappen")}">▾</span>
             <span class="lane-icon">🎬</span>
             <span class="lane-name">${tlT('animator.lane.cluster', 'Cluster')}</span>
@@ -2306,7 +2306,7 @@ function mountTimelineBar(opts) {
         m.dataset.anchor = String(c.anchor || 0);
         m.title = `${tlT("animator.lane.cluster", "Cluster")} @ ${((c.anchor || 0) * 100).toFixed(0)}%\n\n`
                 + tlT("animator.timeline.cluster.tip",
-                      "Klick: alle Properties auswählen · Drag: alle zusammen verschieben · Rechtsklick: gesamten Cluster löschen");
+                      "Klick: alle Properties auswählen · Drag: alle zusammen verschieben · Rechtsklick: Menü (Löschen)");
         m.innerHTML = `<span class="timeline-marker-icon">🎬</span>`;
         clusterMarkersEl.appendChild(m);
       }
@@ -2413,7 +2413,7 @@ function mountTimelineBar(opts) {
         m.dataset.kind = L.kind;
         m.dataset.anchor = String(item.anchor || 0);
         m.title = `${L.label} @ ${((item.anchor || 0) * 100).toFixed(0)}%\n\n`
-                + tlT("animator.timeline.marker.tip", "Klick: auswählen · Rechtsklick: löschen · Drag: verschieben")
+                + tlT("animator.timeline.marker.tip", "Klick: auswählen · Rechtsklick: Menü (Löschen) · Drag: verschieben")
                 + (WERT_LANES.includes(L.kind)
                     ? "\n" + tlT("animator.timeline.marker.tip_value",
                                  "Option + ziehen: Wert ändern (Shift = fein)")
@@ -2567,7 +2567,14 @@ function mountTimelineBar(opts) {
     const anchor = parseFloat(m.dataset.anchor);
     if (!kind || isNaN(anchor)) return;
     e.preventDefault();
-    if (cb.onDelete) cb.onDelete({ kind, anchor });
+    // 30.11.2026 (Nutzerwunsch: „Ich lösche oft aus Versehen einen Cluster, weil ich einen Rechtsklick mache“) — der
+    // Rechtsklick löscht nie mehr sofort: er öffnet ein kleines Menü mit „Löschen“ (wie bei Tempo, Gruppen, Overlays).
+    // Klick daneben oder Escape schließt es, ohne dass etwas passiert.
+    _menueZeigen(e, [
+      { text: kind === "__cluster" ? tlT("animator.timeline.menu_cluster_loeschen", "Alle Keyframes an dieser Stelle löschen")
+                                   : tlT("animator.timeline.menu_loeschen", "Keyframe löschen"),
+        gefaehrlich: true, tun: () => { if (cb.onDelete) cb.onDelete({ kind, anchor }); } },
+    ]);
   });
 
   const ZIEH_SCHWELLE_PX = 4;   // 26.10.2026 — unterhalb davon ist das Anfassen eines Markers ein Klick (Auswahl)

@@ -26,6 +26,37 @@ import html as _html
 
 from . import i18n as _i18n  # 29.09.2026 — Exportseite in der App-Sprache
 
+import json as _json
+import re as _re
+
+# 30.11.2026 (Sicherheitsprüfung) — Sandbox für die <iframe srcdoc>-Snippets: ein srcdoc-iframe ohne sandbox läuft im
+# Origin der einbettenden Homepage (Zugriff auf deren Cookies/DOM). Ohne allow-same-origin bekommt die Karte einen
+# eigenen, leeren Origin; Kacheln, Links (_blank/_top per Klick) und Schilder gehen weiter. Auch vom Höhenprofil genutzt.
+IFRAME_SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+
+# 30.11.2026 (Sicherheitsprüfung) — Daten für <script>-Blöcke der Exporte (Web-Karte, Höhenprofil). json.dumps allein
+# reicht dort nicht: ein Track-, Wegpunkt- oder Labelname mit „</script>“ beendet den Skript-Block, alles danach läuft
+# als HTML/JS auf der Homepage des Nutzers. Escapes für < > & und U+2028/2029 — JSON.parse/JS liest dieselben Werte.
+_SCRIPT_ESC = {"<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+
+
+def json_fuer_script(obj, **kw) -> str:
+    """json.dumps, sicher zum Einsetzen in einen <script>-Block (siehe oben)."""
+    s = _json.dumps(obj, **kw)
+    return _re.sub("[<>&\u2028\u2029]", lambda m: _SCRIPT_ESC[m.group(0)], s)
+
+
+# 30.11.2026 — Farben aus Projekt/Oberfläche landen in style-Attributen und <style>: nur echte Farbangaben durchlassen
+# (#rgb … #rrggbbaa, rgb()/rgba()/hsl()/hsla() mit Zahlen, Farbwörter wie „transparent“), sonst die Standardfarbe.
+# SYNCHRON zu rzSichereFarbe in modules/web-karte/ui/module.js — bei Änderung beide pflegen.
+_FARBE_RE = _re.compile(r"^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/+\-]{1,60}\)|[a-zA-Z]{3,24})$")
+
+
+def sichere_farbe(wert, standard: str) -> str:
+    """`wert`, wenn er eine harmlose CSS-Farbe ist, sonst `standard`."""
+    s = str(wert or "").strip()
+    return s if _FARBE_RE.match(s) else standard
+
 # Tokenfreie OSM-Kachel-Stile. `sub` = a/b/c-Subdomains ("" = keine),
 # `max` = maxZoom des Providers. Katalog ist SYNCHRON zu ui/js/util.js
 # (RZ_OSM_TILE_STYLES) — bei Änderung beide pflegen.
@@ -145,6 +176,7 @@ def wrap_with_consent(inner_html: str, consent_text: str, consent_button: str,
         'document.getElementById("rz-load").addEventListener("click",function(){'
         'var w=document.getElementById("rz-wrap");w.innerHTML="";'
         'var f=document.createElement("iframe");f.setAttribute("allowfullscreen","");'
+        'f.setAttribute("sandbox",' + _json.dumps(IFRAME_SANDBOX) + ');'   # 30.11.2026 — auch als eigene Seite gehostet
         'f.srcdoc=__rzUtf8(atob(__rzB64));w.appendChild(f);'
         "});"
         "</script></body></html>"
@@ -157,7 +189,7 @@ def make_tourmap_embed_snippet(standalone_html: str, width: int = 1120, height: 
     w, h = int(width or 1120), int(height or 640)
     esc = _html.escape(standalone_html, quote=True)
     titel = _html.escape(_i18n.t_aktiv("tourmap.export.iframe_titel", "Tour-Karte"), quote=True)
-    return ('<iframe title="' + titel + '" loading="lazy" allowfullscreen '
+    return ('<iframe title="' + titel + '" loading="lazy" allowfullscreen sandbox="' + IFRAME_SANDBOX + '" '
             'style="width:100%;max-width:' + str(w) + 'px;aspect-ratio:' + str(w) + '/' + str(h)
             + ';border:0;display:block;margin:1rem auto;border-radius:10px" '
             'srcdoc="' + esc + '"></iframe>')

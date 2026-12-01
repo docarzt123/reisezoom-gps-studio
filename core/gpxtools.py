@@ -15,20 +15,29 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from .gpxsimplify import haversine_m
+from .trackio import seg_erben
 
 __all__ = [
     "reverse_points", "split_points", "rotate_start",
-    "retime_points", "km_splits", "track_length_m",
+    "retime_points", "km_splits", "track_length_m", "seg_erben",
 ]
 
 
 # ── Hilfen ───────────────────────────────────────────────────────────────────
 
+def _etappe(p: dict):
+    """Etappen-Schlüssel eines Punkts (Quelldatei + Etappe). Punkte ohne `seg` gehören alle zusammen."""
+    return (p.get("si") or 0, p.get("seg"))
+
+
 def track_length_m(points: List[dict]) -> float:
-    """Streckenlänge in Metern (Summe der Punkt-Abstände)."""
+    """Streckenlänge in Metern (Summe der Punkt-Abstände).
+    30.11.2026 — ohne den Sprung zwischen zwei Etappen (Luftlinie Tagesende → nächster Start ist keine Strecke)."""
     total = 0.0
+    points = seg_erben(points)
     for a, b in zip(points, points[1:]):
-        total += haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
+        if _etappe(a) == _etappe(b):
+            total += haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
     return total
 
 
@@ -52,8 +61,12 @@ def _parse(t: Optional[str]) -> Optional[datetime]:
 
 
 def _iso(d: datetime) -> str:
-    """Immer UTC mit Z — so wie GPX-Schreiber es erwarten."""
-    return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Immer UTC mit Z — so wie GPX-Schreiber es erwarten.
+    30.11.2026 — Millisekunden behalten: abgeschnitten bekamen 10-Hz-Punkte nach „Zeiten verschieben“ Doppelzeiten."""
+    d = d.astimezone(timezone.utc)
+    if d.microsecond:
+        return d.strftime("%Y-%m-%dT%H:%M:%S.") + f"{d.microsecond // 1000:03d}Z"
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _renum(points: List[dict]) -> List[dict]:
@@ -76,6 +89,7 @@ def reverse_points(points: List[dict]) -> dict:
     den Punkten bleiben in umgekehrter Reihenfolge erhalten. Sonst liefe die Zeit
     rückwärts und jedes Auswertungsprogramm würde die Datei ablehnen.
     """
+    points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine eigene Etappe
     if len(points) < 2:
         return {"ok": False, "error": _i18n.t_aktiv("error.zu_wenige_punkte", "Zu wenige Punkte"), "points": points}
 
@@ -108,6 +122,7 @@ def split_points(points: List[dict], at_index: Optional[int] = None,
     Start (`at_km`). Der Schnittpunkt gehört zu **beiden** Teilen — so bleiben die
     Hälften lückenlos aneinander und ergeben zusammengesetzt wieder das Original.
     """
+    points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine eigene Etappe
     n = len(points)
     if n < 4:
         return {"ok": False, "error": _i18n.t_aktiv("gpxtools.err_teilen", "Zu wenige Punkte zum Teilen")}
@@ -148,6 +163,7 @@ def rotate_start(points: List[dict], at_index: int,
     auseinander, wird das im Ergebnis mit `gap_m` offen ausgewiesen, statt die
     Naht stillschweigend zu verstecken.
     """
+    points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine eigene Etappe
     n = len(points)
     if n < 4:
         return {"ok": False, "error": _i18n.t_aktiv("error.zu_wenige_punkte", "Zu wenige Punkte")}
@@ -204,6 +220,7 @@ def retime_points(points: List[dict], mode: str = "shift",
     für Tracks ganz ohne Zeitstempel (typisch bei geplanten oder gezeichneten
     Strecken, die eine Uhr brauchen, um in Auswertungen zu laufen).
     """
+    points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine eigene Etappe
     n = len(points)
     if n < 2:
         return {"ok": False, "error": _i18n.t_aktiv("error.zu_wenige_punkte", "Zu wenige Punkte")}
@@ -233,16 +250,21 @@ def retime_points(points: List[dict], mode: str = "shift",
 
     elif mode == "duration":
         want = float(duration_s or 0)
-        have = (times[-1] - times[0]).total_seconds()
+        # 30.11.2026 — nur die Zeit INNERHALB der Etappen wird gestaucht/gestreckt; die Pause zwischen
+        # zwei Etappen (Nacht, Anreise) bleibt, wie sie war, und zählt nicht zur Wunschdauer.
+        schritte = [(t1 - t0).total_seconds() for t0, t1 in zip(times, times[1:])]
+        innen = [_etappe(a) == _etappe(b) for a, b in zip(points, points[1:])]
+        have = sum(d for d, i in zip(schritte, innen) if i)
         if want <= 0:
             return {"ok": False, "error": "duration_s muss > 0 sein"}
         if have <= 0:
             return {"ok": False, "error": _i18n.t_aktiv("gpxtools.err_keine_dauer", "Track hat keine messbare Dauer")}
         k = want / have
-        for p, t in zip(points, times):
-            q = dict(p)
-            q["time"] = _iso(times[0] + timedelta(seconds=(t - times[0]).total_seconds() * k))
-            out.append(q)
+        cur = times[0]
+        q = dict(points[0]); q["time"] = _iso(cur); out.append(q)
+        for p, d, i in zip(points[1:], schritte, innen):
+            cur = cur + timedelta(seconds=d * k if i else d)
+            q = dict(p); q["time"] = _iso(cur); out.append(q)
 
     elif mode == "speed":
         v = float(speed_kmh or 0)
@@ -254,7 +276,8 @@ def retime_points(points: List[dict], mode: str = "shift",
         cur = base
         prev = None
         for p in points:
-            if prev is not None:
+            # 30.11.2026 — über eine Etappengrenze keine Fahrzeit erfinden (Luftlinie zum nächsten Tag)
+            if prev is not None and _etappe(prev) == _etappe(p):
                 d = haversine_m(prev["lat"], prev["lon"], p["lat"], p["lon"])
                 cur = cur + timedelta(seconds=d / mps)
             q = dict(p); q["time"] = _iso(cur); out.append(q)
@@ -263,8 +286,10 @@ def retime_points(points: List[dict], mode: str = "shift",
     else:
         return {"ok": False, "error": f"unbekannter Modus: {mode}"}
 
-    t0, t1 = _parse(out[0]["time"]), _parse(out[-1]["time"])
-    dur = (t1 - t0).total_seconds() if (t0 and t1) else 0.0
+    # 30.11.2026 — Dauer ohne die Pausen zwischen Etappen (sonst Ø-Tempo über die Nacht gemittelt)
+    tz = [_parse(q["time"]) for q in out]
+    dur = sum((b - a).total_seconds() for a, b, p, q in zip(tz, tz[1:], out, out[1:])
+              if a and b and _etappe(p) == _etappe(q))
     dist = track_length_m(points)
     return {
         "ok": True, "points": _renum(out), "count": len(out),
@@ -283,6 +308,7 @@ def km_splits(points: List[dict], every_km: float = 1.0) -> dict:
     Liefert pro Abschnitt Distanz, Dauer, Tempo und Höhenmeter. Ohne Zeitstempel
     kommen immerhin die Höhen-Werte, damit die Tabelle nicht leer bleibt.
     """
+    points = seg_erben(points)   # 30.11.2026 — eingefügte Punkte ohne seg sind keine eigene Etappe
     if len(points) < 2:
         return {"ok": False, "error": _i18n.t_aktiv("error.zu_wenige_punkte", "Zu wenige Punkte")}
     step = max(0.1, float(every_km or 1.0)) * 1000.0
@@ -290,12 +316,13 @@ def km_splits(points: List[dict], every_km: float = 1.0) -> dict:
     rows = []
     run = 0.0          # Strecke im laufenden Abschnitt
     up = dn = 0.0
+    pause = 0.0        # 30.11.2026 — Zeit zwischen zwei Etappen im laufenden Abschnitt (zählt nicht)
     seg_start = points[0]
     last_ele = points[0].get("ele")
 
     def close(seg_end):
         t0, t1 = _parse(seg_start.get("time")), _parse(seg_end.get("time"))
-        dur = (t1 - t0).total_seconds() if (t0 and t1) else None
+        dur = ((t1 - t0).total_seconds() - pause) if (t0 and t1) else None
         rows.append({
             "km": round((sum(r["dist_m"] for r in rows) + run) / 1000.0, 2),
             "dist_m": round(run, 1),
@@ -305,8 +332,16 @@ def km_splits(points: List[dict], every_km: float = 1.0) -> dict:
         })
 
     for a, b in zip(points, points[1:]):
-        run += haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
         e = b.get("ele")
+        if _etappe(a) != _etappe(b):
+            # 30.11.2026 — Etappengrenze: weder Strecke noch Zeit noch Höhenmeter dazwischen
+            ta, tb = _parse(a.get("time")), _parse(b.get("time"))
+            if ta and tb:
+                pause += (tb - ta).total_seconds()
+            if e is not None:
+                last_ele = e
+            continue
+        run += haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
         if e is not None and last_ele is not None:
             d = e - last_ele
             if abs(d) >= 3.0:               # 3-m-Schwelle wie überall im Projekt
@@ -319,7 +354,7 @@ def km_splits(points: List[dict], every_km: float = 1.0) -> dict:
             last_ele = e
         if run >= step:
             close(b)
-            run = 0.0; up = dn = 0.0
+            run = 0.0; up = dn = 0.0; pause = 0.0
             seg_start = b
 
     if run > 1.0:                            # Rest-Stück ausweisen

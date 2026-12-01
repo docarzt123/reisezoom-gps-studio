@@ -20,6 +20,7 @@ from gpxpy import gpxfield as _gpxfield
 from gpxpy import parser as _gpxparser
 
 from . import sensors as _sensors
+from . import trackio as _tio
 
 
 @dataclass
@@ -68,6 +69,8 @@ class TrackStats:
     # 10.09.2026 (Track-Check): Punkte, deren <time> ohne Z/Offset kam und als UTC
     # übernommen wurde — der Inspektor zeigt das als grauen Hinweis (Geotagger!).
     zeit_ohne_zone: int = 0
+    # 30.11.2026 — Punkte mit unmöglicher Koordinate (|lat| > 90, |lon| > 180, NaN), beim Lesen verworfen
+    punkte_verworfen: int = 0
 
 
 def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -104,8 +107,9 @@ def _compute_ascent_descent(eles, smooth_window: int = 5, threshold_m: float = 3
     """
     if not eles:
         return 0.0, 0.0
-    # None auf nächsten gültigen Wert mappen
-    last_valid = None
+    # None auf nächsten gültigen Wert mappen. 30.11.2026 — führende Lücken mit dem ersten echten Wert
+    # füllen (wie oben beschrieben): vorher standen dort 0 m, und der Sprung 0 → erste Höhe zählte als Anstieg.
+    last_valid = next((float(e) for e in eles if e is not None), None)
     clean = []
     for e in eles:
         if e is not None:
@@ -279,6 +283,29 @@ def compute_moving_and_max(pts: List[TrackPoint]) -> tuple[float, float]:
     for dt_seg in _bewegt_segmente(pts):
         if dt_seg:
             moving_s += dt_seg
+    # 30.11.2026 (Drohnenflug: „Ø 13,8 km/h, Spitze 12,0 km/h“) — bei mehr als einem Punkt je Sekunde und Zeitstempeln in
+    # ganzen Sekunden wechseln die Segment-Tempi zwischen zu langsam und zu schnell, der Median nimmt die langsamen. Die
+    # Spitze kann nie unter dem Schnitt der Bewegung liegen: dann gilt der Schnitt (nur aus bewegten Segmenten gerechnet,
+    # ein Sprung zwischen Etappen zählt nicht mit).
+    if moving_s > 0:
+        # Ein einzelner GPS-Sprung (Segment mehr als dreimal so schnell wie seine Nachbarn laut Filter) darf den Schnitt
+        # nicht heben, sonst käme er über diesen Umweg doch in die Spitze. Der Zeitstempel-Wechsel oben macht höchstens
+        # Faktor 2 aus und bleibt drin.
+        weg = zeit = 0.0
+        for i, dt_seg in enumerate(_bewegt_segmente(pts)):
+            if dt_seg and i > 0:
+                d = cum_dist[i] - cum_dist[i - 1]
+                if d > 0 and d / dt_seg > 3.0 * gefiltert[i - 1]:
+                    continue
+                zeit += dt_seg
+                if d > 0:
+                    weg += d
+        schnitt = weg / zeit if zeit > 0 else 0.0
+        if gefiltert and schnitt > max_ms * (1 + 1e-9):
+            # nicht über das schnellste ungefilterte Segment hinaus (ein einzelner Ausreißer bleibt gekappt)
+            roh = [(cum_dist[i] - cum_dist[i - 1]) / (cum_time[i] - cum_time[i - 1])
+                   for i in range(1, n) if cum_time[i] > cum_time[i - 1]]
+            max_ms = min(schnitt, max(roh)) if roh else schnitt
     return moving_s, max_ms * 3.6
 
 
@@ -373,9 +400,14 @@ def _sidecar_path(gpx_path: str) -> str:
     return base + ".sensors.json"
 
 
-def _load_sidecar_into(pts: List[TrackPoint], gpx_path: str) -> dict:
+def _load_sidecar_into(pts: List[TrackPoint], gpx_path: str, roh=None) -> dict:
     """Lädt `<gpx>.sensors.json` (Variante B) und mergt index-gleich in extra.
     Fehlt die Datei (Track ohne Sensoren / alter Cache) → still no-op.
+
+    30.11.2026 — nie mehr blind index-gleich: Passt die Länge zu den gelesenen Punkten, gilt Index = Index;
+    passt sie zu allen Punkten der Datei (auch verworfenen, `roh` = (Dateiindex je Punkt, Anzahl)), wird über
+    den Dateiindex zugeordnet. Sonst keine Sensorwerte und eine Warnung im Log — lieber ohne Puls als mit
+    verrutschtem.
 
     Rückgabe: die Tour-Ebene aus der Sidecar (v0.9.501) oder `{}`.
     """
@@ -385,15 +417,27 @@ def _load_sidecar_into(pts: List[TrackPoint], gpx_path: str) -> dict:
     try:
         with open(sc, "r", encoding="utf-8") as fh:
             data = json.load(fh)
-        values = data.get("values") or {}
+        values = {k: v for k, v in (data.get("values") or {}).items() if isinstance(v, list)}
         n = len(pts)
-        for key, arr in values.items():
-            if not isinstance(arr, list):
-                continue
-            for i in range(min(n, len(arr))):
-                v = arr[i]
-                if v is not None:
-                    pts[i].extra[key] = v
+        laengen = {len(v) for v in values.values()}
+        if not values:
+            zuordnung = None
+        elif laengen == {n}:
+            zuordnung = range(n)
+        elif roh is not None and laengen == {roh[1]}:
+            zuordnung = roh[0]
+        else:
+            import logging as _logging
+            _logging.getLogger(__name__).warning(
+                "Sensor-Begleitdatei passt nicht zum Track (%s Werte, %d Punkte) — ohne Sensorwerte: %s",
+                sorted(laengen), n, sc)
+            zuordnung = None
+        if zuordnung is not None:
+            for key, arr in values.items():
+                for i, j in enumerate(zuordnung):
+                    v = arr[j]
+                    if v is not None:
+                        pts[i].extra[key] = v
         tour = data.get("tour")
         return tour if isinstance(tour, dict) else {}
     except Exception:
@@ -802,6 +846,50 @@ def _routen_punkte(route):
     return route.segments if isinstance(route, _STrack) else route.points
 
 
+import re as _re_enc  # noqa: E402
+_XML_KODIERUNG = _re_enc.compile(rb"""^(?:\xef\xbb\xbf)?\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""")
+_ELE_KOMMA = _re_enc.compile(r"<ele>\s*(-?\d+),(\d+)\s*</ele>")
+
+
+def _text_aus_bytes(roh: bytes) -> str:
+    """GPX-Bytes in Text — 30.11.2026: nach der Kodierung, die die Datei selbst angibt.
+    Vorher fest UTF-8: Dateien mit `encoding="ISO-8859-1"`/`"windows-1252"` (ältere Garmin-,
+    Navi- und Windows-Programme) brachen mit UnicodeDecodeError ab, sobald ein Umlaut darin stand."""
+    if roh[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return roh.decode("utf-16", errors="replace")
+    m = _XML_KODIERUNG.match(roh[:300])
+    kod = m.group(1).decode("ascii").lower() if m else "utf-8"
+    if kod.replace("_", "-") in ("utf-8", "utf8"):
+        try:
+            return roh.decode("utf-8")
+        except UnicodeDecodeError:
+            # „UTF-8" angegeben, aber Windows-Zeichen geschrieben — kommt vor; lieber lesen als abweisen
+            return roh.decode("cp1252", errors="replace")
+    try:
+        return roh.decode(kod, errors="replace")
+    except LookupError:
+        return roh.decode("utf-8", errors="replace")
+
+
+def _gpx_lesen_text(text: str):
+    """`_gpx_lesen` mit einer Nachsicht: 30.11.2026 — Komma als Dezimaltrenner in `<ele>`
+    („30,5", deutsche Exportprogramme) ließ die GANZE Datei scheitern. Nur wenn das Lesen
+    scheitert, werden solche Höhen auf Punkt umgeschrieben und es wird noch einmal gelesen."""
+    try:
+        return _gpx_lesen(text)
+    except (gpxpy.gpx.GPXException, ValueError):
+        neu = _ELE_KOMMA.sub(r"<ele>\1.\2</ele>", text) if isinstance(text, str) else text
+        if neu == text:
+            raise
+        return _gpx_lesen(neu)
+
+
+def _wert_ok(lat, lon) -> bool:
+    """Gültige Koordinate? 30.11.2026 — lat 95/lon 200 (kaputte Logger) wurden übernommen und ergaben
+    tausende Kilometer Strecke. Die Regel selbst steht EINMAL in core/trackio.punkt_gueltig."""
+    return _tio.punkt_gueltig(lat, lon)
+
+
 def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], TrackStats]:
     """Liest eine GPX-Datei (oder ein konvertierbares Fremdformat, siehe
     IMPORT_CACHE_DIR), gibt Trackpunkte (mit kumulierten Werten) + Stats zurück.
@@ -811,24 +899,27 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
     Archiv-Scan öffnete jede GPX zweimal (Parse + Quell-Erkennung); über SMB
     ist jede Öffnung ein Netz-Roundtrip."""
     if text is not None:
-        gpx = _gpx_lesen(text)
+        gpx = _gpx_lesen_text(text)
     elif str(path).lower().endswith(".gz"):
         # 02.09.2026 — Der Versionsspeicher der Bibliothek legt Touren
         # gzip-komprimiert ab (Schnitt 1). Das ist
         # kein Sonderfall der App: `.gpx.gz` liefern auch Strava-Exporte und
         # etliche Logger, es hat vorher nur niemand lesen können.
         import gzip as _gzip
-        with _gzip.open(path, "rt", encoding="utf-8") as fh:
-            gpx = _gpx_lesen(fh)
+        with _gzip.open(path, "rb") as fh:
+            gpx = _gpx_lesen_text(_text_aus_bytes(fh.read()))
     else:
         path = _als_gpx(path)
-        with open(path, "r", encoding="utf-8") as fh:
-            gpx = _gpx_lesen(fh)
+        with open(path, "rb") as fh:
+            gpx = _gpx_lesen_text(_text_aus_bytes(fh.read()))
 
     pts: List[TrackPoint] = []
     _zeiten: list = []   # 14.09.2026: UTC-datetime je Punkt (spart das Rück-Parsen der ISO-Texte)
     seg_namen: List[str] = []
     _ohne_zone = 0
+    _verworfen = 0
+    _roh_n = 0           # 30.11.2026 — Punkte in der Datei (auch verworfene) und Dateiindex je gelesenem Punkt,
+    _roh_idx: list = []  # damit die Sensor-Begleitdatei auch dann richtig zugeordnet wird
     # 03.09.2026 (Beta-Tester, 3 zusammengeführte Routen): Der Name der DATEI
     # steht in <metadata><name> — das Zusammenführen schreibt den gewählten
     # Namen genau dorthin, jede Etappe behält ihren eigenen <trk><name>. Bisher
@@ -846,10 +937,14 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
         if not name and track.name and not _ueberg:
             name = track.name
         for seg in track.segments:
-            if seg.points:
+            _gute = [(_roh_n + _k, p) for _k, p in enumerate(seg.points) if _wert_ok(p.latitude, p.longitude)]
+            _roh_n += len(seg.points)
+            _verworfen += len(seg.points) - len(_gute)
+            if _gute:
                 seg_no += 1      # leere Segmente erzeugen keine Lücke
                 seg_namen.append("" if _ueberg else _tn)
-            for p in seg.points:
+            for _ri, p in _gute:
+                _roh_idx.append(_ri)
                 t_iso = None
                 _t_utc = None
                 if p.time is not None:
@@ -884,7 +979,8 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
         for route in gpx.routes:
             if not name and route.name:
                 name = route.name
-            _rp = _routen_punkte(route)
+            _rp = [p for p in _routen_punkte(route) if _wert_ok(p.latitude, p.longitude)]
+            _verworfen += len(_routen_punkte(route)) - len(_rp)
             if _rp:
                 seg_no += 1
                 seg_namen.append(str(route.name or ""))
@@ -902,9 +998,14 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
                                       time=t_iso, seg=max(0, seg_no), extra={}))
     if not pts:
         raise ValueError(_i18n.t_aktiv("gpx.err_keine_punkte", "GPX enthält keine Trackpunkte"))
+    # 30.11.2026 — „NaN“/„inf“ als Höhe ist keine Höhe: vorher Höhenmeter 0, ele_min/max NaN und
+    # ein NaN in der Antwort an die Oberfläche (kein gültiges JSON).
+    for _p in pts:
+        if _p.ele is not None and not math.isfinite(_p.ele):
+            _p.ele = None
 
     # v0.9.330 — Sensor-Sidecar (Variante B): index-gleiche Zusatzreihen mergen.
-    _tour_meta = _load_sidecar_into(pts, path)
+    _tour_meta = _load_sidecar_into(pts, path, (_roh_idx, _roh_n) if len(_roh_idx) == len(pts) else None)
     _seen_fields = set()
     for _p in pts:
         _seen_fields.update(_p.extra.keys())
@@ -934,22 +1035,40 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
     pts[0].dist_m = 0.0
     pts[0].elapsed_s = 0.0
     prev = pts[0]
+    # 30.11.2026 — Zeit nur an einem Teil der Punkte (jeder zweite, Logger mit Aussetzern): vorher
+    # zählte nur ein Paar direkt aufeinanderfolgender Zeitpunkte, Dauer und Bewegungszeit blieben 0.
+    # Jetzt wird vom letzten Punkt MIT Zeit derselben Etappe gerechnet; die Punkte dazwischen bekommen
+    # ihren Anteil nach Strecke (nur intern für `elapsed_s` — ihr `time` bleibt leer).
+    _letzt_t = 0 if pts[0].time else None
+    _luecken = []
     for _i in range(1, len(pts)):
         cur = pts[_i]
         # Übergänge gehören zu keiner Tour → wie eine Etappengrenze behandeln.
         same_seg = (cur.seg == prev.seg
                     and not cur.extra.get("rz_uebergang")
                     and not prev.extra.get("rz_uebergang"))
+        if not same_seg:
+            _letzt_t = None
         cur.dist_m = prev.dist_m + (
             _haversine_m(prev.lat, prev.lon, cur.lat, cur.lon) if same_seg else 0.0
         )
-        if same_seg and cur.time and prev.time:
+        if cur.time and _letzt_t is not None:
             # dieselben Zeitpunkte wie `fromisoformat(time)` — nur ohne Rück-Parsen
-            dt = (_zeiten[_i] - _zeiten[_i - 1]).total_seconds()
-            cur.elapsed_s = prev.elapsed_s + max(0.0, dt)
+            dt = (_zeiten[_i] - _zeiten[_letzt_t]).total_seconds()
+            cur.elapsed_s = pts[_letzt_t].elapsed_s + max(0.0, dt)
+            if _letzt_t < _i - 1:
+                _luecken.append((_letzt_t, _i))
         else:
             cur.elapsed_s = prev.elapsed_s
+        if cur.time:
+            _letzt_t = _i
         prev = cur
+    for _a, _b in _luecken:
+        _ea, _eb = pts[_a].elapsed_s, pts[_b].elapsed_s
+        _da, _db = pts[_a].dist_m, pts[_b].dist_m
+        for _k in range(_a + 1, _b):
+            _f = ((pts[_k].dist_m - _da) / (_db - _da)) if _db > _da else (_k - _a) / (_b - _a)
+            pts[_k].elapsed_s = _ea + _f * (_eb - _ea)
 
     # Auf-/Abstieg via geglätteter Höhe + Akkumulator-Threshold (Strava-Stil).
     # GPS-Höhe rauscht typisch ±5–10 m pro Sample → naive Summierung der dz-
@@ -994,6 +1113,7 @@ def parse_gpx(path: str, text: str | None = None) -> tuple[List[TrackPoint], Tra
         sensor_fields=sensor_fields,
         tour_meta=_tour_meta,
         zeit_ohne_zone=_ohne_zone,
+        punkte_verworfen=_verworfen,
     )
     return pts, stats
 
@@ -1007,8 +1127,8 @@ def parse_waypoints(path: str) -> List[dict]:
     gpxpy übernimmt das Namespace-Handling (gpx 1.0/1.1).
     """
     try:
-        with open(path, "r", encoding="utf-8") as fh:
-            gpx = gpxpy.parse(fh)
+        with open(path, "rb") as fh:
+            gpx = gpxpy.parse(_text_aus_bytes(fh.read()))   # 30.11.2026 — Kodierung laut Datei
     except Exception:
         return []
     out: List[dict] = []

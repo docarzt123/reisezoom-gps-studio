@@ -50,6 +50,28 @@ _THUMB_JPEG_Q = 78
 
 # Cache-Dir wird vom App-Setup gesetzt (siehe app.py / set_cache_dir).
 _cache_dir: Optional[Path] = None
+# 30.11.2026 (Nutzer, Bibliothek mit 455.000 Fotos auf zweitem PC): Mitgebrachte Vorschaubilder liegen im Ordner
+# `_vorschau_fotos` der Bibliothek. Sie erst Datei für Datei in den Cache zu kopieren dauert bei einer Million Dateien
+# Stunden — so lange blieb das Raster leer. Jetzt liest der Cache dort direkt mit (nur lesen, geschrieben wird nie).
+_zusatz_dirs: list = []
+
+
+def set_zusatz_cache(dirs) -> None:
+    """Weitere Ordner, in denen fertige Vorschaubilder liegen (nur lesen). Leere Liste = keine."""
+    global _zusatz_dirs
+    _zusatz_dirs = [Path(d) for d in (dirs or []) if d]
+
+
+def _cache_pfad(name: str) -> Optional[Path]:
+    """Datei `name` im Cache, sonst in den mitgebrachten Ordnern; None, wenn nirgends."""
+    for d in ([_cache_dir] if _cache_dir is not None else []) + list(_zusatz_dirs):
+        f = d / name
+        try:
+            if f.is_file():
+                return f
+        except OSError:
+            continue
+    return None
 
 
 def set_cache_dir(path: Path) -> None:
@@ -130,11 +152,11 @@ def _fingerprint(path: str, fp: Optional[str] = None,
 
 
 def _cache_get(fp: str) -> Optional[bytes]:
-    if _cache_dir is None or not fp:
+    if not fp:
         return None
-    p = _cache_dir / f"{fp}.jpg"
+    p = _cache_pfad(f"{fp}.jpg")
     try:
-        return p.read_bytes() if p.is_file() else None
+        return p.read_bytes() if p is not None else None
     except OSError:
         return None
 
@@ -145,10 +167,10 @@ def vorschau_datei(path: str, max_px: int, fp: Optional[str] = None) -> Optional
     if not thumb_gecacht(path, max_px, fp):
         return None
     schl = _fingerprint(path, fp)
-    if not schl or _cache_dir is None:
+    if not schl:
         return None
-    f = _cache_dir / f"{schl}@{int(max_px)}.jpg"
-    return str(f) if f.is_file() else None
+    f = _cache_pfad(f"{schl}@{int(max_px)}.jpg")
+    return str(f) if f is not None else None
 
 
 def cache_datei_schreiben(schluessel: str, data: bytes) -> Optional[str]:
@@ -161,10 +183,10 @@ def cache_datei_schreiben(schluessel: str, data: bytes) -> Optional[str]:
 
 
 def cache_datei(schluessel: str) -> Optional[str]:
-    if _cache_dir is None or not schluessel:
+    if not schluessel:
         return None
-    f = _cache_dir / f"{schluessel}.jpg"
-    return str(f) if f.is_file() else None
+    f = _cache_pfad(f"{schluessel}.jpg")
+    return str(f) if f is not None else None
 
 
 def _cache_put(fp: str, data: bytes) -> None:

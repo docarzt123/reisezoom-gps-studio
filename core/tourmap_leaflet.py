@@ -23,10 +23,10 @@ kein 3D — das ist der „Spar"-Export für interaktive Blog-Einbettung.
 from __future__ import annotations
 
 import html as _html
-import json
 from core.northarrow import north_svg_fuer
 from core import dateischutz as _ds  # 14.09.2026: jeder Datei-Eingriff geprüft + gesichert
 from core import i18n as _i18n  # 29.09.2026 — Exportseite in der App-Sprache
+from core.tourmap_html import json_fuer_script, sichere_farbe  # 30.11.2026 — Ausbruch aus <script>/style verhindern
 
 LEAFLET_VERSION = "1.9.4"
 
@@ -99,7 +99,7 @@ def render_preview_png(html: str, width: int = 1120, height: int = 640,
 def make_leaflet_html(params: dict) -> str:
     track = [[float(p[0]), float(p[1])] for p in (params.get("track") or [])
              if isinstance(p, (list, tuple)) and len(p) == 2]
-    line_color = str(params.get("line_color", "#ff6b35"))
+    line_color = sichere_farbe(params.get("line_color"), "#ff6b35")   # 30.11.2026 — nur echte Farben (s. sichere_farbe)
     line_width = float(params.get("line_width", 4.5) or 4.5)
     tile = params.get("tile") or {
         "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "sub": "", "max": 19,
@@ -136,12 +136,14 @@ def make_leaflet_html(params: dict) -> str:
         txt = str(lb.get("text") or "").strip()
         if not txt:
             continue
-        color = str(lb.get("color") or "#15171c")
+        color = sichere_farbe(lb.get("color"), "#15171c")
         try:
             size = int(float(lb.get("size", 13) or 13))
         except (TypeError, ValueError):
             size = 13
-        labels.append({"lat": lat, "lon": lon, "text": txt, "color": color, "size": size})
+        # 30.11.2026 — Beschriftung mit Link (z. B. Sehenswürdigkeit): dieselbe Prüfung wie bei den Track-Links
+        labels.append({"lat": lat, "lon": lon, "text": txt, "color": color, "size": size,
+                       "link": sicherer_link(lb.get("link"))})
 
     _vc = params.get("view_center")
     view = None
@@ -163,7 +165,7 @@ def make_leaflet_html(params: dict) -> str:
             if not c:
                 continue
             tracks_norm.append({
-                "c": c, "col": str(t.get("color") or line_color),
+                "c": c, "col": sichere_farbe(t.get("color"), line_color),
                 "w": float(t.get("width", line_width) or line_width),
                 "pins": bool(t.get("show_pins", True)),
                 "name": tour_name(t.get("name")),
@@ -195,7 +197,7 @@ def make_leaflet_html(params: dict) -> str:
                  **({"stack": tile["stack"]} if tile.get("stack") else {}),
                  **({"adjust": dict(tile["adjust"])} if isinstance(tile.get("adjust"), dict) else {})},
     }
-    D = json.dumps(data, ensure_ascii=False)
+    D = json_fuer_script(data, ensure_ascii=False)   # 30.11.2026 — „</script>“ in Namen/Labels bricht nicht mehr aus
 
     # v0.9.430 — Leaflet-Einbindung wählbar: CDN (unpkg), selbst gehostet (eigene
     # Basis-URL) oder komplett in die HTML eingebettet (self-contained, kein externer
@@ -434,15 +436,20 @@ function pinIcon(color){ return L.divIcon({ className:'rz-pin',
     return ((0.299*r+0.587*g+0.114*b)/255)>0.6 ? '#15171c' : '#fff';
   }
   function rzPill(l){
-    var color=l.color||'#15171c', size=(+l.size>0)?+l.size:13;
+    // 30.11.2026 — Farbe nur, wenn sie eine echte Farbangabe ist (steht roh im style-Attribut)
+    var color=/^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9.,%%\\s\\/+\\-]{1,60}\\)|[a-zA-Z]{3,24})$/.test(String(l.color||'').trim())
+      ? String(l.color).trim() : '#15171c', size=(+l.size>0)?+l.size:13;
     return '<span style="display:inline-block;white-space:nowrap;padding:4px 9px;border-radius:8px;'
       + 'font:600 '+size+"px/1.25 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;"
       + 'background:'+color+';color:'+rzTextColor(color)+';box-shadow:0 1px 4px rgba(0,0,0,.4)">'+esc(l.text)+'</span>';
   }
   (D.labels||[]).forEach(function(l){
     if (!l.text) return;
+    // 30.11.2026 — Beschriftung mit Link: das Schild ist ein Link (öffnet wie die Track-Links, D.linkZiel)
+    var h = rzPill(l);
+    if (l.link) h = '<a class="rz-lbl-link" href="' + esc(l.link) + '" target="' + (D.linkZiel || '_top') + '" rel="noopener" style="text-decoration:none;cursor:pointer">' + h + '</a>';
     L.tooltip({ permanent:true, direction:'top', className:'rz-tip', opacity:1,
-      interactive:false, offset:[0,-2] }).setLatLng([l.lat, l.lon]).setContent(rzPill(l)).addTo(map);
+      interactive:!!l.link, offset:[0,-2] }).setLatLng([l.lat, l.lon]).setContent(h).addTo(map);
   });
   setTimeout(function(){ map.invalidateSize(); }, 60);
 })();

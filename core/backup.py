@@ -3,8 +3,10 @@ Foto-Backup vor EXIF-Schreibvorgängen. ZIP-Snapshot in projekt-eigenem Ordner.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +33,26 @@ class BackupCancelled(Exception):
 _CHUNK = 8 * 1024 * 1024  # 8 MB
 
 
+def _neuer_name(bdir: Path, label: str) -> Path:
+    jetzt = datetime.now()
+    return bdir / f"{label}_{jetzt.strftime('%Y-%m-%d_%H%M%S')}-{jetzt.microsecond:06d}-{uuid.uuid4().hex[:6]}.zip"
+
+
+@contextlib.contextmanager
+def _zip_neu(bdir: Path, label: str, zip_path: Path):
+    """ZIP exklusiv anlegen („x“ — nie eine vorhandene Sicherung überschreiben); vergeben → neuer Name."""
+    for _ in range(20):
+        try:
+            zf = zipfile.ZipFile(zip_path, "x", zipfile.ZIP_STORED)
+            break
+        except FileExistsError:
+            zip_path = _neuer_name(bdir, label)
+    else:
+        raise FileExistsError(str(zip_path))
+    with zf:
+        yield zf, zip_path
+
+
 def make_photo_backup(
     photo_paths: Iterable[str],
     backup_dir: str,
@@ -54,8 +76,10 @@ def make_photo_backup(
     """
     bdir = Path(backup_dir)
     bdir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    zip_path = bdir / f"{label}_{stamp}.zip"
+    # 30.11.2026 — Name eindeutig (Mikrosekunden + Zufallsteil) und Öffnen mit „x“: Der EXIF-Editor sichert je
+    # Feldänderung; zwei Sicherungen in derselben Sekunde trugen denselben Namen, die zweite (schon geänderter Stand)
+    # überschrieb die erste mit dem unberührten Original. Ältere Namen (nur Sekunde) bleiben überall lesbar.
+    zip_path = _neuer_name(bdir, label)
 
     paths = [Path(p) for p in photo_paths]
     total = len(paths)
@@ -78,7 +102,7 @@ def make_photo_backup(
         return f"{stamm}_{n}{punkt}{endung}" if punkt else f"{name}_{n}"
 
     try:
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
+        with _zip_neu(bdir, label, zip_path) as (zf, zip_path):
             for i, pth in enumerate(paths):
                 if should_cancel is not None and should_cancel():
                     raise BackupCancelled()
@@ -164,7 +188,7 @@ def sicherungen_liste(backup_dir) -> list:
         return []
     # rglob: auch die Einzel-Sicherungen aus dem EXIF-Editor (Unterordner exif_einzeln)
     out = [e for e in (_eintrag(z) for z in bdir.rglob("*.zip")) if e and e["anzahl"]]
-    out.sort(key=lambda e: e["zeit"])
+    out.sort(key=lambda e: (e["zeit"], e["name"]))   # gleiche Zeit (grobe Dateisysteme): Name trägt Mikrosekunden
     return out
 
 

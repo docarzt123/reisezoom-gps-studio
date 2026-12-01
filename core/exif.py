@@ -301,6 +301,85 @@ def reap_orphan_daemons() -> int:
     return killed
 
 
+# 30.11.2026 (Sicherheitsprüfung) — der Daemon liest seine Argumente ZEILENWEISE (`-@ -`). Ein Zeilenumbruch in einem
+# Dateinamen (macOS/Linux erlauben das, z. B. aus einem fremden ZIP) oder in einem Feldwert wurde zu weiteren
+# Argumenten; `-if` wertet Perl aus = Code-Ausführung. Darum: kein Argument mit \n/\r geht an den Daemon (Fehler,
+# nichts wird still abgeschnitten). Mehrzeilige WERTE schickt `_zuweisung` über eine kleine Datei (`-Tag<=Datei`):
+# exiftool liest den Wert dann wörtlich. Die `#[CSTR]`-Schreibweise der Argumentdatei taugt dafür nicht — exiftool
+# maskiert darin selbst `$` und `@`, aus „5$“ wurde „5\$“ (Gegenprüfung 30.11.2026).
+_CSTR = "#[CSTR]"   # nur noch zum Erkennen älterer Zuweisungen (IPTC-Prüfung)
+_WERT_ORDNER = None
+_WERT_ZAEHLER = 0
+_WERT_LOCK = _threading.Lock()
+
+
+def _wert_datei(wert: str) -> str:
+    """Den Wert in eine eigene Temp-Datei schreiben (UTF-8); `_wert_dateien_weg` räumt sie nach dem Befehl weg."""
+    global _WERT_ORDNER, _WERT_ZAEHLER
+    with _WERT_LOCK:
+        if not _WERT_ORDNER or not os.path.isdir(_WERT_ORDNER):
+            _WERT_ORDNER = str(_ds.temp_ordner(prefix="rzexw_"))
+        _WERT_ZAEHLER += 1
+        pfad = os.path.join(_WERT_ORDNER, f"w{os.getpid()}_{_WERT_ZAEHLER}.txt")
+    with open(pfad, "wb") as f:
+        f.write(wert.encode("utf-8"))
+    return pfad
+
+
+def _wert_dateien_weg(args) -> None:
+    """Nach einem Befehl: die Wert-Dateien dieses Befehls löschen (nur eigene, im eigenen Temp-Ordner)."""
+    if not _WERT_ORDNER:
+        return
+    for a in args or ():
+        a = str(a)
+        i = a.find("<=")
+        if i < 0:
+            continue
+        p = a[i + 2:]
+        if os.path.dirname(p) == _WERT_ORDNER and os.path.isfile(p):
+            try:
+                _ds.loeschen(p, "exif_wert", art=_ds.ART_TEMP)
+            except Exception:  # noqa: BLE001 — Temp-Datei, der Ordner wird ohnehin aufgeräumt
+                pass
+
+
+def _args_pruefen(args) -> list:
+    """Argumente für den Daemon; wirft ValueError bei Zeilenumbruch (siehe oben)."""
+    out = []
+    for a in args:
+        a = str(a)
+        if "\n" in a or "\r" in a:
+            raise ValueError(f"exiftool-Argument mit Zeilenumbruch abgelehnt: {a[:80]!r}")
+        out.append(a)
+    return out
+
+
+def _hat_umbruch(x) -> bool:
+    return "\n" in str(x) or "\r" in str(x)
+
+
+def _pfade_ohne_umbruch(paths, wo: str) -> list:
+    """Stapel-Lesen: Dateien mit Zeilenumbruch im Namen überspringen (protokolliert) statt den Stapel zu kippen."""
+    gut = [str(x) for x in paths if not _hat_umbruch(x)]
+    if len(gut) != len(paths):
+        for x in paths:
+            if _hat_umbruch(x):
+                _log.warning("%s: Datei mit Zeilenumbruch im Namen übersprungen: %r", wo, str(x)[:200])
+    return gut
+
+
+# Feldnamen: Buchstaben/Ziffern, Gruppe mit „:“, Bindestrich (XMP-dc:Title), „#“ (exiftool: Rohwert). Kein führendes „-“.
+_TAG_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:#\-]*$")
+
+
+def _zuweisung(tag: str, wert) -> str:
+    """Ein `-Tag=Wert`-Argument; mehrzeilige Werte als `-Tag<=Datei` (Wert wörtlich aus einer Temp-Datei)."""
+    wert = "" if wert is None else str(wert)
+    if _hat_umbruch(wert):
+        return f"-{tag}<={_wert_datei(wert)}"
+    return f"-{tag}={wert}"
+
+
 class _ExifToolDaemon:
     """Persistenter exiftool-Prozess. Thread-safe.
 
@@ -534,10 +613,11 @@ class _ExifToolDaemon:
     def _send_and_read_text(self, args: list[str],
                             timeout: float = _DAEMON_READ_TIMEOUT) -> str:
         """Sendet args + `-execute<N>`, sammelt stdout bis `{ready<N>}`-Marker."""
+        cmd_args = _args_pruefen(args)
         with self._lock:
             self._req_counter += 1
             n = self._req_counter
-            cmd = "\n".join(args) + f"\n-execute{n}\n"
+            cmd = "\n".join(cmd_args) + f"\n-execute{n}\n"
             assert self._proc.stdin is not None
             try:
                 self._proc.stdin.write(cmd.encode("utf-8"))
@@ -548,16 +628,20 @@ class _ExifToolDaemon:
                 self._on_hang(0)
                 raise ExifToolTimeout(f"exiftool-Prozess nicht erreichbar: {e}") from None
             marker = f"{{ready{n}}}".encode()
-            out = self._read_until(marker, timeout)
+            try:
+                out = self._read_until(marker, timeout)
+            finally:
+                _wert_dateien_weg(cmd_args)
             return out.rstrip(b"\r\n").decode("utf-8", errors="replace")
 
     def _send_and_read_binary(self, args: list[str],
                               timeout: float = _DAEMON_READ_TIMEOUT) -> bytes:
         """Wie oben aber gibt Bytes zurück (für `-b PreviewImage` etc.)."""
+        cmd_args = _args_pruefen(args)
         with self._lock:
             self._req_counter += 1
             n = self._req_counter
-            cmd = "\n".join(args) + f"\n-execute{n}\n"
+            cmd = "\n".join(cmd_args) + f"\n-execute{n}\n"
             assert self._proc.stdin is not None
             try:
                 self._proc.stdin.write(cmd.encode("utf-8"))
@@ -593,6 +677,7 @@ class _ExifToolDaemon:
         Aufruf je 40 Dateien liest dieselben Daten in einem Bruchteil.
         Rückgabe: die JSON-Sätze von exiftool, je mit `SourceFile`.
         """
+        paths = _pfade_ohne_umbruch(paths, "read_tags_json_viele")   # 30.11.2026, siehe _args_pruefen
         if not paths:
             return []
         args = [f"-{t}" for t in tags] + ["-j"]
@@ -1119,6 +1204,7 @@ def read_beides_viele(paths: list[str], fast: bool = False, rolle: str = "read",
     Werte wie die beiden Einzelaufrufe (`tests/test_exif_beides.py` vergleicht das)."""
     meta: dict = {}
     tags_alle: dict = {}
+    paths = _pfade_ohne_umbruch(paths, "read_beides_viele")   # 30.11.2026, siehe _args_pruefen
     if not paths:
         return meta, tags_alle
     args = ["-All", "-j", "-l"] + (["-fast"] if fast else []) + [str(x) for x in paths]
@@ -2196,7 +2282,7 @@ def write_location(path: str, address: dict, gesichert: bool = False) -> None:
 
     def _set(tag: str, value: str) -> None:
         if value:
-            args.append(f"-{tag}={value}")
+            args.append(_zuweisung(tag, value))   # 30.11.2026 — Zeilenumbruch nie als eigenes Argument
 
     # Klassisch IPTC (IIM)
     _set("IPTC:City", city)
@@ -2338,8 +2424,9 @@ _EXIF_TAG_READONLY = frozenset({
 
 
 def exif_tag_writable(tag: str) -> bool:
-    """True, wenn `tag` ein editierbares EXIF-Feld ist (nicht abgeleitet/Datei-Pseudo)."""
-    return bool(tag) and tag not in _EXIF_TAG_READONLY
+    """True, wenn `tag` ein editierbares EXIF-Feld ist (nicht abgeleitet/Datei-Pseudo).
+    30.11.2026 — und ein gültiger Feldname: „-if“, Leerzeichen oder Zeilenumbrüche würden exiftool-Optionen."""
+    return bool(tag) and tag not in _EXIF_TAG_READONLY and bool(_TAG_NAME_RE.match(tag))
 
 
 @_merkt_schreiben
@@ -2353,7 +2440,7 @@ def write_exif_tag(path: str, tag: str, value: str, gesichert: bool = False) -> 
     _ds.foto_schreiben_pruefen(path, gesichert=gesichert)
     daemon = _ensure_write_daemon()
     zw = _tag_zuweisungen(tag, val)   # 14.10.2026 — Beschreibung & Co. in EXIF, IPTC und XMP (siehe _TAG_ZIELE)
-    iptc = any(z.lower().startswith("-iptc:") for z in zw)
+    iptc = any(z.removeprefix(_CSTR).lower().startswith("-iptc:") for z in zw)
     args = ["-overwrite_original"] + (["-charset", "iptc=UTF8", "-IPTC:CodedCharacterSet=UTF8"] if iptc else []) + zw + [path]
     ok, msg = daemon.write_args(args)
     if not ok:
@@ -2388,17 +2475,18 @@ _LISTEN_ZIELE = {   # Stichwörter: Liste (Komma oder Semikolon trennt)
 def _tag_zuweisungen(tag: str, wert: str) -> list:
     """exiftool-Zuweisungen für ein Feld der Oberfläche (siehe _TAG_ZIELE)."""
     k = tag.strip().lower()
+    # 30.11.2026 — über _zuweisung: mehrzeilige Werte (Beschreibung mit Absatz) als #[CSTR], nie als zweites Argument
     if ":" in k:
-        return [f"-{tag}={wert}"]
+        return [_zuweisung(tag, wert)]
     if k in _LISTEN_ZIELE:
-        teile = [x.strip() for x in re.split(r"[;,]", wert or "") if x.strip()]
+        teile = [x.strip() for x in re.split(r"[;,\r\n]", wert or "") if x.strip()]
         out = []
         for z in _LISTEN_ZIELE[k]:
-            out += [f"-{z}={x}" for x in teile] if teile else [f"-{z}="]
+            out += [_zuweisung(z, x) for x in teile] if teile else [f"-{z}="]
         return out
     if k in _TAG_ZIELE:
-        return [f"-{z}={wert}" for z in _TAG_ZIELE[k]]
-    return [f"-{tag}={wert}"]
+        return [_zuweisung(z, wert) for z in _TAG_ZIELE[k]]
+    return [_zuweisung(tag, wert)]
 
 
 def raw_sidecar_pfad(path: str) -> str:
@@ -2466,7 +2554,7 @@ def write_exif_tags(path: str, tags: dict[str, str], gesichert: bool = False) ->
     zuweisungen = []
     for t, v in clean.items():
         zuweisungen += _tag_zuweisungen(t, v)
-    iptc = any(z.lower().startswith("-iptc:") for z in zuweisungen)
+    iptc = any(z.removeprefix(_CSTR).lower().startswith("-iptc:") for z in zuweisungen)
     # IPTC in UTF-8 (sonst kommen Umlaute in Lightroom/ACDSee als Zeichensalat an)
     args = ["-overwrite_original"] + (["-charset", "iptc=UTF8", "-IPTC:CodedCharacterSet=UTF8"] if iptc else []) + zuweisungen + [path]
     # v0.9.371 — bis zu 2 Versuche: Wenn der Daemon einmal wedged (seltener

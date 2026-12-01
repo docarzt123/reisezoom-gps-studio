@@ -43,6 +43,18 @@ from typing import Callable, Optional
 from . import animator as A
 from . import tileproxy as _tileproxy
 from . import tonspur as _tonspur
+
+# 30.11.2026 — Ergebnis der Tonspur des letzten Renders (None = es gab keine): die Brücke hängt es an die Schlussmeldung
+_TON_ERGEBNIS = None
+
+
+def ton_ergebnis(abholen: bool = False):
+    global _TON_ERGEBNIS
+    r = _TON_ERGEBNIS
+    if abholen:
+        _TON_ERGEBNIS = None
+    return r
+
 from . import videometa as _videometa   # 27.10.2026 — Herkunft im Video (Programm, Ausgabe, Version)
 from . import logger as _logger   # 16.10.2026 — freier Arbeitsspeicher fürs Render-Log
 from .frame_driver import FrameMuxer, muxer_fuer, teildatei
@@ -1586,7 +1598,14 @@ async def render_szene(cfg, *, api, projekt_id: str, params: Optional[dict] = No
             mux.abschliessen(is_cancelled)
         if mux is not None and not _tonspur.plan_leer(_tonplan):
             emit(0.95, _i18n.t_aktiv("animator.progress.ton", "Tonspur wird angelegt …"))
-            _ton = _tonspur.anlegen(cfg.output_path, _tonplan, A.find_ffmpeg(), total_frames / cfg.fps)
+            # 30.11.2026 — ein Fehler der Tonspur darf das fertige Video nicht zum „Fehler“ machen, und er gehört in die
+            # Schlussmeldung (vorher stand „Fertig.“, das Video war stumm bzw. die Fassung mit Ton lag unbemerkt daneben)
+            try:
+                _ton = _tonspur.anlegen(cfg.output_path, _tonplan, A.find_ffmpeg(), total_frames / cfg.fps)
+            except Exception as _e:  # noqa: BLE001
+                _ton = {"ok": False, "ton": False, "error": f"{type(_e).__name__}: {_e}"}
+            global _TON_ERGEBNIS
+            _TON_ERGEBNIS = dict(_ton or {})
             if not _ton.get("ok"):
                 _log.warning("Szene: Tonspur fehlgeschlagen — Video bleibt stumm: %s", _ton.get("error"))
         if mux is not None and getattr(cfg, "_rz_version", ""):

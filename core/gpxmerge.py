@@ -46,8 +46,13 @@ def _parse_iso(s: Optional[str]) -> Optional[datetime]:
 
 
 def _fmt_iso(dt: datetime) -> str:
-    """datetime → ISO-UTC mit `Z`, so wie parse_gpx die Zeiten liefert."""
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """datetime → ISO-UTC mit `Z`, so wie parse_gpx die Zeiten liefert.
+    30.11.2026 — Millisekunden behalten: abgeschnitten liefen verschobene 2-Hz-/10-Hz-Zeiten
+    rückwärts (…:03.5 wurde …:03, kam also vor dem Vorgänger …:03.0 nicht mehr nach)."""
+    dt = dt.astimezone(timezone.utc)
+    if dt.microsecond:
+        return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _first_time(points: List[dict]) -> Optional[datetime]:

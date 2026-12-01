@@ -51,6 +51,7 @@ ART_CACHE = "cache"               # neu erzeugbar (Kacheln, Vorschaubilder) → 
 PAPIERKORB_NAME = "_papierkorb"
 PAPIERKORB_TAGE = 14
 PAPIERKORB_MAX_BYTES = 20 * 2**30
+PAPIERKORB_GROSS_BYTES = 50 * 2**20   # ab dieser Größe räumt die Größengrenze einen Eintrag zuerst ab
 SICHERUNG_ABSTAND_S = 15 * 60
 
 _LOCK = threading.RLock()
@@ -463,16 +464,35 @@ def papierkorb_aufraeumen(tage: int = PAPIERKORB_TAGE, max_bytes: int = PAPIERKO
     grenze = time.time() - tage * 86400
     gesamt = sum(groesse.values())
     weg = 0
+
+    def entfernen(e) -> None:
+        nonlocal gesamt, weg
+        if _liegt_in(_aufgeloest(e), _aufgeloest(pk)) and _aufgeloest(e) != _aufgeloest(pk):
+            shutil.rmtree(e, ignore_errors=True)
+            gesamt -= groesse.get(e, 0)
+            weg += 1
+
+    uebrig = []
     for e in eintraege:
         try:
             alt = e.stat().st_mtime < grenze
         except OSError:
             alt = False
-        if alt or gesamt > max_bytes:
-            if _liegt_in(_aufgeloest(e), _aufgeloest(pk)) and _aufgeloest(e) != _aufgeloest(pk):
-                shutil.rmtree(e, ignore_errors=True)
-                gesamt -= groesse.get(e, 0)
-                weg += 1
+        if alt:
+            entfernen(e)
+        else:
+            uebrig.append(e)
+    # 30.11.2026 — Größengrenze: zuerst die großen Einträge (alte Renders, Videos) nach Alter, die kleinen erst, wenn
+    # das nicht reicht. Vorher gingen strikt die ältesten zuerst — auch die kleinen Sicherungen von projekte.json,
+    # settings.json oder verschobenen Originalen, sobald ein paar GB-große Renders dazukamen.
+    for nur_gross in (True, False):
+        for e in uebrig:
+            if gesamt <= max_bytes:
+                break
+            if nur_gross and groesse.get(e, 0) <= PAPIERKORB_GROSS_BYTES:
+                continue
+            if e.exists():
+                entfernen(e)
     if weg:
         log.info("[dateischutz] Papierkorb: %d alte Sicherungen entfernt", weg)
     return {"weg": weg}

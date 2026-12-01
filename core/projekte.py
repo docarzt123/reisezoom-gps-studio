@@ -48,9 +48,11 @@ Nebenläufigkeit: EIN RLock für beide Dateien; Speichern schreibt atomar
 from __future__ import annotations
 
 from core import i18n as _i18n  # 29.09.2026 — Meldungen in der App-Sprache
+import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -88,12 +90,54 @@ LESEN_VERSUCHE = 15
 LESEN_PAUSE_S = 0.2
 
 
+# 30.11.2026 — touren.json wird nur geschrieben, wenn sich ihr Inhalt geändert hat (bei vielen Projekten kostete jedes
+# Speichern mehrere Sekunden für eine Datei, die meist gleich blieb). Gemerkt wird je Datei der Fingerabdruck des
+# zuletzt gelesenen/geschriebenen Texts samt Größe und Änderungszeit; passt eins davon nicht → schreiben.
+_STAND_DATEI: dict = {}
+
+
+def _merken(pfad: Path, roh: bytes, st) -> None:
+    try:
+        _STAND_DATEI[str(pfad)] = (hashlib.sha1(roh).hexdigest(), st.st_size, st.st_mtime_ns)
+    except Exception:  # noqa: BLE001
+        _STAND_DATEI.pop(str(pfad), None)
+
+
+def _unveraendert(pfad: Path, roh: bytes) -> bool:
+    alt = _STAND_DATEI.get(str(pfad))
+    if not alt:
+        return False
+    try:
+        st = os.stat(pfad)
+    except OSError:
+        return False
+    return alt == (hashlib.sha1(roh).hexdigest(), st.st_size, st.st_mtime_ns)
+
+
+# 30.11.2026 — Hinweis für die Oberfläche: eine Projektdatei war kaputt (beiseitegelegt, ggf. aus einer Sicherung
+# wiederhergestellt). Vorher kam still eine leere Liste zurück, und das nächste Speichern schrieb sie fest.
+_LETZTES_PROBLEM: Optional[dict] = None
+
+
+def letztes_problem(abholen: bool = False) -> Optional[dict]:
+    """{art: "kaputt", datei, beiseite, wiederhergestellt_aus, zeit} — oder None. `abholen` setzt den Hinweis zurück."""
+    global _LETZTES_PROBLEM
+    p = _LETZTES_PROBLEM
+    if abholen:
+        _LETZTES_PROBLEM = None
+    return dict(p) if p else None
+
+
 def _lese_json(pfad: Path) -> dict:
     for versuch in range(LESEN_VERSUCHE):
         try:
             with open(pfad, "rb") as f:
                 roh = f.read()
-            return _lese_json_inhalt(pfad, roh)
+                st = os.fstat(f.fileno())
+            d = _lese_json_inhalt(pfad, roh)
+            if not isinstance(d, _KaputtErsatz):
+                _merken(pfad, roh, st)
+            return d
         except FileNotFoundError:
             return {}
         except OSError as e:
@@ -105,21 +149,71 @@ def _lese_json(pfad: Path) -> dict:
     return {}
 
 
+class _KaputtErsatz(dict):
+    """Rückgabe für eine kaputte Datei (Inhalt = gerettete Sicherung oder leer) — wird nicht als Stand gemerkt."""
+
+
+def _aus_papierkorb(pfad: Path) -> tuple:
+    """Jüngste lesbare Sicherung dieser Datei im Papierkorb von GPS Studio (gedrosselte Kopien beim Speichern,
+    `<Zeit>-projekte_speichern-<id>/<name>` mit HERKUNFT.txt) → (daten, ordner) oder (None, "")."""
+    try:
+        pk = _ds.papierkorb_ordner()
+        if not pk.is_dir():
+            return None, ""
+        wer = {str(pfad), str(_ds._ziel(pfad))}
+        for d in sorted((x for x in pk.iterdir() if x.is_dir()), key=lambda x: x.name, reverse=True):
+            try:
+                if (d / "HERKUNFT.txt").read_text(encoding="utf-8").strip() not in wer:
+                    continue
+                daten = json.loads((d / pfad.name).read_bytes().decode("utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(daten, dict):
+                return daten, str(d)
+    except OSError:
+        pass
+    return None, ""
+
+
 def _lese_json_inhalt(pfad: Path, roh: bytes) -> dict:
+    global _LETZTES_PROBLEM
     try:
         return json.loads(roh.decode("utf-8")) or {}
     except Exception as e:
-        # Kaputte Datei: NIE still überschreiben — beiseitelegen und frisch
-        # starten (gleiche Philosophie wie load_sessions).
+        # Kaputte Datei: NIE still überschreiben — beiseitelegen (gleiche Philosophie wie load_sessions).
+        # 30.11.2026 — und die jüngste lesbare Sicherung aus dem Papierkorb laden statt leer weiterzumachen (sonst
+        # schrieb das nächste Speichern eine leere Liste fest); eine schon vorhandene .kaputt-Datei bleibt.
         log.error("projekte: %s unlesbar (%s) — lege sie beiseite", pfad, e)
-        try:
-            _ds.umbenennen(pfad, str(pfad) + f".kaputt-{time.strftime('%Y%m%d-%H%M%S')}", "projekte_kaputt")
-        except Exception:
-            pass
-        return {}
+        beiseite = ""
+        basis = str(pfad) + f".kaputt-{time.strftime('%Y%m%d-%H%M%S')}"
+        for i in range(1, 50):
+            ziel = basis if i == 1 else f"{basis}-{i}"
+            if os.path.lexists(ziel):
+                continue
+            try:
+                _ds.umbenennen(pfad, ziel, "projekte_kaputt")
+                beiseite = ziel
+            except FileExistsError:
+                continue
+            except Exception:  # noqa: BLE001
+                log.exception("projekte: %s ließ sich nicht beiseitelegen", pfad)
+            break
+        daten, quelle = _aus_papierkorb(pfad)
+        if daten is not None:
+            log.warning("projekte: %s aus der Sicherung %s wiederhergestellt", pfad.name, quelle)
+            # Gegenprüfung 30.11.2026 — die gerettete Fassung sofort wieder hinlegen: die kaputte Datei ist beiseite, der
+            # nächste Leser fände sonst gar keine Datei, läse „leer“ und das nächste Speichern schriebe die leere Liste fest
+            try:
+                _schreibe_json(pfad, daten)
+            except Exception:  # noqa: BLE001 — dann bleibt es beim Ersatz im Speicher
+                log.exception("projekte: gerettete Fassung von %s ließ sich nicht zurückschreiben", pfad.name)
+        _LETZTES_PROBLEM = {"art": "kaputt", "datei": str(pfad), "beiseite": beiseite,
+                            "wiederhergestellt_aus": quelle, "zeit": _now_iso()}
+        ersatz = _KaputtErsatz(daten or {})
+        return ersatz
 
 
-def _schreibe_json(pfad: Path, daten: dict) -> None:
+def _schreibe_json(pfad: Path, daten: dict, nur_wenn_geaendert: bool = False) -> bool:
     """Atomar schreiben — wortgleich zu `sessions.save_sessions`.
 
     Zwei Härtungen, die dieser Store beim E1-Umbau nicht mitbekommen hatte und
@@ -130,14 +224,25 @@ def _schreibe_json(pfad: Path, daten: dict) -> None:
     und mit ihm ALLE Projekte. (2) **flush + fsync** — sonst überlebt der Inhalt
     kein hartes Aus, und am Ziel landet nach `os.replace` ein 0-Byte-Torso.
     """
+    # 30.11.2026 — kompakt über den schnellen C-Encoder (json.dump mit indent nimmt den langsamen reinen Python-Weg:
+    # 56 MB in 1,8 s statt 0,3 s). Lesen bleibt gleich, eingerückte Dateien älterer Fassungen bleiben lesbar.
+    roh = json.dumps(daten, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if nur_wenn_geaendert and _unveraendert(pfad, roh):
+        return False
     pfad.parent.mkdir(parents=True, exist_ok=True)
     tmp = pfad.with_name(f"{pfad.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(daten, f, ensure_ascii=False, indent=1)
+        with open(tmp, "wb") as f:
+            f.write(roh)
             f.flush()
             os.fsync(f.fileno())
+        _STAND_DATEI.pop(str(pfad), None)
         _ds.ersetzen(tmp, pfad, "projekte_speichern")
+        try:
+            _merken(pfad, roh, os.stat(pfad))
+        except OSError:
+            pass
+        return True
     finally:
         try:
             if tmp.exists():
@@ -162,7 +267,7 @@ def speichern(app_support: Path, daten: dict) -> None:
                    {"schema": SCHEMA, "projects": daten.get("projects") or {},
                     "aktiv": daten.get("aktiv") or {}})
     _schreibe_json(app_support / "touren.json",
-                   {"schema": SCHEMA, "touren": daten.get("touren") or {}})
+                   {"schema": SCHEMA, "touren": daten.get("touren") or {}}, nur_wenn_geaendert=True)
 
 
 # ── Migration (einmalig) ─────────────────────────────────────────────────────
@@ -1065,12 +1170,54 @@ def fassung_anlegen(daten: dict, alt_gh: str, neu_gh: str, quelle: str,
     return neu
 
 
+# 30.11.2026 — `fassungs_hinweis` läuft je Projekt-Karte und ging dafür jedes Mal durch ALLE Touren (bei 3500
+# Projekten und Touren quadratisch, Sekunden je Liste). Jetzt ein Verzeichnis Tour-Kennung → Fassungen, das bei jedem
+# Zugriff geprüft wird: anderes Register-Objekt, andere Anzahl, älter als ein paar Sekunden, ein Glied verschoben oder
+# ersetzt, oder eine Tour ohne Kennung hat inzwischen eine → neu aufbauen. Nur für diesen Anzeige-Hinweis; `kette()`
+# selbst (benutzt beim Anlegen von Fassungen) bleibt der vollständige Durchlauf.
+_KETTEN = {"objekt": None, "n": -1, "zeit": 0.0, "index": {}, "ohne_id": []}
+_KETTEN_LOCK = threading.Lock()
+_KETTEN_GUELTIG_S = 5.0
+
+
+def _ketten_index(touren: dict, neu: bool = False) -> dict:
+    with _KETTEN_LOCK:
+        c = _KETTEN
+        jetzt = time.monotonic()
+        if (neu or c["objekt"] != id(touren) or c["n"] != len(touren) or jetzt - c["zeit"] > _KETTEN_GUELTIG_S
+                or any(not isinstance(touren.get(gh), dict) or touren[gh].get("id") for gh in c["ohne_id"])):
+            index, ohne = {}, []
+            for gh, t in touren.items():
+                if not isinstance(t, dict):
+                    continue
+                if t.get("id"):
+                    index.setdefault(t["id"], []).append((gh, t))
+                else:
+                    ohne.append(gh)
+            c.update(objekt=id(touren), n=len(touren), zeit=jetzt, index=index, ohne_id=ohne)
+        return c["index"]
+
+
+def _kette_schnell(daten: dict, tour_id: str) -> list:
+    touren = daten.get("touren") or {}
+    for neu in (False, True):
+        glieder = list(_ketten_index(touren, neu).get(tour_id) or [])
+        if all(touren.get(gh) is t and t.get("id") == tour_id for gh, t in glieder):
+            break
+    else:
+        return kette(daten, tour_id)
+    glieder.sort(key=lambda x: ((x[1].get("fassung") or {}).get("nr", 1),
+                                (x[1].get("fassung") or {}).get("erstellt", "")))
+    return glieder
+
+
 def fassungs_hinweis(daten: dict, geo_hash: str) -> Optional[dict]:
     """Für die Projekt-Karte: gibt es zur gepinnten Fassung eine NEUERE?"""
     t = tour_von_hash(daten, geo_hash)
     if not t or not t.get("id"):
         return None
-    neu_gh = neueste_fassung(daten, t["id"])
+    g = _kette_schnell(daten, t["id"])
+    neu_gh = g[-1][0] if g else ""
     if not neu_gh or neu_gh == geo_hash:
         return None
     neu = tour_von_hash(daten, neu_gh) or {}
@@ -1164,7 +1311,11 @@ STAND_MIN_ABSTAND_S = 600
 def _staende_datei(app_support: Path, project_id: str) -> Path:
     d = app_support / "projekt_staende"
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"{project_id}.jsonl"
+    # 30.11.2026 — die Kennung kann aus einem fremden Projektpaket stammen: nur harmlose Zeichen in den Dateinamen
+    # (kein „..“, kein Pfadtrenner, kein „:“ — unter Windows kein gültiger Dateiname). Eigene Kennungen (proj_…) bestehen
+    # ohnehin nur aus solchen Zeichen.
+    name = re.sub(r"[^\w\-]", "_", str(project_id or "")) or "_"
+    return d / f"{name}.jsonl"
 
 
 def stand_schreiben(app_support: Path, projekt: dict,
@@ -1173,6 +1324,13 @@ def stand_schreiben(app_support: Path, projekt: dict,
     pid = (projekt or {}).get("id")
     if not pid:
         return False
+    # 30.11.2026 — die Drossel zuerst im Speicher prüfen: vorher wurde bei JEDEM Speichern die ganze Verlaufsdatei
+    # gelesen, nur um festzustellen, dass der letzte Stand keine zehn Minuten alt ist.
+    schluessel = (str(app_support), str(pid))
+    if not erzwingen:
+        zuletzt = _STAND_ZULETZT.get(schluessel)
+        if zuletzt is not None and 0 <= time.time() - zuletzt < STAND_MIN_ABSTAND_S:
+            return False
     datei = _staende_datei(app_support, pid)
     zeilen = []
     if datei.exists():
@@ -1187,14 +1345,41 @@ def stand_schreiben(app_support: Path, projekt: dict,
                 delta = (datetime.now(timezone.utc)
                          - datetime.fromisoformat(letzt)).total_seconds()
                 if 0 <= delta < STAND_MIN_ABSTAND_S:
+                    _STAND_ZULETZT[schluessel] = time.time() - delta
                     return False
         except Exception:
             pass
     stand = {"ts": _now_iso(), "name": projekt.get("name", ""),
              "payload": _payload_von(projekt)}
     zeilen.append(json.dumps(stand, ensure_ascii=False, sort_keys=True))
-    datei.write_text("\n".join(zeilen[-STAND_MAX:]) + "\n", encoding="utf-8")
+    _stand_datei_schreiben(datei, "\n".join(zeilen[-STAND_MAX:]) + "\n")
+    _STAND_ZULETZT[schluessel] = time.time()
     return True
+
+
+_STAND_ZULETZT: dict = {}
+
+
+def _stand_datei_schreiben(datei: Path, text: str) -> None:
+    """30.11.2026 — atomar (tmp + ersetzen) statt in die Datei hinein: ein Absturz mitten im Schreiben ließ sonst einen
+    halben Verlauf zurück. Der Verlauf ist selbst eine Sicherung → keine weitere Kopie im Papierkorb."""
+    tmp = datei.with_name(f"{datei.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            _ds.ersetzen(tmp, datei, "projekt_stand", art=_ds.ART_CACHE)
+        except _ds.DateischutzFehler:
+            log.warning("projekte: Verlauf %s außerhalb der angemeldeten Bereiche — direkt geschrieben", datei)
+            datei.write_text(text, encoding="utf-8")
+    finally:
+        try:
+            if tmp.exists():
+                _ds.loeschen(tmp, "projekt_stand", art=_ds.ART_TEMP)
+        except OSError:
+            pass
 
 
 def staende_liste(app_support: Path, project_id: str) -> list:

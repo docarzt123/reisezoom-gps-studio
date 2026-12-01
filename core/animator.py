@@ -145,6 +145,10 @@ from .gpx import (parse_gpx as core_parse_gpx, downsample, TrackPoint, resample,
                   arten_stats as core_gpx_arten_stats)
 from . import dateischutz as _ds  # 14.09.2026: jeder Datei-Eingriff geprüft + gesichert
 from . import i18n as _i18n
+# 30.11.2026 — alles, was als JSON in einen <script>-Block der erzeugten Seite wandert (Namen, Schilder, Fototexte aus
+# Projekt und GPX), läuft über diesen Helfer: „</script>“ in einem Namen beendete sonst den Block (auch in der exportierten
+# Tour-Karte). Das Ergebnis bleibt gültiges JSON und gültiges JavaScript.
+from .tourmap_html import json_fuer_script as _json_script
 from . import zeitzone as _zeit   # 11.09.2026 — Datum/Uhrzeit in den Einblendungen
 
 
@@ -666,7 +670,7 @@ def _overlay_sensor_series_json(ds_points, field_ids, extra_keys=None) -> str:
     for k in keys:
         out[k] = [(p.extra.get(k) if isinstance(getattr(p, "extra", None), dict) else None)
                   for p in ds_points]
-    return json.dumps(out)
+    return _json_script(out)
 
 
 
@@ -1918,8 +1922,8 @@ def _reihen_json(cfg, total_stats, ds_points, cum_dist, cum_time, eles, *, extra
     has_time = bool(total_stats.get('duration_s'))
     has_ele = total_stats.get('ele_max') is not None and total_stats.get('ele_min') is not None
     speed_kmh, grade_pct, _moving_s, _max_kmh = _overlay_compute_speed_grade(ds_points, cum_dist, cum_time, eles, has_time, has_ele)
-    speed_json = json.dumps([round(x, 2) for x in speed_kmh])
-    grade_json = json.dumps([round(x, 2) for x in grade_pct])
+    speed_json = _json_script([round(x, 2) for x in speed_kmh])
+    grade_json = _json_script([round(x, 2) for x in grade_pct])
     sensor_series_json = _overlay_sensor_series_json(ds_points, [], extra_keys=extra_keys)
     return (speed_json, grade_json, sensor_series_json, has_time, has_ele)
 
@@ -1932,7 +1936,7 @@ def _stage_fb_json(cfg) -> str:
     if "{n}" not in vorlage:
         vorlage = vorlage + " {n}"
     vor, nach = vorlage.split("{n}", 1)
-    return json.dumps([vor, nach])
+    return _json_script([vor, nach])
 
 
 def _seg_masken(cfg, ds_points) -> list:
@@ -2011,7 +2015,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
               "ja" if _spec["terrain"] else "nein",
               (_spec["region"] or {}).get("name", "–"))
     _osm = _spec["engine"] == "maplibre"    # alter Name, neue Bedeutung: MapLibre-Engine
-    style_expr = (json.dumps(_spec["style"]) if isinstance(_spec["style"], dict)
+    style_expr = (_json_script(_spec["style"]) if isinstance(_spec["style"], dict)
                   else "'" + str(_spec["style"]).replace("'", "\\'") + "'")
     # Karten-Engine: Mapbox GL JS nur für Mapbox-Stile (verlangt Token und darf
     # mit fremden Kacheln nicht betrieben werden); alles andere MapLibre GL JS.
@@ -2038,9 +2042,9 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             _offsets.append(_acc)
             _acc += len(_c)
         multi_consts_js = (
-            "const TOUR_COORDS = " + json.dumps(_tour_coords) + ";\n"
-            "const TOUR_COLORS = " + json.dumps(_tour_colors) + ";\n"
-            "const TOUR_OFFSETS = " + json.dumps(_offsets) + ";\n"
+            "const TOUR_COORDS = " + _json_script(_tour_coords) + ";\n"
+            "const TOUR_COLORS = " + _json_script(_tour_colors) + ";\n"
+            "const TOUR_OFFSETS = " + _json_script(_offsets) + ";\n"
             "const TOUR_N = TOUR_COORDS.length;\n"
         )
         _dash = _dasharray_mapbox(cfg.line_style, cfg.line_style_spacing)
@@ -2106,28 +2110,28 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             "  return { center: [cam.center.lng, cam.center.lat], zoom: cam.zoom };\n"
             "};\n"
         )
-    coords_json = json.dumps([[p.lon, p.lat] for p in ds_points])
+    coords_json = _json_script([[p.lon, p.lat] for p in ds_points])
     # 23.08.2026 — Etappengrenzen: Index jedes Punktes, an dem eine neue Etappe
     # beginnt (mehrere <trk>/<trkseg> in einer Datei, später auch die
     # zusammengefügten Mehr-Touren-Tracks). Das Verbindungsstück davor gehört zu
     # keiner Etappe und wird unsichtbar gezeichnet — sonst zieht sich ein Strich
     # quer über die Karte. Distanz und Zeit zählen es ohnehin nicht mit (gpx.py).
-    seg_starts_json = json.dumps(_seg_masken(cfg, ds_points))
-    dot_hidden_json = json.dumps(core_gpx_dot(ds_points))
+    seg_starts_json = _json_script(_seg_masken(cfg, ds_points))
+    dot_hidden_json = _json_script(core_gpx_dot(ds_points))
     _etappen = core_gpx_etappen(ds_points, (total_stats or {}).get("seg_names"))
-    stage_nr_json = json.dumps(_etappen["nr"])
-    stage_d0_json = json.dumps([round(x, 2) for x in _etappen["d0"]])
-    stage_t0_json = json.dumps([round(x, 2) for x in _etappen["t0"]])
-    stage_name_json = json.dumps(_etappen["name"])
-    stage_total_json = json.dumps(_etappen["gesamt"])
+    stage_nr_json = _json_script(_etappen["nr"])
+    stage_d0_json = _json_script([round(x, 2) for x in _etappen["d0"]])
+    stage_t0_json = _json_script([round(x, 2) for x in _etappen["t0"]])
+    stage_name_json = _json_script(_etappen["name"])
+    stage_total_json = _json_script(_etappen["gesamt"])
     stage_fb_json = _stage_fb_json(cfg)
     seg_mask_js = _SEG_MASK_JS + _GRAD_LUECKEN_JS
     eles = [p.ele if p.ele is not None else 0.0 for p in ds_points]
-    elevations_json = json.dumps(eles)
-    total_asc_json = json.dumps(round(float(total_stats.get("ascent_m") or 0), 1))
-    total_desc_json = json.dumps(round(float(total_stats.get("descent_m") or 0), 1))
-    cum_dist_json = json.dumps(cum_dist)
-    cum_time_json = json.dumps(cum_time)
+    elevations_json = _json_script(eles)
+    total_asc_json = _json_script(round(float(total_stats.get("ascent_m") or 0), 1))
+    total_desc_json = _json_script(round(float(total_stats.get("descent_m") or 0), 1))
+    cum_dist_json = _json_script(cum_dist)
+    cum_time_json = _json_script(cum_time)
     # 11.09.2026 — absolute Zeit je Punkt + Zeitzone (Datum/Uhrzeit-Felder).
     _ep = [_zeit.epoch_von_iso(getattr(p, "time", None)) for p in ds_points]
     _ep_da = [e for e in _ep if e is not None]
@@ -2135,9 +2139,9 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     _mid = ds_points[len(ds_points) // 2] if ds_points else None
     _tzn = getattr(cfg, "tz_name", "") or _zeit.zone_fuer(getattr(_mid, "lat", None), getattr(_mid, "lon", None))
     _tz_off = _zeit.offset_min(_tzn, _e1)
-    epoch_json = json.dumps(_ep)
-    tz_off_json = json.dumps(_tz_off)
-    lang_json = json.dumps(getattr(cfg, "ui_lang", "") or "de")
+    epoch_json = _json_script(_ep)
+    tz_off_json = _json_script(_tz_off)
+    lang_json = _json_script(getattr(cfg, "ui_lang", "") or "de")
     zeit_js = _zeit.JS_FORMATE
     # v0.9.435 — Mehrfarbiger Track: Helper + Konstanten fürs Render-Template.
     # Quelle bestimmt, wonach eingefärbt wird (Distanz/Höhe/Tempo). Stop-Wert unter
@@ -2160,22 +2164,22 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
         _stops = [{"v": 0.0, "color": cfg.line_color}] + _stops
     _colors_on = bool(cfg.track_colors_enabled) and len(_stops) >= 1
     color_gradient_js = _COLOR_GRADIENT_JS if _colors_on else "// track colors disabled"
-    line_color_json = json.dumps(cfg.line_color)
+    line_color_json = _json_script(cfg.line_color)
     # 23.08.2026 — „Farbe je Tour": {Etappennummer: "#rrggbb"} aus dem Projekt.
-    tour_colors_json = json.dumps(getattr(cfg, "tour_colors", None) or {})
+    tour_colors_json = _json_script(getattr(cfg, "tour_colors", None) or {})
     colors_on_js = "true" if _colors_on else "false"
-    color_source_json = json.dumps(_csrc)
+    color_source_json = _json_script(_csrc)
     # 🌊 Schwarm: Zusatz-Touren, die gleichzeitig mitlaufen.
     _sw = schwarm_tours or []
-    schwarm_coords_json = json.dumps([t["coords"] for t in _sw])
-    schwarm_colors_json = json.dumps([t.get("color") or cfg.line_color for t in _sw])
-    schwarm_steps_json = json.dumps([max(0.5, float(t.get("step_m") or 1.0)) for t in _sw])
+    schwarm_coords_json = _json_script([t["coords"] for t in _sw])
+    schwarm_colors_json = _json_script([t.get("color") or cfg.line_color for t in _sw])
+    schwarm_steps_json = _json_script([max(0.5, float(t.get("step_m") or 1.0)) for t in _sw])
     # 29.08.2026 (Marc: „bergauf/bergab/vergangen zeigen nur den Haupttrack"):
     # Live-Felder summieren im Schwarm über ALLE Touren — je Tour anteilig
     # zum eigenen Fortschritt (exakt am Ziel, monoton dazwischen).
-    schwarm_asc_json = json.dumps([round(float((t.get("stats") or {}).get("ascent_m") or 0), 1) for t in _sw])
-    schwarm_desc_json = json.dumps([round(float((t.get("stats") or {}).get("descent_m") or 0), 1) for t in _sw])
-    schwarm_dur_json = json.dumps([round(float((t.get("stats") or {}).get("duration_s") or 0), 1) for t in _sw])
+    schwarm_asc_json = _json_script([round(float((t.get("stats") or {}).get("ascent_m") or 0), 1) for t in _sw])
+    schwarm_desc_json = _json_script([round(float((t.get("stats") or {}).get("descent_m") or 0), 1) for t in _sw])
+    schwarm_dur_json = _json_script([round(float((t.get("stats") or {}).get("duration_s") or 0), 1) for t in _sw])
     # 29.08.2026 (Marc): Start-Verzögerung je Tour — als ANTEIL der Animation
     # (Sekunden ÷ Animationsdauer), damit alle Modi dieselbe Sprache sprechen.
     _anim_dauer = max(0.1, float(getattr(cfg, "duration_s", 0) or 0) or 20.0)
@@ -2184,7 +2188,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     # 09.09.2026 — die Form gehört jedem Track (stil.dot_style); „Pfeil für alle"
     # gibt es nicht mehr, der Schalter bleibt nur für alte Projekte lesbar.
     schwarm_dot_arrow_js = "false"
-    schwarm_start_json = json.dumps([
+    schwarm_start_json = _json_script([
         round(min(0.95, max(0.0, float(t.get("start_s") or 0) / _anim_dauer)), 4)
         for t in _sw])
     # M3 — gewählte Zeitachse je Tour (roh = mit Pausen, bew = gestutzt) und
@@ -2199,19 +2203,19 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     _dauern = [(z[-1] if z else 0.0) for z in _zeiten]
     _haupt_dauer = float((total_stats.get("duration_s") if _pausen
                           else (total_stats.get("moving_time_s") or total_stats.get("duration_s"))) or 0.0)
-    schwarm_modus_json = json.dumps(_modus)
-    schwarm_t_json = json.dumps(_zeiten if _modus == "uhrzeit" else [None] * len(_sw))
-    schwarm_t_axis_json = json.dumps(round(max([_haupt_dauer] + _dauern), 1) if _modus == "uhrzeit" else 0)
+    schwarm_modus_json = _json_script(_modus)
+    schwarm_t_json = _json_script(_zeiten if _modus == "uhrzeit" else [None] * len(_sw))
+    schwarm_t_axis_json = _json_script(round(max([_haupt_dauer] + _dauern), 1) if _modus == "uhrzeit" else 0)
     _haupt_dezent = bool(_sw) and bool(getattr(cfg, "schwarm_haupt_dezent", False))
     # Dezent-Modus: cfg.line_width wurde oben schon auf Schwarm-Breite gesetzt —
     # die Zusatz-Touren nehmen dann 1:1 dieselbe Breite (sonst 0.8×).
-    schwarm_line_width_json = json.dumps(round(max(0.5, float(cfg.line_width or 3.0)
+    schwarm_line_width_json = _json_script(round(max(0.5, float(cfg.line_width or 3.0)
                                                    * (1.0 if _haupt_dezent else 0.8)), 2))
     haupt_dezent_js = "true" if _haupt_dezent else "false"
     # 09.09.2026 — Breite je Tour (Aussehen je Track); ohne eigene Breite die
     # gemeinsame Schwarm-Breite von oben.
     _sw_basis = max(0.5, float(cfg.line_width or 3.0) * (1.0 if _haupt_dezent else 0.8))
-    schwarm_widths_json = json.dumps([round(max(0.5, float(t.get("width") or _sw_basis)), 2) for t in _sw])
+    schwarm_widths_json = _json_script([round(max(0.5, float(t.get("width") or _sw_basis)), 2) for t in _sw])
     # 09.09.2026 — Aussehen und Laufpunkt je Tour (Schatten, Glow, Muster, Röhre,
     # Kugel/Pfeil/Größe). Fehlt ein Feld, gilt die Haupt-Tour. Synchron zu
     # _swPrevBauen in module.js.
@@ -2239,18 +2243,18 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             "dotStyle": "arrow" if str(st.get("dot_style") or cfg.marker_dot_style) == "arrow" else "dot",
             "dotSize": max(0.1, _sw_zahl(st, "dot_size", cfg.marker_dot_size or 1.0)),
         })
-    schwarm_stil_json = json.dumps(_sw_stil)
-    schwarm_dash_json = json.dumps([{"key": k, "dash": d} for k, d in _sw_dash_keys.items()])
+    schwarm_stil_json = _json_script(_sw_stil)
+    schwarm_dash_json = _json_script([{"key": k, "dash": d} for k, d in _sw_dash_keys.items()])
     _sw_schatten = [x["shadow"] for x in _sw_stil if x["shadow"] > 0]
     _sw_smittel = (sum(_sw_schatten) / len(_sw_schatten)) if _sw_schatten else 0.0
     _sw_sr = math.radians(float(getattr(cfg, "shadow_dir", 45.0) or 45.0))
-    schwarm_shadow_tr_json = json.dumps([round(_sw_smittel * math.cos(_sw_sr), 2), round(_sw_smittel * math.sin(_sw_sr), 2)])
+    schwarm_shadow_tr_json = _json_script([round(_sw_smittel * math.cos(_sw_sr), 2), round(_sw_smittel * math.sin(_sw_sr), 2)])
     # Bei 3D-Gelände brauchen die Linien denselben z-Offset wie der Haupt-Track,
     # sonst verschwinden sie im Berg.
     schwarm_zoff_frag = ", 'line-z-offset': 150" if _zoff_on(cfg) else ""
-    color_stops_km_json = json.dumps([_stopv(s) for s in _stops])
-    color_stops_col_json = json.dumps([str(s["color"]) for s in _stops])
-    color_mode_json = json.dumps("gradient" if str(cfg.track_colors_mode) == "gradient" else "hard")
+    color_stops_km_json = _json_script([_stopv(s) for s in _stops])
+    color_stops_col_json = _json_script([str(s["color"]) for s in _stops])
+    color_mode_json = _json_script("gradient" if str(cfg.track_colors_mode) == "gradient" else "hard")
     # Metrik-JS-Ausdruck. Die abgeleiteten Reihen sind eigene Template-Konstanten,
     # alle übrigen liegen in `sensorSeries` (key → [werte], Lücken mit null). Für
     # Sensoren die Lücken hier im JS füllen — sonst reißt der Verlauf ab
@@ -2260,7 +2264,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     elif _csrc in ("ele", "speed", "grade"):
         color_metric_js = {"ele": "elevations", "speed": "speedKmh", "grade": "gradePct"}[_csrc]
     else:
-        color_metric_js = f"__rzFillGaps(sensorSeries[{json.dumps(_csrc)}])"
+        color_metric_js = f"__rzFillGaps(sensorSeries[{_json_script(_csrc)}])"
     min_lon, min_lat, max_lon, max_lat = bbox
     # Padding-Faktor: gleiche Formel wie Frontend (modules/animator/ui/module.js
     # → fitTrackPreview). 8 % der kürzeren Render-Achse ergibt einen
@@ -2364,11 +2368,11 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     globe_block = ("" if _spec["engine"] == "mapbox" else
                    "    try { const _pr = map.getProjection && map.getProjection();"
                    " if (map.setProjection && (!_pr || _pr.type !== 'globe')) map.setProjection({type:'globe'}); } catch(_){}\n"
-                   f"    try {{ window.__rzStarsManual = true; window.__rzStarsOpts = {json.dumps(_stars)}; window.__rzStarsFps = {int(cfg.fps)};"
+                   f"    try {{ window.__rzStarsManual = true; window.__rzStarsOpts = {_json_script(_stars)}; window.__rzStarsFps = {int(cfg.fps)};"
                    " window.__rzStarsFrame = 0; if (window.rzStarsApply) rzStarsApply(map.getContainer(), window.__rzStarsOpts);"
                    " else map.getContainer().style.background = '#05070d'; } catch(_){}\n"
                    + ("" if _spec.get("kind") == "gov" else
-                      f"    try {{ if (window.rzApplyMapAdjust) rzApplyMapAdjust(map, {json.dumps(_madj)}, {{sat:0,con:0,bri:0,hue:0}}); }} catch(_){{}}\n"))
+                      f"    try {{ if (window.rzApplyMapAdjust) rzApplyMapAdjust(map, {_json_script(_madj)}, {{sat:0,con:0,bri:0,hue:0}}); }} catch(_){{}}\n"))
     # 07.09.2026 — Schärfe (Unschärfemaske, rz-mapadjust.js) auf der Leinwand, alle Engines (CSS-Filter)
     # 17.09.2026 — Dunst auf derselben Ebene (rzApplyMapLook = Schärfe + Dunst); rzApplyMapSharpen bleibt als Rückfall
     _haze = float(getattr(cfg, "map_haze", 0) or 0)
@@ -2393,7 +2397,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
         # Gelände hängt am Stil (Mapbox-DEM / MapTiler terrain-rgb / AWS terrarium).
         # Quellname bleibt 'mapbox-dem', weil der Render-JS-Code ihn so kennt.
         terrain_block = f"""
-    map.addSource('mapbox-dem', {json.dumps(_spec["terrain"])});
+    map.addSource('mapbox-dem', {_json_script(_spec["terrain"])});
     map.setTerrain({{ source: 'mapbox-dem', exaggeration: {cfg.exaggeration}{_rz_terrain_extra} }});
 """
 
@@ -2418,7 +2422,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             for _src in (_spec["style"].get("sources") or {}).values():
                 if isinstance(_src, dict) and "attribution" in _src:
                     _src["attribution"] = ""
-            style_expr = json.dumps(_spec["style"])
+            style_expr = _json_script(_spec["style"])
         # 29.09.2026 — „bearbeitet"/„Quellen" stehen im Video: in der App-Sprache,
         # dieselben Schlüssel wie der JS-Spiegel rzKurzNennung (Vorschau = Render).
         _ta = _i18n.uebersetzer(getattr(cfg, "ui_lang", ""))
@@ -2533,7 +2537,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             # Float-Cast für JS-Serialization-Safety
             "track_anchor": float(p.get("track_anchor", 0) or 0),
         } for k, p in enumerate(_photos_input)]
-        photos_json_str = json.dumps(photos_for_render)
+        photos_json_str = _json_script(photos_for_render)
         # v0.9.224 — × render_scale (WYSIWYG: Foto-Pin gleich groß wie in Preview).
         # v0.9.305 — Basis /48 (Badge ist 24 CSS-px @ icon-size 1).
         photos_size_factor = (max(12, min(200, int(cfg.photos_size_px))) / 48.0) \
@@ -2700,7 +2704,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
         _signs_glaetten_sigma = (max(0.0, cfg.map_smoothing) * _render_ss(cfg.width, cfg.height)
                                  if _render_ss(cfg.width, cfg.height) > 1.0 else 0.0)
         signs_block = (
-            "const __signs = " + json.dumps(signs_for_render) + ";\n"
+            "const __signs = " + _json_script(signs_for_render) + ";\n"
             f"const __signDur = {max(1, int(cfg.duration_s))};\n"
             + _sign_draw_js() +
             "let __signMetas = [];\n"
@@ -2783,7 +2787,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
         _gg_zoff = ",'line-z-offset':150" if _zoff_on(cfg) else ""
         _teile = []
         for _i, _g in enumerate(_ghosts_alle):
-            _koord = json.dumps([[float(c[0]), float(c[1])] for c in _g["coords"]])
+            _koord = _json_script([[float(c[0]), float(c[1])] for c in _g["coords"]])
             _dash = ""   # 06.09.2026: Strichelung als Geometrie (rz-dash.js) statt dasharray — s. __rzGhostDashRebuild
             _col = str(_g.get("color") or "#7fa8ff")
             _op = max(0.0, min(1.0, float(_g.get("opacity", 0.60))))
@@ -2798,7 +2802,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
                 "layout:{'line-cap':'round','line-join':'round'},"
                 "paint:{'line-color':'" + _col + "',"
                 f"'line-width':{_w:.2f},'line-opacity':{_op:.2f}" + _dash + _gg_zoff + "}});")
-        _reg = json.dumps([{"id": ("gpx-ghost" if _i == 0 else f"gpx-ghost-{_i}"), "width": float(_g.get("width", 2.5)),
+        _reg = _json_script([{"id": ("gpx-ghost" if _i == 0 else f"gpx-ghost-{_i}"), "width": float(_g.get("width", 2.5)),
                             "dashed": bool(_g.get("dashed", True))} for _i, _g in enumerate(_ghosts_alle)])
         _gpx_ghost_js = "".join(_teile) + (
             "window.__rzGhostDashReg = " + _reg + ";\n"
@@ -3077,7 +3081,7 @@ const HAUPT_DEZENT = {haupt_dezent_js};
 // 4K-Render optisch gleich groß wie in der Vorschau (dasselbe Prinzip wie bei
 // Schildern und Foto-Pins seit v0.9.224).
 const DOT_SHOW = {str(bool(cfg.marker_dot_show)).lower()};
-const DOT_STYLE = {json.dumps(str(cfg.marker_dot_style or 'dot'))};
+const DOT_STYLE = {_json_script(str(cfg.marker_dot_style or 'dot'))};
 const RENDER_SCALE = {float(getattr(cfg, 'render_scale', 1.0) or 1.0)};
 
 /** Kurs (Grad, 0 = Norden) zwischen zwei Koordinaten. */

@@ -93,9 +93,13 @@ def _ftp() -> ftplib.FTP_TLS:
         if zeile and not zeile.startswith("#") and "=" in zeile:
             k, v = zeile.split("=", 1)
             env[k.strip()] = v.strip()
+    # 30.11.2026 (Sicherheitsprüfung) — Zertifikat und Servername werden geprüft (vorher abgeschaltet: ein Mann in der
+    # Mitte hätte die FTP-Zugangsdaten mitlesen können). Abschalten nur bewusst per Umgebung RZ_FTP_TLS_UNGEPRUEFT=1.
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE      # All-Inkl-Zertifikat auf den Servernamen, nicht auf die Subdomain
+    if os.environ.get("RZ_FTP_TLS_UNGEPRUEFT") == "1":
+        print("WARNUNG: TLS-Zertifikat wird NICHT geprüft (RZ_FTP_TLS_UNGEPRUEFT=1)", file=sys.stderr)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
     f = ftplib.FTP_TLS(env["RZ_FTP_HOST"], context=ctx, timeout=60)
     f.login(env["RZ_FTP_USER"], env["RZ_FTP_PASS"])
     f.prot_p()

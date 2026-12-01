@@ -679,7 +679,8 @@ function mountGpxInspect(body, headerActions) {
     // oi = Original-Index → beim Speichern behalten geheilte/unveränderte Punkte ihre
     // FIT/TCX-Sensorwerte (Herzfrequenz, Temperatur …). Eingefügte Punkte haben kein oi
     // (undefined) → Backend interpoliert deren Sensoren. v0.9.334 (Nutzer-Feedback).
-    _points = (res.points || []).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.i, si: 0 }));
+    // 30.11.2026 — seg (Etappe) mitführen und beim Speichern mitschicken; ohne klebte das Backend alle Etappen zusammen.
+    _points = (res.points || []).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.i, si: 0, seg: p.seg }));
     _geladenN = _points.length; _abweichungGemeldet = false;
     try { applog("info", `[inspektor] geladen: ${_geladenN} Punkte aus ${path}`); } catch (_) {}
     { const n = document.getElementById("gpxi-wz-note"); if (n) n.textContent = ""; }   // 10.09.2026 — alter Hinweis weg
@@ -752,7 +753,9 @@ function mountGpxInspect(body, headerActions) {
    * beide Seiten gleich gerechnet sind. */
   function _trackStats() {
     let dist = 0, dur = 0, maxKmh = 0, asc = 0, desc = 0;
+    const etappe = _etappenSchluessel(_points);
     for (let i = 1; i < _points.length; i++) {
+      if (etappe[i] !== etappe[i - 1]) continue;   // 30.11.2026 — Etappengrenze: weder Strecke noch Zeit
       const a = _points[i - 1], b = _points[i];
       const d = _haversine(a, b);
       dist += d;
@@ -1431,6 +1434,28 @@ function mountGpxInspect(body, headerActions) {
     toast(t("gpxinspect.healed", "Abschnitt geglättet — Zeit behalten, Geschwindigkeit korrigiert."), "success", 2200);
   }
 
+  // 30.11.2026 — Etappe: eingefügte Punkte gehören zur Etappe (und Quelldatei) des Punkts, an dem sie
+  // ansetzen; ohne das galten sie im Backend als eigene Etappe (Länge 0, gleiche Zeiten nach „Zeiten setzen“).
+  function _mitEtappe(arr, ref) {
+    for (const p of arr) {
+      if (p.seg === undefined || p.seg === null) { p.seg = ref ? ref.seg : undefined; p.si = ref ? (ref.si || 0) : 0; }
+    }
+    return arr;
+  }
+  // Etappen-Schlüssel je Punkt (Quelldatei + Etappe); fehlende erben vom Vorgänger — wie core/trackio.seg_erben.
+  // Zwischen zwei Etappen (auch an der Naht eines angehängten Tracks) zählen Strecke und Dauer nicht.
+  function _etappenSchluessel(P) {
+    const out = new Array(P.length);
+    let last = null;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      if (p.seg !== undefined && p.seg !== null) last = (p.si || 0) + ":" + p.seg;
+      out[i] = last;
+    }
+    const first = out.find(k => k !== null);
+    for (let i = 0; i < out.length && out[i] === null; i++) out[i] = first === undefined ? null : first;
+    return out;
+  }
   function _haversine(a, b) {
     const R = 6371000, rad = Math.PI / 180;
     const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
@@ -1501,7 +1526,7 @@ function mountGpxInspect(body, headerActions) {
       inserted.push(np);
     }
     // Alles strikt zwischen A und B durch die neuen Punkte ersetzen.
-    _points.splice(_selA + 1, (_selB - _selA - 1), ...inserted);
+    _points.splice(_selA + 1, (_selB - _selA - 1), ..._mitEtappe(inserted, A));
     _dirty = true; clearSpikes(); clearSelection();
     renderAll(); updateUI();
     toast(t("gpxinspect.filled", "Lücke gefüllt: ") + inserted.length + " " + t("gpxinspect.points", "Punkte"), "success", 2200);
@@ -1552,7 +1577,7 @@ function mountGpxInspect(body, headerActions) {
         time: (tA != null && tB != null) ? new Date(tA + (tB - tA) * f).toISOString() : null,
       };
     });
-    _points.splice(startIdx, (endIdx - startIdx + 1), ...newPts);
+    _points.splice(startIdx, (endIdx - startIdx + 1), ..._mitEtappe(newPts, A));
   }
 
   // v0.9.268 — Eine Linie [{lon,lat}] auf ~spacingM Punktabstand nachverdichten.
@@ -1626,7 +1651,7 @@ function mountGpxInspect(body, headerActions) {
         if (_points[i].time) _points[i].time = new Date(Date.parse(_points[i].time) + delta).toISOString();
       }
     }
-    _points.splice(startIdx, (endIdx - startIdx + 1), ...newPts);
+    _points.splice(startIdx, (endIdx - startIdx + 1), ..._mitEtappe(newPts, A));
   }
   async function _runMatch(startIdx, endIdx, label) {
     if (_mmBusy || _drawMode) return;
@@ -1772,7 +1797,7 @@ function mountGpxInspect(body, headerActions) {
         time: (tA != null && tB != null) ? new Date(tA + (tB - tA) * frac).toISOString() : null,
       });
     }
-    _points.splice(_selA + 1, (_selB - _selA - 1), ...inserted);
+    _points.splice(_selA + 1, (_selB - _selA - 1), ..._mitEtappe(inserted, A));
     _dirty = true;
     _drawMode = false; _drawPts = [];
     clearSpikes();
@@ -2706,7 +2731,7 @@ function mountGpxInspect(body, headerActions) {
         time: (tA != null && tB != null) ? new Date(tA + (tB - tA) * tt).toISOString() : null,
       });
     }
-    _points.splice(g.a + 1, 0, ...inserted);
+    _points.splice(g.a + 1, 0, ..._mitEtappe(inserted, A));
     return inserted.length;
   }
 
@@ -3292,7 +3317,7 @@ function mountGpxInspect(body, headerActions) {
       });
       if (wahl === "abbruch") return;
       if (wahl === "ersetzen") {
-        const payload = _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 }));
+        const payload = _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg }));
         let res;
         try {
           res = await rzWarten("library_track_ersetzen", () => api().library_track_ersetzen(payload, _srcPath, origPfad,
@@ -3341,7 +3366,7 @@ function mountGpxInspect(body, headerActions) {
     } catch (_) { dest = ""; }
     if (!dest) return;   // abgebrochen
     const fmt = String(dest).toLowerCase().endsWith(".tcx") ? "tcx" : "gpx";
-    const payload = _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 }));
+    const payload = _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg }));
     let res;
     try {
       res = await rzWarten("gpxinspect_save", () => api().gpxinspect_save(payload, _srcPath, dest, fmt,
@@ -3472,7 +3497,8 @@ function mountGpxInspect(body, headerActions) {
     if (!has) { _leerText(); return; }   // 26.09.2026 (S-08) — „wird geladen" oder „Lade ein GPX"
     // Stats
     let dist = 0;
-    for (let i = 1; i < _points.length; i++) dist += _haversine(_points[i - 1], _points[i]);
+    const _et = _etappenSchluessel(_points);   // 30.11.2026 — ohne Sprung zwischen Etappen
+    for (let i = 1; i < _points.length; i++) if (_et[i] === _et[i - 1]) dist += _haversine(_points[i - 1], _points[i]);
     const stat = document.getElementById("gpxi-stat");
     if (!_dirty && _geladenN && _points.length !== _geladenN && !_abweichungGemeldet) {
       _abweichungGemeldet = true;
@@ -3581,11 +3607,11 @@ function mountGpxInspect(body, headerActions) {
 
   // ── Listener ─────────────────────────────────────────────────────────────────
   // ── 10.09.2026 — Web-Werkzeuge im Inspektor (Marc: „die App muss alles können") ──
-  function _wzPayload() { return _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 })); }
+  function _wzPayload() { return _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg })); }
   function _wzUebernehmen(neuePunkte, label) {
     _pushUndo(label);
     merkeVorher();
-    _points = (neuePunkte || []).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 }));
+    _points = (neuePunkte || []).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg }));
     _hasTime = _points.length > 0 && _points.every(p => !!p.time);
     _dirty = true; clearSpikes(); clearSelection();
     _eleInvalidate();
@@ -3900,7 +3926,7 @@ function mountGpxInspect(body, headerActions) {
     let res;
     try {
       res = await rzWarten("gpxinspect_append_track", () => api().gpxinspect_append_track(
-        _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 })),
+        _points.map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg })),
         path, mode, pause, _sources.length));
     } catch (e) { res = { ok: false, error: String(e) }; }
     if (frei) frei();
@@ -3915,7 +3941,7 @@ function mountGpxInspect(body, headerActions) {
     _pushUndo(t("gpxinspect.join_undo", "Track anhängen"));
     _sources.push(res.src);
     _points = (res.points || []).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele,
-                                             time: p.time, oi: p.oi, si: p.si || 0 }));
+                                             time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg }));
     _hasTime = _points.some(p => !!p.time);
     _hasSensors = true;   // konservativ: die neue Quelle kann welche mitbringen
     _selA = _selB = null; _dirty = true;
@@ -4645,7 +4671,7 @@ function mountGpxInspect(body, headerActions) {
     if (!(i1 > i0) || !_points[i0] || !_points[i1]) return;
     const name = await _lbFrage(t("gpxinspect.ab_archiv_name", "Name der neuen Tour"), vorschlag || "");
     if (name === null) return;
-    const payload = _points.slice(i0, i1 + 1).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0 }));
+    const payload = _points.slice(i0, i1 + 1).map(p => ({ lat: p.lat, lon: p.lon, ele: p.ele, time: p.time, oi: p.oi, si: p.si || 0, seg: p.seg }));
     let r;
     try {
       r = await rzWarten("archiv_abschnitt_aufnehmen", () => api().archiv_abschnitt_aufnehmen(payload, _srcPath || "", String(name).trim(),

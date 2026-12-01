@@ -49,6 +49,17 @@ function mountLibrary(body, headerActions) {
     });
   } catch (e) { applog && applog("warn", "[Archiv] Dropzone: " + e); }
   const T = (typeof t === "function") ? t : (k, d) => d || k;
+  // 30.11.2026 — die Projektdatei war beschädigt und wurde aus der letzten Sicherung geladen (oder es gab keine): einmal
+  // deutlich sagen, statt still mit dem alten bzw. leeren Stand weiterzumachen. Das Feld kommt nur beim ersten Abruf mit.
+  function _projektProblem(res) {
+    const p = res && res.problem;
+    if (!p || typeof toast !== "function") return;
+    try { if (typeof applog === "function") applog("warn", "[projekte] Projektdatei beschädigt: " + JSON.stringify(p)); } catch (_) {}
+    toast(p.wiederhergestellt_aus
+      ? T("projekte.problem_wiederhergestellt", "Die Projektdatei war beschädigt. GPS Studio hat den Stand aus der letzten Sicherung geladen — bitte prüfe deine letzten Änderungen. Die beschädigte Datei liegt daneben.")
+      : T("projekte.problem_leer", "Die Projektdatei war beschädigt und es gab keine Sicherung — die Projektliste ist leer. Die beschädigte Datei liegt daneben und wurde nicht gelöscht."),
+      "warn", 20000);
+  }
 
   // Farben der Übersichtskarte. Magenta statt Orange, weil die Karte selbst
   // orange Straßen und beige Flächen hat — darauf verschwand der Track.
@@ -1178,7 +1189,7 @@ function mountLibrary(body, headerActions) {
   async function renderProjekte() {
     const box = $("lib-projwrap");
     if (!box) return;
-    const res = await api().projekte_liste();
+    const res = await api().projekte_liste(); _projektProblem(res);
     _projekte = (res && res.projekte) || [];
     renderProjNav();
     const suche = (state.search || "").trim().toLowerCase();
@@ -1652,7 +1663,7 @@ function mountLibrary(body, headerActions) {
       const r2 = await rzWarten("projekt_touren_setzen", () => api().projekt_touren_setzen(pid, pfade)).catch((e) => ({ ok: false, error: String(e) }));
       if (!r2 || !r2.ok) { toast((r2 && r2.error) || "?", "error"); return; }
       window.dispatchEvent(new CustomEvent("rz-projekt-angelegt"));
-      const res = await api().projekte_liste();
+      const res = await api().projekte_liste(); _projektProblem(res);
       _projekte = (res && res.projekte) || [];
       toast(T("library.proj_angelegt", "Projekt angelegt."), "info");
       await projektOeffnen(pid, "animator");
@@ -4268,7 +4279,7 @@ function mountLibrary(body, headerActions) {
       const el = document.getElementById("lib-d-projekte");
       if (!el) return;
       try {
-        const res = await api().projekte_liste();
+        const res = await api().projekte_liste(); _projektProblem(res);
         // Abnahme 29.08.2026: über die GANZE Versions-Kette zählen — ein auf
         // Version 1 gepinntes Projekt gehört auch zu dieser Tour.
         let kette = [it.geo_hash];
@@ -4922,7 +4933,7 @@ function mountLibrary(body, headerActions) {
     const dup = document.getElementById("lib-cm-dup");
     if (dup) dup.onclick = async () => {
       dup.disabled = true;
-      const r = await api().library_collection_duplicate(cid);
+      const r = await api().library_collection_duplicate(cid).catch(() => null);   // 30.11.2026 — Knopf blieb sonst gesperrt
       if (!r || !r.ok) { dup.disabled = false; toast((r && r.error) || T("common.error", "Fehler"), "error"); return; }
       let kopieId = r.id;
       _libUndoPush(T("library.undo.col_dup", "Sammlung dupliziert"),
@@ -6015,14 +6026,14 @@ function mountLibrary(body, headerActions) {
       const pfade = boxen().filter(b => b.checked).map(b => b.dataset.path);
       if (!pfade.length) return;
       go.disabled = true;
-      const r = await api().library_dismiss_errors(pfade, !zeigeWeg);
+      const r = await api().library_dismiss_errors(pfade, !zeigeWeg).catch(() => null);   // 30.11.2026 — Knopf blieb sonst gesperrt
       const status = document.getElementById("lib-err-status");
       if (r && r.ok) {
         await reload();
         showErrors(zeigeWeg);
-      } else if (status) {
-        status.textContent = (r && r.error) || T("library.err_failed", "hat nicht geklappt");
-        go.disabled = false;
+      } else {
+        if (status) status.textContent = (r && r.error) || T("library.err_failed", "hat nicht geklappt");
+        go.disabled = false;   // 30.11.2026 — auch ohne Statuszeile wieder freigeben
       }
     };
   }
@@ -6195,7 +6206,7 @@ function mountLibrary(body, headerActions) {
   { const nv = document.getElementById("lib-vorl-new");
     if (nv) nv.onclick = async () => {
       // Projekt wählen → Name → Vorlage anlegen.
-      const res = await api().projekte_liste();
+      const res = await api().projekte_liste(); _projektProblem(res);
       const alle = ((res && res.projekte) || []).filter(p => !p.auto)
         .sort((a, b) => String(b.modified_at || "").localeCompare(String(a.modified_at || "")));
       if (!alle.length) { toast(T("vorlagen.keine_projekte", "Noch kein Projekt, aus dem eine Vorlage entstehen könnte."), "info"); return; }
@@ -6233,7 +6244,7 @@ function mountLibrary(body, headerActions) {
     // geöffnet (doppeltes loadGlobalGpx, „Style is not done loading").
     if (_aufZurufId === id) return;
     _aufZurufId = id; setTimeout(() => { if (_aufZurufId === id) _aufZurufId = null; }, 3000);
-    const res = await api().projekte_liste();
+    const res = await api().projekte_liste(); _projektProblem(res);
     _projekte = (res && res.projekte) || [];
     window.__rzProjektOeffnenId = null;
     await projektOeffnen(id, modul || "animator");

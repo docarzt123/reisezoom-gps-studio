@@ -21,6 +21,7 @@ Kein GPX als Original (FIT/KML/…): der Aufrufer nimmt den bisherigen Weg.
 from __future__ import annotations
 
 import copy
+import math
 import re
 import xml.etree.ElementTree as ET
 from datetime import timezone
@@ -30,7 +31,7 @@ from . import trackio as _tio
 
 GPX_NS = "http://www.topografix.com/GPX/1/1"
 _TOL = 1e-6          # Koordinaten-Toleranz (7 Nachkommastellen im Schreiber)
-_KOPF_TAGS = ("name", "cmt", "desc", "src", "link", "number", "type", "extensions")   # Reihenfolge laut GPX 1.1
+_KOPF_TAGS = ("name", "cmt", "desc", "src", "link", "url", "urlname", "number", "type", "extensions")   # GPX 1.1 (+ url/urlname aus 1.0)
 _PUNKT_ORDER = ("ele", "time", "magvar", "geoidheight", "name", "cmt", "desc", "src", "link", "sym", "type",
                 "fix", "sat", "hdop", "vdop", "pdop", "ageofdgpsdata", "dgpsid", "extensions")
 
@@ -49,7 +50,10 @@ def _register(raw: str) -> None:
             ET.register_namespace(prefix, uri)
         except ValueError:
             pass
-    ET.register_namespace("", GPX_NS)
+    # 30.11.2026 — Standard-Namensraum der Quelle nehmen, nicht fest GPX 1.1: eine GPX-1.0-Datei
+    # kam sonst als `<ns0:gpx …>` heraus, die danach kein Leser (auch die App nicht) mehr öffnete.
+    m = re.search(r"<gpx\b[^>]*?\sxmlns=[\"']([^\"']+)[\"']", raw[:4000])
+    ET.register_namespace("", m.group(1) if m else GPX_NS)
 
 
 def _ns(root) -> str:
@@ -88,13 +92,26 @@ def _setze_kind(el, ns: str, tag: str, text: Optional[str]) -> None:
     el.insert(pos, neu)
 
 
+def _setze_kind_kopf(trk, ns: str, tag: str, text: str) -> None:
+    """Kind im Track-Kopf setzen; neu angelegt steht es vorn (name ist laut Schema das erste Kind)."""
+    vorhanden = trk.find(_q(ns, tag))
+    if vorhanden is not None:
+        vorhanden.text = text
+        return
+    neu = ET.Element(_q(ns, tag))
+    neu.text = text
+    trk.insert(0, neu)
+
+
 def _ele_text(v) -> Optional[str]:
     if v is None:
         return None
     try:
-        return f"{float(v):.2f}"
+        f = float(v)
     except (TypeError, ValueError):
         return None
+    # 30.11.2026 — „NaN“/„inf“ ist keine Höhe; als Text „nan“ wäre die Datei für andere Programme kaputt
+    return f"{f:.2f}" if math.isfinite(f) else None
 
 
 def _time_text(v) -> Optional[str]:
@@ -113,6 +130,11 @@ def _koord(el):
         return float(el.get("lat")), float(el.get("lon"))
     except (TypeError, ValueError):
         return None
+
+
+def _gueltig(el) -> bool:
+    k = _koord(el)
+    return k is not None and _tio.punkt_gueltig(k[0], k[1])
 
 
 def _gleich(a, b) -> bool:
@@ -137,7 +159,7 @@ def _neuer_punkt(ns: str, p: dict):
     t = _time_text(p.get("time"))
     if t is not None:
         ET.SubElement(el, _q(ns, "time")).text = t
-    ext = _tio._point_extensions(p)
+    ext = _tio._point_extensions(p) if ns in (GPX_NS, "") else ""   # GPX 1.0 kennt kein <extensions> am Punkt
     if ext:
         try:
             frag = ET.fromstring(ext.replace("<extensions>", f'<extensions xmlns:gpxtpx="{_tio._GPXTPX_NS}" xmlns:gpxpx="{_tio._GPXPX_NS}">', 1))
@@ -148,21 +170,49 @@ def _neuer_punkt(ns: str, p: dict):
     return el
 
 
+def _als_dict(p) -> dict:
+    """Punkt als Dict. 30.11.2026 — der Export aus Archiv und Menü reicht `TrackPoint`-Objekte
+    herein; `p.get(...)` warf darauf AttributeError, der Aufrufer fiel still auf die verlustbehaftete
+    Ausgabe zurück (Etappen verklebt, Wegpunkte und Lizenz weg)."""
+    if isinstance(p, dict):
+        return p
+    d = {k: _tio._get(p, k) for k in ("lat", "lon", "ele", "time", "seg", "extra")}
+    return {k: v for k, v in d.items() if v is not None}
+
+
 def gpx_mit_punkten(original, points, *, name: Optional[str] = None, creator: Optional[str] = None,
                     zeit_setzen: bool = True) -> str:
     """Original-GPX mit den Ergebnispunkten zurückgeben (Weg A oder B, s. Modulkopf).
     `name` überschreibt den Track-Namen nur, wenn angegeben. Wirft ValueError, wenn das
-    Original kein GPX ist — der Aufrufer fällt dann auf trackio.to_gpx_string zurück."""
+    Original kein GPX ist — der Aufrufer fällt dann auf trackio.to_gpx_string zurück.
+    Punkte dürfen Dicts oder `TrackPoint`-Objekte sein; `seg` (Etappe) und `si` (Quelldatei
+    beim Anhängen) bestimmen in Weg B, welche Punkte in welchem `<trk>`/`<trkseg>` landen."""
     raw = original.decode("utf-8", "replace") if isinstance(original, (bytes, bytearray)) else str(original)
     if "<gpx" not in raw[:4000]:
         raise ValueError("kein GPX")
     _register(raw)
-    root = ET.fromstring(raw.encode("utf-8"))
+    # 30.11.2026 — Bytes direkt an den Parser: so gilt die encoding-Angabe der Datei (ISO-8859-1 usw.)
+    try:
+        root = ET.fromstring(bytes(original) if isinstance(original, (bytes, bytearray)) else raw.encode("utf-8"))
+    except ET.ParseError:
+        root = ET.fromstring(raw.encode("utf-8"))   # kaputte Bytes: tolerant wie bisher
     ns = _ns(root)
     if _local(root.tag) != "gpx":
         raise ValueError("kein GPX")
-    pts = [p for p in points if p.get("lat") is not None and p.get("lon") is not None]
-    alle = list(root.iter(_q(ns, "trkpt")))
+    pts = [_als_dict(p) for p in points]
+    pts = [p for p in pts if p.get("lat") is not None and p.get("lon") is not None]
+    # 30.11.2026 — nur gültige Punkte zählen (dieselbe Regel wie parse_gpx/load_points): sonst verschob ein
+    # verworfener Punkt (lat 95) alle Indizes dahinter, und jeder Folgepunkt galt als geändert (sym/name weg).
+    alle = [el for el in root.iter(_q(ns, "trkpt")) if _gueltig(el)]
+
+    # 30.11.2026 — Der Archiv-Export reicht als `name` den Tour-Namen aus <metadata><name> herein.
+    # Den in den ersten <trk> zu schreiben benannte die erste Etappe um; steht er schon im Kopf, bleibt alles.
+    if name:
+        md_name = root.find(f"{_q(ns, 'metadata')}/{_q(ns, 'name')}")
+        if md_name is None:
+            md_name = root.find(_q(ns, "name"))     # GPX 1.0: Name direkt unter <gpx>
+        if md_name is not None and (md_name.text or "").strip() == str(name).strip():
+            name = None
 
     unveraendert = len(alle) == len(pts) and all(_gleich(_koord(el), (float(p["lat"]), float(p["lon"]))) for el, p in zip(alle, pts))
     if unveraendert:
@@ -173,29 +223,52 @@ def gpx_mit_punkten(original, points, *, name: Optional[str] = None, creator: Op
             if trk is not None:
                 _setze_kind(trk, ns, "name", name)
     else:
-        # Weg B: Kopf übernehmen, Punkte neu setzen, Originalpunkte (Index + Koordinaten) mitnehmen
+        # Weg B: Punkte neu setzen, Originalpunkte (Index + Koordinaten) mitnehmen.
+        # 30.11.2026 — Etappen bleiben: jede Etappe (`seg`) kommt in ihr ursprüngliches <trk> samt
+        # Kopf (Name, Typ, Erweiterungen; auch die Übergangs-Markierung zusammengeführter Touren).
+        # Vorher landete alles in einem <trk> mit dem Kopf des ersten — mehrere Tage wurden eine Etappe.
         trks = root.findall(_q(ns, "trk"))
-        kopf = []
+        kinder = list(root)
         if trks:
-            for kind in list(trks[0]):
-                if _local(kind.tag) in _KOPF_TAGS:
-                    kopf.append(copy.deepcopy(kind))
+            pos = kinder.index(trks[0])
+        else:
+            ext = root.find(_q(ns, "extensions"))
+            pos = kinder.index(ext) if ext is not None else len(kinder)
+        koepfe = [[copy.deepcopy(k) for k in trk if _local(k.tag) in _KOPF_TAGS] for trk in trks]
+        seg_trk = []            # Etappennummer (wie parse_gpx zählt) → Index des <trk>
+        for ti, trk in enumerate(trks):
+            for sg in trk.findall(_q(ns, "trkseg")):
+                if any(_gueltig(el) for el in sg.findall(_q(ns, "trkpt"))):
+                    seg_trk.append(ti)
         for trk in trks:
             root.remove(trk)
-        trk = ET.SubElement(root, _q(ns, "trk"))
-        for kind in kopf:
-            trk.append(kind)
-        if name:
-            _setze_kind(trk, ns, "name", name)
-        elif trk.find(_q(ns, "name")) is None:
-            _setze_kind(trk, ns, "name", "Track")
-        seg_el = None
-        letzte_seg = None
+        mit_seg = any(isinstance(p.get("seg"), int) for p in pts)
+        if mit_seg:
+            # eingefügte Punkte erben Etappe UND Quelldatei vom Vorgänger (auch im angehängten Teil)
+            pts = _tio.seg_erben(pts)
+        neue_trks = []
+        trk = seg_el = None
+        trk_key = seg_key = object()
         for p in pts:
-            s = p.get("seg")
-            if seg_el is None or (s is not None and s != letzte_seg):
+            si = p.get("si") if isinstance(p.get("si"), int) else 0
+            s = p.get("seg") if mit_seg else None
+            if not mit_seg:
+                tk, sk = 0, None
+            elif si == 0 and isinstance(s, int) and 0 <= s < len(seg_trk):
+                tk, sk = seg_trk[s], (si, s)
+            else:
+                # angehängter Track (andere Quelldatei): eigene Etappe im laufenden <trk>
+                tk, sk = (trk_key if trk is not None else 0), (si, s)
+            if trk is None or tk != trk_key:
+                trk = ET.Element(_q(ns, "trk"))
+                if isinstance(tk, int) and 0 <= tk < len(koepfe):
+                    for kind in koepfe[tk]:
+                        trk.append(copy.deepcopy(kind))
+                neue_trks.append(trk)
+                trk_key, seg_el = tk, None
+            if seg_el is None or sk != seg_key:
                 seg_el = ET.SubElement(trk, _q(ns, "trkseg"))
-                letzte_seg = s
+                seg_key = sk
             i = p.get("i")
             orig = alle[i] if isinstance(i, int) and 0 <= i < len(alle) else None
             if orig is not None and _gleich(_koord(orig), (float(p["lat"]), float(p["lon"]))):
@@ -204,6 +277,15 @@ def gpx_mit_punkten(original, points, *, name: Optional[str] = None, creator: Op
             else:
                 el = _neuer_punkt(ns, p)
             seg_el.append(el)
+        if not neue_trks:
+            neue_trks.append(ET.Element(_q(ns, "trk")))
+        erster = neue_trks[0]
+        if name:
+            _setze_kind_kopf(erster, ns, "name", name)
+        elif erster.find(_q(ns, "name")) is None:
+            _setze_kind_kopf(erster, ns, "name", "Track")
+        for k, t in enumerate(neue_trks):
+            root.insert(pos + k, t)
     # 08.09.2026 — `<bounds>` immer aus den echten Punkten neu schreiben (Insta360 Studio
     # exportierte Längengrade ohne Vorzeichen; nach Kürzen/Ausdünnen stimmten sie ohnehin nicht).
     try:

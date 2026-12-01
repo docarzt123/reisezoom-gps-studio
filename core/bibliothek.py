@@ -73,18 +73,125 @@ def standard_ort(app_support: Path) -> Path:
     return Path(app_support) / "Bibliothek"
 
 
+# 30.11.2026 — Zeigerdatei vorsichtiger lesen. Vorher galt JEDER Lesefehler als „nie ein Ort gewählt": kurz gesperrt
+# (Virenscanner, Cloud-Sync) oder nach einem Stromausfall leer → die App hielt es für den ersten Start, zeigte das
+# Onboarding und vergaß den alten Ort. Jetzt: nur „Datei fehlt" ist der Erststart; gesperrt → kurz erneut versuchen;
+# kaputt → mit Zeitstempel beiseitelegen und den Ort aus der jüngsten Sicherung im Papierkorb holen.
+ZEIGER_VERSUCHE = 10
+ZEIGER_PAUSE_S = 0.2
+_ZEIGER_PROBLEM: Optional[dict] = None
+
+
+def zeiger_problem() -> Optional[dict]:
+    """Was beim letzten Lesen der Zeigerdatei nicht stimmte — None, wenn alles in Ordnung war.
+
+    {"art": "gesperrt"|"kaputt", "datei", "fehler", "beiseite", "wiederhergestellt_aus", "pfad"}.
+    `ort_lesen` liefert dann None (gesperrt / nichts zu retten) oder den geretteten Ort — die Oberfläche kann hiermit
+    unterscheiden, ob wirklich ein erster Start vorliegt."""
+    return dict(_ZEIGER_PROBLEM) if _ZEIGER_PROBLEM else None
+
+
+def _zeiger_aus_papierkorb(z: Path) -> tuple:
+    """Jüngste lesbare Fassung der Zeigerdatei im Papierkorb (gedrosselte Kopien von `ort_schreiben`)."""
+    try:
+        pk = _ds.papierkorb_ordner()
+        wer = {str(z), str(_ds._ziel(z))}
+        for d in sorted((x for x in pk.iterdir() if x.is_dir()), key=lambda x: x.name, reverse=True):
+            try:
+                if (d / "HERKUNFT.txt").read_text(encoding="utf-8").strip() not in wer:
+                    continue
+                daten = json.loads((d / z.name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(daten, dict) and str(daten.get("pfad") or "").strip():
+                return daten, str(d)
+    except OSError:
+        pass
+    return None, ""
+
+
+def _zeiger_lesen(app_support: Path, merken: bool = False) -> Optional[dict]:
+    """Inhalt der Zeigerdatei als dict; None = keine Datei / nicht lesbar (mit `merken`: Grund in zeiger_problem())."""
+    global _ZEIGER_PROBLEM
+    z = zeiger_datei(app_support)
+    if merken:
+        _ZEIGER_PROBLEM = None
+    roh = None
+    for versuch in range(ZEIGER_VERSUCHE):
+        try:
+            roh = z.read_bytes()
+            break
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            if versuch + 1 < ZEIGER_VERSUCHE:
+                time.sleep(ZEIGER_PAUSE_S)
+                continue
+            if merken:
+                _ZEIGER_PROBLEM = {"art": "gesperrt", "datei": str(z), "fehler": str(e)}
+            _log_info("Bibliothek: Zeigerdatei %s nicht lesbar (%s) — kein erster Start, Datei bleibt", z, e)
+            return None
+    try:
+        d = json.loads(roh.decode("utf-8"))
+        if not isinstance(d, dict):
+            raise ValueError("kein Objekt")
+        return d
+    except ValueError as e:
+        beiseite = ""
+        basis = str(z) + f".kaputt-{time.strftime('%Y%m%d-%H%M%S')}"
+        for i in range(1, 50):
+            ziel = basis if i == 1 else f"{basis}-{i}"
+            if os.path.lexists(ziel):
+                continue
+            try:
+                _ds.umbenennen(z, ziel, "bib_zeiger_kaputt")
+                beiseite = ziel
+            except FileExistsError:
+                continue
+            except Exception:  # noqa: BLE001
+                pass
+            break
+        d, quelle = _zeiger_aus_papierkorb(z)
+        if d is not None:
+            try:   # gerettete Fassung gleich wieder als Zeiger hinlegen — der alte Ort bleibt so auch beim nächsten Start
+                _zeiger_schreiben(z, d, "bib_zeiger_gerettet")
+            except OSError:
+                pass
+        if merken:
+            _ZEIGER_PROBLEM = {"art": "kaputt", "datei": str(z), "fehler": str(e), "beiseite": beiseite,
+                               "wiederhergestellt_aus": quelle, "pfad": str((d or {}).get("pfad") or "")}
+        _log_info("Bibliothek: Zeigerdatei %s kaputt (%s) — beiseitegelegt nach %s, gerettet aus %s",
+                  z, e, beiseite or "-", quelle or "-")
+        return d
+
+
 def ort_lesen(app_support: Path) -> Optional[Path]:
     """Der eingestellte Ort — oder None, wenn noch nie einer gewählt wurde.
 
     None heißt „Erststart": Die Oberfläche zeigt dann das Onboarding.
+    30.11.2026: None kann auch „Zeigerdatei gesperrt/kaputt, nichts zu retten" heißen — das sagt zeiger_problem().
     """
-    z = zeiger_datei(app_support)
+    d = _zeiger_lesen(app_support, merken=True)
+    p = str((d or {}).get("pfad") or "").strip()
+    return Path(p) if p else None
+
+
+def _zeiger_schreiben(z: Path, daten: dict, aktion: str) -> None:
+    """Atomar mit fsync (30.11.2026): sonst konnte nach einem Stromausfall eine leere Zeigerdatei übrig bleiben."""
+    z.parent.mkdir(parents=True, exist_ok=True)
+    tmp = z.with_name(f"{z.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     try:
-        d = json.loads(z.read_text(encoding="utf-8"))
-        p = str(d.get("pfad") or "").strip()
-        return Path(p) if p else None
-    except Exception:
-        return None
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(daten, ensure_ascii=False, indent=2))
+            f.flush()
+            os.fsync(f.fileno())
+        _ds.ersetzen(tmp, z, aktion)
+    finally:
+        try:
+            if tmp.exists():
+                _ds.loeschen(tmp, aktion, art=_ds.ART_TEMP)
+        except OSError:
+            pass
 
 
 VORHER_MAX = 5
@@ -103,7 +210,7 @@ def ort_schreiben(app_support: Path, ort: Path) -> None:
     z.parent.mkdir(parents=True, exist_ok=True)
     vorher: list = []
     try:
-        d = json.loads(z.read_text(encoding="utf-8"))
+        d = _zeiger_lesen(app_support) or {}     # 30.11.2026 — auch aus einer geretteten Fassung den alten Ort merken
         alt = str(d.get("pfad") or "").strip()
         vorher = [str(x) for x in (d.get("vorher") or []) if x]
         if alt:
@@ -117,12 +224,9 @@ def ort_schreiben(app_support: Path, ort: Path) -> None:
             continue
         gesehen.add(x)
         rein.append(x)
-    tmp = z.with_suffix(f".tmp{os.getpid()}")
-    tmp.write_text(json.dumps({"pfad": str(ort),
-                               "gewaehlt_am": datetime.now().astimezone().isoformat(timespec="seconds"),
-                               "vorher": rein[:VORHER_MAX]},
-                              ensure_ascii=False, indent=2), encoding="utf-8")
-    _ds.ersetzen(tmp, z, "bib_zeiger")
+    _zeiger_schreiben(z, {"pfad": str(ort),
+                          "gewaehlt_am": datetime.now().astimezone().isoformat(timespec="seconds"),
+                          "vorher": rein[:VORHER_MAX]}, "bib_zeiger")
 
 
 def vorherige_orte(app_support: Path) -> list:
@@ -342,7 +446,14 @@ def sperre_puls(ort: Path) -> bool:
             return False
         d["zeit"] = time.time()
         d["puls"] = True
-        s.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        # 30.11.2026 — per tmp + Ersetzen: in die Datei hinein geschrieben sah ein zweites GPS Studio, das genau dann
+        # las, kurz eine leere/halbe Sperre (= keine Sperre) und hätte die Bibliothek mit öffnen können.
+        tmp = s.with_name(f"{SPERRDATEI}.{os.getpid()}.tmp")
+        if _ds.erlaubt(tmp, "sperre_puls") and _ds.erlaubt(s, "sperre_puls"):
+            tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+            _ds.ersetzen(tmp, s, "sperre_puls", art=_ds.ART_CACHE)   # reine Laufzeit-Markierung, keine Sicherung
+        else:   # Bibliothek beim Dateischutz (noch) nicht angemeldet → wie bisher in die Datei
+            s.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         return True
     except Exception:  # noqa: BLE001
         return False
@@ -486,20 +597,55 @@ def sicherungen_ordner(ort: Path) -> Path:
     return Path(ort) / "sicherungen"
 
 
-def db_heil(pfad: Path) -> bool:
-    """`PRAGMA quick_check` — findet zerschossene Seiten, ohne Minuten zu kosten."""
+DB_PRUEF_VERSUCHE = 3
+DB_PRUEF_PAUSE_S = 1.0
+
+
+def db_zustand(pfad: Path) -> Optional[bool]:
+    """True = heil, False = nachweislich defekt, None = nicht feststellbar (gesperrt, NAS hängt, kein Zugriff).
+
+    30.11.2026 — vorher galt JEDE Ausnahme als defekt: „database is locked", ein langsames NAS oder ein Ordnername
+    mit „%20"/„#"/„?" (die Adresse wurde nicht maskiert) — und die App bot an, die intakte Datenbank durch eine
+    ältere Sicherung zu ersetzen. Defekt heißt jetzt nur: quick_check ≠ ok, „malformed" oder „not a database"."""
+    from urllib.parse import quote
     p = Path(pfad)
-    if not p.is_file() or p.stat().st_size == 0:
-        return True                      # gibt es noch nicht = in Ordnung
     try:
-        con = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
+        if not p.is_file() or p.stat().st_size == 0:
+            return True                  # gibt es noch nicht = in Ordnung
+    except OSError:
+        return None
+    for versuch in range(DB_PRUEF_VERSUCHE):
         try:
-            zeile = con.execute("PRAGMA quick_check").fetchone()
-            return bool(zeile) and str(zeile[0]).lower() == "ok"
-        finally:
-            con.close()
-    except Exception:
-        return False
+            con = sqlite3.connect(f"file:{quote(str(p))}?mode=ro", uri=True, timeout=5)
+            try:
+                zeile = con.execute("PRAGMA quick_check").fetchone()
+                return bool(zeile) and str(zeile[0]).lower() == "ok"
+            finally:
+                con.close()
+        except sqlite3.DatabaseError as e:
+            text = str(e).lower()
+            if "malformed" in text or "not a database" in text or "encrypted" in text:
+                return False
+            grund = e
+        except Exception as e:  # noqa: BLE001
+            grund = e
+        _log_info("Bibliothek: Datenbank-Prüfung %s nicht möglich (%s) — Versuch %d", p, grund, versuch + 1)
+        if versuch + 1 < DB_PRUEF_VERSUCHE:
+            time.sleep(DB_PRUEF_PAUSE_S)
+    return None
+
+
+def db_heil(pfad: Path) -> bool:
+    """`PRAGMA quick_check` — findet zerschossene Seiten, ohne Minuten zu kosten.
+
+    30.11.2026: Ist der Zustand nicht feststellbar (gesperrt, NAS hängt), gilt die Datenbank als heil — die Aufrufer
+    bieten bei False an, sie durch eine ältere Sicherung zu ersetzen; das darf nur bei einem echten Defekt passieren.
+    Wer „unbekannt" unterscheiden will, nimmt db_zustand()."""
+    z = db_zustand(pfad)
+    if z is None:
+        _log_info("Bibliothek: Zustand von %s nicht feststellbar — gilt nicht als defekt", pfad)
+        return True
+    return z
 
 
 # Seit v0.9.697 läuft library.db im WAL-Modus: Frische Änderungen stehen in
@@ -964,10 +1110,8 @@ def ort_vergessen(app_support: Path, pfad: str) -> bool:
         return False          # die aktive Bibliothek bleibt in der Liste
     vorher = [str(x) for x in (d.get("vorher") or []) if str(x).strip() and str(x) != pfad]
     d["vorher"] = vorher
-    tmp = z.with_suffix(f".tmp{os.getpid()}")
     try:
-        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
-        _ds.ersetzen(tmp, z, "bib_ort_vergessen")
+        _zeiger_schreiben(z, d, "bib_ort_vergessen")
     except OSError:
         return False
     return True
@@ -1043,14 +1187,26 @@ def zip_sichern(ort: Path, ziel: Path, alles: bool = False,
         # muss der Aufrufer (Speichern-Dialog) ausdrücklich per _ds.nutzer_ziel freigeben.
         _ds.nutzer_ziel(ziel)
     roh = 0
+    # 30.11.2026 — unlesbare Dateien nicht mehr still weglassen: sammeln und als `fehlend` melden. Ohne Projekte,
+    # Tour-Register oder Datenbank ist die Sicherung wertlos → nach kurzen weiteren Versuchen ok False.
+    fehlend: list = []
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             for i, (f, rel) in enumerate(dateien):
-                try:
-                    roh += f.stat().st_size
-                    z.write(f, str(rel))
-                except OSError:
-                    continue
+                wichtig = str(rel) in ZIP_PFLICHT
+                for versuch in range(3 if wichtig else 1):
+                    try:
+                        z.write(f, str(rel))
+                        roh += f.stat().st_size
+                        break
+                    except OSError as e:
+                        if versuch + 1 < (3 if wichtig else 1):
+                            time.sleep(0.5)
+                            continue
+                        if wichtig:
+                            raise OSError(_i18n.t_aktiv("bib.err_zip_pflicht", "{datei} ließ sich nicht lesen ({fehler})")
+                                          .replace("{datei}", str(rel)).replace("{fehler}", str(e))) from e
+                        fehlend.append(str(rel))
                 if fortschritt and (i % 50 == 0):
                     try:
                         fortschritt(i, len(dateien))
@@ -1069,8 +1225,14 @@ def zip_sichern(ort: Path, ziel: Path, alles: bool = False,
                 _ds.loeschen(schnapp, "bib_zip", art=_ds.ART_TEMP)
             except OSError:
                 pass
-    return {"ok": True, "pfad": str(ziel), "dateien": len(dateien),
-            "bytes": ziel.stat().st_size, "roh_bytes": roh, "alles": bool(alles), "extra": len(extra or [])}
+    if fehlend:
+        _log_info("Bibliothek: ZIP-Sicherung ohne %d unlesbare Datei(en): %s", len(fehlend), ", ".join(fehlend[:20]))
+    return {"ok": True, "pfad": str(ziel), "dateien": len(dateien) - len(fehlend),
+            "bytes": ziel.stat().st_size, "roh_bytes": roh, "alles": bool(alles), "extra": len(extra or []),
+            "fehlend": fehlend}
+
+
+ZIP_PFLICHT = {"projekte.json", "touren.json", "library.db"}
 
 
 # 30.11.2026 — Vorschaubilder liegen im Cache als `<fp>@<Kante>.jpg` (Raster 220, große Vorschau 600; seit 0.9.782),
@@ -1251,7 +1413,8 @@ EIGENE_NAMEN = {
     # Speichern der Kartenlooks (test_kartenlooks C).
     "etappen", "kartenlooks.json",
 }
-EIGENE_PRAEFIXE = ("library.db", "projekte.json", "touren.json", "vorlagen.json", "kartenlooks.json", "library-defekt-")
+EIGENE_PRAEFIXE = ("library.db", "projekte.json", "touren.json", "vorlagen.json", "kartenlooks.json", "library-defekt-",
+                   SPERRDATEI + ".")   # 30.11.2026 — Zwischendatei des Lebenszeichens (.sperre.<pid>.tmp)
 
 
 def ist_eigener_eintrag(name: str) -> bool:
@@ -1336,7 +1499,9 @@ def umziehen(alt: Path, neu: Path, melden=None) -> dict:
         if fehlt:
             _halbe_kopie_weg()
             return {"ok": False, "grund": "kopie_unvollstaendig", "fehlt": fehlt[:20], "fehlt_n": len(fehlt)}
-        if not ist_bibliothek(neu) or not db_heil(db_pfad(neu)):
+        # Gegenprüfung 30.11.2026 — hier wird danach der alte Bestand entfernt: nur eine SICHER heile Kopie zählt
+        # („unbekannt“, z. B. gesperrt oder nicht lesbar, bricht ab; `db_heil` wertet das sonst als heil)
+        if not ist_bibliothek(neu) or db_zustand(db_pfad(neu)) is not True:
             _halbe_kopie_weg()
             return {"ok": False, "grund": "kopie_unvollstaendig"}
         if melden:

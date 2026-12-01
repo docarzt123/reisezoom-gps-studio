@@ -569,7 +569,8 @@ function mountHeightAnim(body, headerActions) {
     const sel = document.getElementById("ha-series-a");
     if (!sel) return;
     const list = _haSeriesList();
-    sel.innerHTML = list.map(s => `<option value="${s.id}">${_haEsc(s.label)}${s.unit ? " (" + _haEsc(s.unit) + ")" : ""}</option>`).join("");
+    // 30.11.2026 (Sicherheitsprüfung) — Reihen-ID kann ein Feldname aus einer fremden FIT-Datei sein → escapen
+    sel.innerHTML = list.map(s => `<option value="${_haEsc(s.id)}">${_haEsc(s.label)}${s.unit ? " (" + _haEsc(s.unit) + ")" : ""}</option>`).join("");
     sel.disabled = list.length < 2;
     if (list.length) sel.value = _seriesA;
     renderSeriesSelectB();
@@ -581,7 +582,7 @@ function mountHeightAnim(body, headerActions) {
     const list = _haSeriesList().filter(s => s.id !== _seriesA);
     const off = `<option value="">${_haEsc(t("heightanim.series_b.off", "— keine —"))}</option>`;
     sel.innerHTML = off + list.map(s =>
-      `<option value="${s.id}">${_haEsc(s.label)}${s.unit ? " (" + _haEsc(s.unit) + ")" : ""}</option>`).join("");
+      `<option value="${_haEsc(s.id)}">${_haEsc(s.label)}${s.unit ? " (" + _haEsc(s.unit) + ")" : ""}</option>`).join("");
     // Wurde A auf die Reihe gestellt, die B belegt, fällt B weg.
     if (_seriesB && !list.some(s => s.id === _seriesB)) _seriesB = "";
     sel.value = _seriesB;

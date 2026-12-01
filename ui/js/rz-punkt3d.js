@@ -28,6 +28,9 @@
   const VS_BODY = `
 in vec2 a_ecke;              // -1…1 (x rechts, y oben im Bild)
 uniform vec3 u_mitte;        // Merkator xyz der Mitte (z in Merkator-Einheiten)
+// 30.11.2026 (wie rz-line3d: bei Zoom 18–20 sprang der Punkt in Schritten von 1–2 m) — Merkator-Koordinaten haben mit
+// 32 Bit nur Meter-Auflösung. Die Mitte steckt deshalb in der Matrix (64 Bit gerechnet), der Shader rechnet nur den Versatz.
+uniform mat4 u_rzMatRel;     // Projektionsmatrix × Verschiebung um die Mitte
 uniform float u_hoehe;       // Höhe der Mitte in Metern (Globus)
 uniform float u_halbMerc;    // halbe Kantenlänge in Merkator-Einheiten (karte)
 uniform float u_halbPx;      // halbe Kantenlänge in Gerätepixeln (kamera)
@@ -35,13 +38,13 @@ uniform float u_dreh;        // Drehung im Bogenmaß, im Uhrzeigersinn ab Nord
 uniform float u_karte;       // 1 = flach in der Karte, 0 = aufrecht zur Kamera
 uniform vec2 u_res;
 out vec2 v_uv;
-vec4 rzProject(vec3 posMerc, float elevM) {
+vec4 rzProject(vec3 posRel, float elevM) {   // posRel = Versatz zur Mitte
 #ifdef GLOBE
-  vec2 posInTile = posMerc.xy;
+  vec2 posInTile = posRel.xy + u_mitte.xy;
   vec3 sphere = projectToSphere(posInTile);
   return interpolateProjection(posInTile, sphere, elevM);
 #else
-  return u_projection_matrix * vec4(posMerc, 1.0);
+  return u_rzMatRel * vec4(posRel, 1.0);
 #endif
 }
 void main() {
@@ -51,9 +54,9 @@ void main() {
     float s = sin(u_dreh), c = cos(u_dreh);
     vec2 rechts = vec2(c, s), oben = vec2(s, -c);
     vec2 off = (rechts * a_ecke.x + oben * a_ecke.y) * u_halbMerc;
-    gl_Position = rzProject(u_mitte + vec3(off, 0.0), u_hoehe);
+    gl_Position = rzProject(vec3(off, 0.0), u_hoehe);
   } else {
-    vec4 p = rzProject(u_mitte, u_hoehe);
+    vec4 p = rzProject(vec3(0.0), u_hoehe);
     gl_Position = p + vec4(a_ecke * u_halbPx / (u_res * 0.5) * p.w, 0.0, 0.0);
   }
 }`;
@@ -104,7 +107,7 @@ void main() {
         const U = (n) => gl.getUniformLocation(p, n);
         this._loc = { ecke: gl.getAttribLocation(p, "a_ecke"), matrix: U("u_projection_matrix"), fallback: U("u_projection_fallback_matrix"),
                       tileMerc: U("u_projection_tile_mercator_coords"), clip: U("u_projection_clipping_plane"), transition: U("u_projection_transition"),
-                      mitte: U("u_mitte"), hoehe: U("u_hoehe"), halbMerc: U("u_halbMerc"), halbPx: U("u_halbPx"), dreh: U("u_dreh"),
+                      mitte: U("u_mitte"), rzMatRel: U("u_rzMatRel"), hoehe: U("u_hoehe"), halbMerc: U("u_halbMerc"), halbPx: U("u_halbPx"), dreh: U("u_dreh"),
                       karte: U("u_karte"), res: U("u_res"), bild: U("u_bild"), deckkraft: U("u_deckkraft") };
         if (!this._vbo) {
           this._vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this._vbo);
@@ -186,6 +189,12 @@ void main() {
           if (L.transition != null) gl.uniform1f(L.transition, +pd.projectionTransition || 0);
         }
         gl.uniform3f(L.mitte, mc.x, mc.y, mc.z);
+        if (L.rzMatRel) {   // letzte Spalte = M × (Mitte, 1), mit 64 Bit gerechnet
+          const mr = new Float64Array(16);
+          for (let k = 0; k < 16; k++) mr[k] = +m[k];
+          for (let k = 0; k < 4; k++) mr[12 + k] = +m[k] * mc.x + +m[4 + k] * mc.y + +m[8 + k] * mc.z + +m[12 + k];
+          gl.uniformMatrix4fv(L.rzMatRel, false, new Float32Array(mr));
+        }
         gl.uniform1f(L.hoehe, h);
         gl.uniform1f(L.halbMerc, (px / 2) / welt);
         gl.uniform1f(L.halbPx, (px / 2) * pr);

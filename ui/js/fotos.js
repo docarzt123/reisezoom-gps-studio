@@ -1132,7 +1132,8 @@
     // 18.09.2026 (Marc: „da bräuchte es noch einen Knopf für Nochmal versuchen") — nicht 20 s auf die Wache warten
     return `<div class="foto-fern" id="foto-fern">
         <div class="foto-fern-titel">${I("wifi-off")} ${esc(titel)}
-          ${verbKnopf}<button class="btn btn-sm foto-fern-nochmal" id="foto-fern-nochmal" type="button">↻ ${T("fotos.fern_nochmal", "Nochmal versuchen")}</button></div>
+          ${verbKnopf}<button class="btn btn-sm foto-fern-nochmal" id="foto-fern-nochmal" type="button">↻ ${T("fotos.fern_nochmal", "Nochmal versuchen")}</button>
+          <button class="btn btn-sm foto-fern-ort" id="foto-fern-ort" type="button" title="${esc(T("fotos.fern_ort_tip", "Liegt eine Kopie deiner Fotos woanders, z. B. auf einer externen Platte? Zeig auf den Ordner — die App biegt alle Pfade dorthin um."))}">${I("folder", 13)} ${T("fotos.fern_ort", "Neuen Ort wählen …")}</button></div>
         <div class="foto-fern-text">${esc(satz)}</div>
         ${liste}
       </div>`;
@@ -1167,6 +1168,47 @@
     if (b) b.onclick = () => fernJetztPruefen();
     const v = wurzel && wurzel.querySelector("#foto-fern-verbinden");
     if (v) v.onclick = () => { const o = ordner[+v.dataset.fverb]; if (o) laufwerkVerbinden(o); };
+    const w = wurzel && wurzel.querySelector("#foto-fern-ort");
+    if (w) w.onclick = () => neuenOrtWaehlen();
+  }
+
+  /** 30.11.2026 (Nutzer: Fotos als 1:1-Kopie auf einer SSD dabei) — selbst auf den neuen Ort zeigen, wenn die
+   *  automatische Suche (gleicher Ordner unter anderem Laufwerksbuchstaben) nichts findet. */
+  async function neuenOrtWaehlen() {
+    let wahl = [];
+    try { wahl = await api().pick_file("folder", []); } catch (_) {}   // warte-ok: Dialog des Systems
+    const neu = (wahl || [])[0];
+    if (!neu) return;
+    const r = await rzWarten("fotos_pfade_vorschlag", () => api().fotos_pfade_vorschlag(neu)).catch(() => null);
+    if (!r || !r.ok) { toast((r && r.error) || T("common.error", "Fehler"), "error", 7000); return; }
+    const k = r.vorschlag;
+    if (!k) {
+      toast(T("fotos.fern_ort_nichts", "In „{neu}“ wurden die fehlenden Fotos nicht gefunden. Wähle den Ordner, der der Kopie deines Foto-Ordners entspricht.").replace("{neu}", neu), "warn", 9000);
+      return;
+    }
+    const ja = await window.rzConfirm(T("fotos.umziehen_titel", "Fotos an neuem Ort gefunden"),
+      T("fotos.umziehen_frage", "Die {n} Fotos von „{alt}“ liegen auf diesem Rechner unter „{neu}“. Sollen die Pfade angepasst werden? Vorher wird die Bibliothek gesichert.")
+        .replace("{n}", num(k.n_fotos)).replace("{alt}", k.alt).replace("{neu}", k.neu),
+      T("fotos.umziehen_ja", "Pfade anpassen"), false);
+    if (!ja) return;
+    const u = await rzWarten("fotos_pfade_umbiegen", () => api().fotos_pfade_umbiegen(k.alt, k.neu)).catch(() => null);
+    if (u && u.ok) await nachUmbiegen(k, u, " (neuer Ort gewählt)");
+    else toast((u && u.error) || T("common.error", "Fehler"), "error", 7000);
+  }
+
+  /** Nach dem Umbiegen (30.11.2026, Klicktest): Die Meldung nannte die geänderten Tabellenzeilen (366 statt 178 Fotos),
+   *  und Hinweis „Nicht erreichbar“ + Seitenleiste zeigten weiter den alten Ordner, weil nur die Seite neu geladen wurde. */
+  async function nachUmbiegen(k, u, art) {
+    toast(T("fotos.umziehen_ok", "{n} Fotos zeigen jetzt auf „{neu}“.").replace("{n}", num(k.n_fotos || 0)).replace("{neu}", k.neu), "success", 6000);
+    try { applog("info", `[fotos] Pfade umgebogen${art} ${k.alt} → ${k.neu}: ${JSON.stringify(u)}`); } catch (_) {}
+    try {
+      const r = await api().fotos_ordner(true);   // warte-ok: frische Ordnerliste nach dem Umbiegen, Hinweis folgt sofort
+      if (r && r.ok && angemeldet) { ordner = r.ordner || []; stand = r.stand || stand; nachschau = r.nachschau || nachschau; }
+      navZeichnen();
+      kopfAuffrischen();
+      fernBeobachten();
+    } catch (e) { applog("warn", `[fotos] Ordner nach Umbiegen: ${e}`); }
+    try { await neuLaden(true); } catch (e) { applog("warn", `[fotos] Neu laden nach Umbiegen: ${e}`); }
   }
 
   /** Solange ein Laufwerk fehlt: alle 20 s nachsehen, ob es zurück ist —
@@ -1187,11 +1229,8 @@
         T("fotos.umziehen_ja", "Pfade anpassen"), false);
       if (!ja) continue;
       const u = await rzWarten("fotos_pfade_umbiegen", () => api().fotos_pfade_umbiegen(k.alt, k.neu)).catch(() => null);
-      if (u && u.ok) {
-        toast(T("fotos.umziehen_ok", "{n} Fotos zeigen jetzt auf „{neu}“.").replace("{n}", num((u.bestand || {}).geaendert || 0)).replace("{neu}", k.neu), "success", 6000);
-        try { applog("info", `[fotos] Pfade umgebogen ${k.alt} → ${k.neu}: ${JSON.stringify(u)}`); } catch (_) {}
-        try { await neuLaden(true); } catch (e) { applog("warn", `[fotos] Neu laden nach Umbiegen: ${e}`); }
-      } else toast((u && u.error) || T("common.error", "Fehler"), "error", 7000);
+      if (u && u.ok) await nachUmbiegen(k, u, "");
+      else toast((u && u.error) || T("common.error", "Fehler"), "error", 7000);
     }
   }
 

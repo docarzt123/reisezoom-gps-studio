@@ -203,7 +203,7 @@ def ausfuehren(app_support: Path, ziel_ort: Path,
     # wir lassen den alten Bestand ausdrücklich stehen.
     sag("pruefen", 0.92)
     neue_db = bib.db_pfad(z)
-    if neue_db.is_file() and not bib.db_heil(neue_db):
+    if neue_db.is_file() and bib.db_zustand(neue_db) is not True:   # 30.11.2026 — nur sicher heil zählt (alter Bestand bleibt sonst)
         bericht["probleme"].append({"was": "library.db", "grund": "db_unlesbar"})
         return bericht
 

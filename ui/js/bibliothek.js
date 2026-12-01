@@ -78,7 +78,7 @@
       b.onclick = async function () {
         var x = v[+b.dataset.vorher]; if (!x) return;
         b.disabled = true;
-        var r = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad));
+        var r = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad)).catch(function () { return null; });   // 30.11.2026 — Knopf blieb sonst gesperrt
         if (r && r.ok) { weg(); location.reload(); } else { b.disabled = false; pruefen(); }
       };
     });
@@ -196,6 +196,35 @@
     vorherBinden(el, st);
   }
 
+  /* ── Ortsangabe der Bibliothek gerade nicht lesbar (30.11.2026) ─────────
+   * Die kleine Datei, die sich merkt, wo die Bibliothek liegt, war beim Start gesperrt (Virenscanner, Sicherung).
+   * Früher hielt die App das für den ersten Start und bot an, eine neue Bibliothek anzulegen. */
+  function zeigerGesperrt(st) {
+    var el = schale(
+      '<h2>' + T("bib.zeiger_gesperrt_titel", "Bibliothek gerade nicht lesbar") + "</h2>" +
+      '<p>' + T("bib.zeiger_gesperrt_text",
+        "GPS Studio konnte gerade nicht nachlesen, wo deine Bibliothek liegt — die Datei ist von einem anderen Programm gesperrt (oft ein Virenscanner oder eine Sicherung). Bitte kurz warten und erneut versuchen.") + "</p>" +
+      '<p class="muted bib-klein">' + T("bib.fehlt_beruhigung",
+        "Es wurde nichts gelöscht und nichts neu angelegt. Deine Daten liegen dort, wo sie waren.") + "</p>" +
+      '<div class="bib-knoepfe">' +
+      '<button class="btn btn-primary" id="bib-nochmal">' + T("bib.erneut_versuchen", "Erneut versuchen") + "</button></div>");
+    el.querySelector("#bib-nochmal").onclick = async function () {
+      var r = await rzWarten("bibliothek_erneut", () => api().bibliothek_erneut()).catch(function () { return null; });
+      if (r && r.ok) { weg(); location.reload(); } else pruefen();
+    };
+  }
+  /** Hinweis nach dem Start: die Ortsangabe war beschädigt (wiederhergestellt oder nicht). Einmal je Sitzung. */
+  var _zeigerHinweisGezeigt = false;
+  function zeigerHinweis(st) {
+    var h = st && st.hinweis;
+    if (!h || _zeigerHinweisGezeigt || typeof toast !== "function") return;
+    _zeigerHinweisGezeigt = true;
+    if (h.art === "zeiger_wiederhergestellt") toast(T("bib.zeiger_wiederhergestellt",
+      "Die Ortsangabe deiner Bibliothek war beschädigt und wurde aus einer Sicherung wiederhergestellt. Es ist alles da."), "warn", 15000);
+    else if (h.art === "zeiger_kaputt") toast(T("bib.zeiger_kaputt",
+      "Die Ortsangabe deiner Bibliothek war beschädigt und ließ sich nicht wiederherstellen. Wähle den Ordner deiner Bibliothek bitte neu aus — deine Daten liegen weiter dort."), "warn", 20000);
+  }
+
   /* ── Von einer anderen Instanz belegt (Riegel 2) ────────────────────── */
   function belegt(st) {
     var v = st.problem.belegt_von || {};
@@ -233,7 +262,7 @@
       e2.querySelector("#bib-ueb-zurueck").onclick = function () { pruefen(); };
       e2.querySelector("#bib-ueb-ja").onclick = async function () {
         var b = e2.querySelector("#bib-ueb-ja"); b.disabled = true;
-        var r = await rzWarten("bibliothek_uebernehmen", () => api().bibliothek_uebernehmen());
+        var r = await rzWarten("bibliothek_uebernehmen", () => api().bibliothek_uebernehmen()).catch(function () { return null; });
         if (r && r.ok) { weg(); location.reload(); } else { b.disabled = false; pruefen(); }
       };
     };
@@ -265,7 +294,7 @@
       var w = el.querySelector('input[name="bib-sich"]:checked');
       if (!w) return;
       b.disabled = true;
-      var r = await rzWarten("bibliothek_wiederherstellen", () => api().bibliothek_wiederherstellen(w.value));
+      var r = await rzWarten("bibliothek_wiederherstellen", () => api().bibliothek_wiederherstellen(w.value)).catch(function () { return null; });
       if (r && r.ok) { weg(); location.reload(); } else { b.disabled = false; pruefen(); }
     };
     el.querySelector("#bib-anderer").onclick = function () { andererOrt(st); };
@@ -401,9 +430,11 @@
       return;
     }
     window.rzBibStatus = st;
+    try { zeigerHinweis(st); } catch (_) {}
     if (st.bereit) { weg(); umzugBericht(st.umzug); return; }
     var art = (st.problem && st.problem.art) || "fehlt";
     if (art === "erststart") onboarding(st);
+    else if (art === "zeiger_gesperrt") zeigerGesperrt(st);
     else if (art === "belegt") belegt(st);
     else if (art === "defekt") defekt(st);
     else if (art === "umzug") umzugKaputt(st);

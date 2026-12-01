@@ -49,28 +49,17 @@ def _perp_dist_m(p, a, b) -> float:
     return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
-def simplify_points(points: List[dict], tol_m: float = 5.0) -> dict:
-    """Douglas-Peucker: Punkte ausdünnen, ohne die Linienform zu verlieren.
+# 30.11.2026 — Douglas-Peucker wird höchstens über so viele Punkte am Stück gerechnet. Bei Sägezahn-
+# Geometrie (Zickzack-Logger, Sensorrauschen quer zur Fahrtrichtung) spaltet jeder Schritt nur wenige
+# Punkte ab, die Laufzeit wächst quadratisch: 300 000 Punkte brauchten mehrere Minuten. Ein Fenster-
+# rand bleibt als Punkt stehen — bei 2000 Punkten je Fenster fällt das nicht ins Gewicht.
+_DP_FENSTER = 2000
 
-    `tol_m` = maximaler erlaubter Abstand eines entfernten Punktes zur
-    verbleibenden Linie (Meter). Start- und Endpunkt bleiben IMMER erhalten.
 
-    Returns {ok, points, removed, kept, tol_m}.
-    """
-    try:
-        tol = float(tol_m)
-    except (TypeError, ValueError):
-        tol = 5.0
-    tol = max(0.0, min(1000.0, tol))
-    n = len(points or [])
-    if n < 3 or tol <= 0:
-        return {"ok": True, "points": list(points or []), "removed": 0,
-                "kept": n, "tol_m": tol}
-
-    keep = [False] * n
-    keep[0] = keep[n - 1] = True
-    # Iterativ (kein Rekursions-Limit bei sehr langen Tracks).
-    stack = [(0, n - 1)]
+def _dp(points, i0: int, i1: int, tol: float, keep: list) -> None:
+    """Douglas-Peucker auf points[i0..i1] (beide Enden bleiben), iterativ ohne Rekursions-Limit."""
+    keep[i0] = keep[i1] = True
+    stack = [(i0, i1)]
     while stack:
         i0, i1 = stack.pop()
         if i1 <= i0 + 1:
@@ -85,6 +74,51 @@ def simplify_points(points: List[dict], tol_m: float = 5.0) -> dict:
             keep[worst_i] = True
             stack.append((i0, worst_i))
             stack.append((worst_i, i1))
+
+
+def _laeufe(points) -> list:
+    """(von, bis) je Etappe — 30.11.2026: Anfang und Ende jeder Etappe bleiben beim Ausdünnen stehen,
+    sonst zog die Linie quer von Tagesende zum nächsten Start und Etappenpunkte fielen weg."""
+    out = []
+    start = 0
+    for i in range(1, len(points) + 1):
+        if i == len(points) or ((points[i].get("si") or 0, points[i].get("seg"))
+                                != (points[start].get("si") or 0, points[start].get("seg"))):
+            out.append((start, i - 1))
+            start = i
+    return out
+
+
+def simplify_points(points: List[dict], tol_m: float = 5.0) -> dict:
+    """Douglas-Peucker: Punkte ausdünnen, ohne die Linienform zu verlieren.
+
+    `tol_m` = maximaler erlaubter Abstand eines entfernten Punktes zur
+    verbleibenden Linie (Meter). Start- und Endpunkt bleiben IMMER erhalten —
+    auch die jeder Etappe (`seg`).
+
+    Returns {ok, points, removed, kept, tol_m}.
+    """
+    try:
+        tol = float(tol_m)
+    except (TypeError, ValueError):
+        tol = 5.0
+    tol = max(0.0, min(1000.0, tol))
+    n = len(points or [])
+    if n < 3 or tol <= 0:
+        return {"ok": True, "points": list(points or []), "removed": 0,
+                "kept": n, "tol_m": tol}
+
+    # 30.11.2026 — eingefügte Punkte ohne Etappe erben sie vom Vorgänger (sonst gälte jede Naht als Etappengrenze)
+    from . import trackio as _trackio
+    points = _trackio.seg_erben(points)
+    keep = [False] * n
+    for von, bis in _laeufe(points):
+        keep[von] = keep[bis] = True
+        s = von
+        while s < bis:
+            e = min(bis, s + _DP_FENSTER)
+            _dp(points, s, e, tol, keep)
+            s = e
 
     out = [p for p, k in zip(points, keep) if k]
     return {"ok": True, "points": out, "removed": n - len(out),

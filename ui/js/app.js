@@ -937,7 +937,7 @@ function _bindSettingsModalHandlers() {
           b.onclick = async () => {
             const x = liste[+b.dataset.vorher]; if (!x) return;
             b.disabled = true;
-            const r = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad));
+            const r = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad)).catch(() => null);   // 30.11.2026 — Knopf blieb sonst gesperrt
             if (r && r.ok) { location.reload(); return; }
             b.disabled = false;
             toast(_bibGrundText(r), "warn");
@@ -979,7 +979,7 @@ function _bindSettingsModalHandlers() {
         b.onclick = async () => {
           const x = orte[+b.dataset.bibopen]; if (!x) return;
           b.disabled = true;
-          const r2 = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad));
+          const r2 = await rzWarten("bibliothek_wechseln", () => api().bibliothek_wechseln(x.pfad)).catch(() => null);
           if (r2 && r2.ok) { location.reload(); return; }
           b.disabled = false;
           toast(_bibGrundText(r2), "warn");
@@ -1109,6 +1109,13 @@ function _bindSettingsModalHandlers() {
           const mb = (r.bytes / 1048576).toFixed(0);
           toast(t("bib.zip_fertig", "Sicherung fertig: {mb} MB").replace("{mb}", mb), "success", 6000);
           if (hinweis) hinweis.textContent = t("bib.zip_liegt", "Liegt als {pfad}").replace("{pfad}", r.pfad);
+          // 30.11.2026 — Dateien, die sich nicht lesen ließen (gesperrt), fehlten bisher still in der Sicherung
+          const fehlt = Array.isArray(r.fehlend) ? r.fehlend : [];
+          if (fehlt.length) {
+            const text = t("bib.zip_fehlend", "Achtung: {n} Dateien ließen sich nicht lesen und fehlen in der Sicherung.").replace("{n}", fehlt.length);
+            toast(text, "warn", 12000);
+            if (hinweis) { hinweis.textContent += " — " + text; hinweis.title = fehlt.slice(0, 40).join("\n"); }
+          }
         } else if (!(r && r.abbruch)) {
           toast((r && r.error) || "?", "warn");
         }

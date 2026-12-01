@@ -46,8 +46,8 @@
   // `vertexShaderPrelude` (Globus: projectToSphere/interpolateProjection, dazu die
   // u_projection_*-Uniforms). Ohne Prelude (ältere API) deklarieren wir die Matrix selbst.
   const VS_BODY = `
-in vec3 a_pos;       // Merkator xyz dieses Endpunkts (z in Merkator-Einheiten)
-in vec3 a_other;     // Merkator xyz des anderen Endpunkts
+in vec3 a_pos;       // Merkator xyz dieses Endpunkts (z in Merkator-Einheiten), x/y RELATIV zu u_rzOrigin
+in vec3 a_other;     // Merkator xyz des anderen Endpunkts, x/y relativ zu u_rzOrigin
 in float a_elev;     // Höhe dieses Endpunkts in Metern (Globus)
 in float a_elevOther;
 in float a_side;     // -1 / +1
@@ -64,7 +64,13 @@ uniform float u_breiteM;     // 02.11.2026 Röhre: Breite in Metern (0 = Breite 
 uniform float u_jetzt;       // Videozeit (s) — auch hier: Aufweiten zum Kopf
 uniform vec2 u_kopf;         // 06.11.2026 Komet: (Faktor der Breite direkt am Kopf, Sekunden bis zur normalen Breite); x<=1 = aus
 uniform float u_tiefeHebM;   // 06.11.2026 Tiefe so vergleichen, als läge die Spur so viele Meter höher (gezeichnet am echten Ort)
-uniform vec3 u_kopfOrt;      // 08.11.2026 Kopf (Merkator x, y) und Radius (Merkator) — im Umkreis keine Tiefen-Anhebung; z<=0 = aus
+uniform vec3 u_kopfOrt;      // 08.11.2026 Kopf (Merkator x, y relativ zu u_rzOrigin) und Radius (Merkator) — im Umkreis keine Tiefen-Anhebung; z<=0 = aus
+// 30.11.2026 (Drohnenflug bei Zoom 18–20: die Röhre war gezackt und zitterte) — Merkator-Koordinaten (0…1 = einmal um die
+// Erde) haben als 32-Bit-Zahl nur ~1,5–2,4 m Auflösung; aus der Nähe sind das 8–30 Bildpunkte. Die Punkte stehen deshalb
+// relativ zu einem Ursprung bei der Spur im Puffer (dort reichen 32 Bit für Millimeter), und die Verschiebung um den
+// Ursprung steckt in der Matrix, die mit 64 Bit gerechnet wird (u_rzMatRel = Projektionsmatrix × Verschiebung).
+uniform vec2 u_rzOrigin;     // Merkator x, y des Ursprungs
+uniform mat4 u_rzMatRel;     // Projektionsmatrix für Koordinaten relativ zum Ursprung
 uniform float u_kopfSchnittR; // 08.11.2026 Radius (Merkator), in dem ältere Stücke unter dem Kopf ausgespart werden; 0 = aus
 uniform vec4 u_kopfPfeil;   // 09.11.2026 Pfeil-Kopf: (Fahrtrichtung Merkator x, y, Größe in Merkator, an > 0)
 out vec3 v_lw;          // (entlang, quer, Segmentlänge) × w
@@ -77,14 +83,15 @@ out float v_zeit;
 out float v_kopf;       // 06.11.2026 Komet: Nähe zum Kopf 0…1 (1 = direkt am Kopf)
 out vec2 v_kopfRel;     // 08.11.2026 Lage zum Kopf in Schnitt-Radien (Mittellinie)
 out vec2 v_pfeilLok;    // 09.11.2026 Lage zum Pfeil-Kopf in Pfeilgrößen: (quer, vorwärts) — Mittellinie
-vec4 rzProject(vec3 posMerc, float elevM) {
+vec4 rzProject(vec3 posRel, float elevM) {
 #ifdef GLOBE
-  // Custom Layer: „Kachel" = ganze Welt (u_projection_tile_mercator_coords = 0,0,1,1)
-  vec2 posInTile = posMerc.xy;
+  // Custom Layer: „Kachel" = ganze Welt (u_projection_tile_mercator_coords = 0,0,1,1) — der Globus braucht die Lage auf
+  // der Kugel, also die ganze Koordinate (hier wieder mit 32 Bit; auf dem Globus ist man nie so nah dran)
+  vec2 posInTile = posRel.xy + u_rzOrigin;
   vec3 sphere = projectToSphere(posInTile);
   return interpolateProjection(posInTile, sphere, elevM);
 #else
-  return u_projection_matrix * vec4(posMerc, 1.0);
+  return u_rzMatRel * vec4(posRel, 1.0);
 #endif
 }
 void main() {
@@ -103,7 +110,7 @@ void main() {
     vec2 dm = a_other.xy - a_pos.xy;
     float lm = length(dm);
     vec2 nm = (lm > 1e-12) ? vec2(-dm.y, dm.x) / lm : vec2(0.0, 1.0);
-    float meterMerc = cosh(3.14159265 * (1.0 - 2.0 * a_pos.y)) / 40075016.686;
+    float meterMerc = cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
     vec4 pq = rzProject(a_pos + vec3(nm * (0.5 * u_breiteM * meterMerc), 0.0), a_elev);
     halfw = max(u_halfw, length(pq.xy / pq.w * u_res * 0.5 - sp));
   }
@@ -138,7 +145,7 @@ void main() {
   // die Anhebung mit dem Abstand zum Kopf: halb so viele Meter wie Abstand. Vor den Kopf kommt ein Stück nur, wenn es um mehr
   // angehoben ist als Abstand × tan(Blickhöhe) — bei ≤ 63° Blickhöhe nie; steiler deckt der Kopf nur, was direkt unter ihm
   // liegt, und das spart der Pfeil-Umriss ohnehin aus.
-  float mz = cosh(3.14159265 * (1.0 - 2.0 * a_pos.y)) / 40075016.686;
+  float mz = cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
   if (u_kopfOrt.z > 0.0) hebT = min(hebT, 0.5 * distance(a_pos.xy, u_kopfOrt.xy) / mz);
   if (hebT > 0.0) {
     vec4 ph = rzProject(a_pos + vec3(0.0, 0.0, hebT * mz), a_elev + hebT);
@@ -387,7 +394,7 @@ void main() {
                       transition: U("u_projection_transition"),
                       res: U("u_res"), halfw: U("u_halfw"), ucolor: U("u_color"),
                       feather: U("u_feather"), dash: U("u_dash"), pxPerMerc: U("u_pxPerMerc"), pxPerMercRef: U("u_pxPerMercRef"), translate: U("u_translate"),
-                      breiteM: U("u_breiteM"), tiefeHebM: U("u_tiefeHebM"), kopfOrt: U("u_kopfOrt"), kopfPfeil: U("u_kopfPfeil"), kopfSchnittR: U("u_kopfSchnittR"), kopfAltSek: U("u_kopfAltSek"), kopfAus: U("u_kopfAus"), kopf: U("u_kopf"), luecke: U("u_luecke"), roehre: U("u_roehre"), glanz: U("u_glanz"), featherRel: U("u_featherRel"),
+                      rzOrigin: U("u_rzOrigin"), rzMatRel: U("u_rzMatRel"), breiteM: U("u_breiteM"), tiefeHebM: U("u_tiefeHebM"), kopfOrt: U("u_kopfOrt"), kopfPfeil: U("u_kopfPfeil"), kopfSchnittR: U("u_kopfSchnittR"), kopfAltSek: U("u_kopfAltSek"), kopfAus: U("u_kopfAus"), kopf: U("u_kopf"), luecke: U("u_luecke"), roehre: U("u_roehre"), glanz: U("u_glanz"), featherRel: U("u_featherRel"),
                       zeit: gl.getAttribLocation(p, "a_zeit"), jetzt: U("u_jetzt"), glutSek: U("u_glutSek"), glutN: U("u_glutN"),
                       glutU: U("u_glutU[0]") || U("u_glutU"), glutF: U("u_glutF[0]") || U("u_glutF"), halo: U("u_halo"), kopfFarbe: U("u_kopfFarbe") };
       },
@@ -484,6 +491,22 @@ void main() {
         for (const b of this._bufs) { try { gl.deleteBuffer(b.vbo); gl.deleteBuffer(b.ibo); } catch (_) {} }
         this._bufs = [];
         this._bodenProbe = [];   // Prüfstand: ~20 abgefragte Bodenhöhen der ersten Spur [lng, lat, m]
+        // 30.11.2026 — Ursprung der Pufferkoordinaten: der erste Punkt der ersten Spur (s. u_rzOrigin im Shader)
+        // Gegenprüfung 30.11.2026 — VOR der Schleife bestimmen (erste endliche Koordinate aller Spuren): sonst stand eine
+        // Spur mit ungültigem erstem Punkt schon relativ zu (0, 0) im Puffer, bevor der Ursprung feststand.
+        let ox = 0, oy = 0, ursprungDa = false;
+        this._origin = [0, 0];
+        for (const t of this._tracks) {
+          for (const q of (t.coords || [])) {
+            const x = q && 0.5 + (+q[0]) / 360, sn = q && Math.sin((+q[1]) * Math.PI / 180);
+            if (q && isFinite(x) && isFinite(sn) && Math.abs(sn) < 1) {
+              ox = x; oy = 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI);   // Web-Merkator wie MercatorCoordinate
+              ursprungDa = true; this._origin = [ox, oy];
+              break;
+            }
+          }
+          if (ursprungDa) break;
+        }
         for (const t of this._tracks) {
           const c = t.coords;
           let n = c.length;
@@ -505,6 +528,7 @@ void main() {
               merc[i].fuss = [fb.x, fb.y, fb.z, boden + 1];
             }
           }
+          if (!ursprungDa && n && isFinite(merc[0][0]) && isFinite(merc[0][1])) { ox = merc[0][0]; oy = merc[0][1]; ursprungDa = true; this._origin = [ox, oy]; }
           if (t.lot) {
             // Je Punkt ein Segment Fuß → Spitze: als Folge [Fuß0, Spitze0, Fuß1, Spitze1, …], gezeichnet werden
             // nur die geraden Segmente (Fuß_i → Spitze_i), siehe `nurGerade` unten.
@@ -548,7 +572,7 @@ void main() {
             const sc = (!nurGerade && t.segColors) ? t.segColors[q] : null;
             const base = s * 68, d0 = cum[q], ca = sc ? sc[0] : colAt(q), cb = sc ? sc[1] : colAt(q + 1);
             const za = zt ? (+zt[q] || 0) : 0, zb = zt ? (+zt[q + 1] || 0) : 0;
-            const put = (o, P, Q, side, end, col, z) => { verts.set([P[0], P[1], P[2], Q[0], Q[1], Q[2], P[3], Q[3], side, end, d0, col[0], col[1], col[2], col[3], z], base + o); };
+            const put = (o, P, Q, side, end, col, z) => { verts.set([P[0] - ox, P[1] - oy, P[2], Q[0] - ox, Q[1] - oy, Q[2], P[3], Q[3], side, end, d0, col[0], col[1], col[2], col[3], z], base + o); };
             put(0, a, b, -1, 0, ca, za); put(17, a, b, 1, 0, ca, za); put(34, b, a, 1, 1, cb, zb); put(51, b, a, -1, 1, cb, zb);
             // Am Ende ist d gespiegelt, deshalb dort die Seite getauscht (siehe put oben) →
             // Vertex 2 liegt geometrisch auf derselben Seite wie Vertex 0.
@@ -625,6 +649,15 @@ void main() {
         let zf = 1; try { if (this._map && typeof this._map.__rzBreiteFaktor === "function") zf = +this._map.__rzBreiteFaktor() || 1; } catch (_) {}
         gl.useProgram(this._prog);
         gl.uniformMatrix4fv(this._loc.matrix, false, m);
+        // 30.11.2026 — Matrix für Koordinaten relativ zum Ursprung: letzte Spalte = M × (ox, oy, 0, 1), mit 64 Bit gerechnet
+        const og = this._origin || [0, 0];
+        if (this._loc.rzMatRel) {
+          const mr = new Float64Array(16);
+          for (let k = 0; k < 16; k++) mr[k] = +m[k];
+          for (let k = 0; k < 4; k++) mr[12 + k] = +m[k] * og[0] + +m[4 + k] * og[1] + +m[12 + k];
+          gl.uniformMatrix4fv(this._loc.rzMatRel, false, new Float32Array(mr));
+        }
+        if (this._loc.rzOrigin) gl.uniform2f(this._loc.rzOrigin, og[0], og[1]);
         const pd = args && args.defaultProjectionData;
         if (pd) {
           if (this._loc.fallback && pd.fallbackMatrix) gl.uniformMatrix4fv(this._loc.fallback, false, pd.fallbackMatrix);
@@ -690,7 +723,7 @@ void main() {
             const MCk = window.maplibregl && window.maplibregl.MercatorCoordinate;
             if (ko && +ko.rM > 0 && MCk) {
               const km = MCk.fromLngLat([+ko.lng, +ko.lat], 0), mu = km.meterInMercatorCoordinateUnits();
-              gl.uniform3f(L.kopfOrt, km.x, km.y, +ko.rM * mu);
+              gl.uniform3f(L.kopfOrt, km.x - og[0], km.y - og[1], +ko.rM * mu);
               const schnittR = +ko.schnittM > 0 ? +ko.schnittM * mu : 0;
               if (L.kopfSchnittR) gl.uniform1f(L.kopfSchnittR, schnittR);
               if (L.kopfAltSek) gl.uniform1f(L.kopfAltSek, schnittR > 0 && +ko.altSek > 0 ? +ko.altSek : 0);

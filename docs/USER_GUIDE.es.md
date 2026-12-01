@@ -2288,6 +2288,11 @@ Si quieres, el buscador también encuentra **lo que muestran las fotos**: «pues
   al abrir Fotos: comprueba una muestra y pregunta una vez «¿… está ahora en …? Actualizar el inventario». Antes hace
   una copia de seguridad de la biblioteca; el árbol de carpetas, las paradas de fotos y la búsqueda por contenido
   vuelven a apuntar a tus fotos, sin volver a leerlas.
+- **Elegir tú mismo la nueva ubicación (desde v0.9.869):** si tienes una copia de tus fotos en otro sitio y con otro
+  nombre de carpeta (p. ej. en un SSD externo), la comprobación automática no la encuentra. Haz clic en **Elegir nueva
+  ubicación …** en el aviso «No accesible: …» sobre los medios y señala la carpeta que corresponde a tu carpeta de fotos
+  (o una superior). La app comprueba una muestra, pregunta una vez y redirige todas las rutas; antes hace una copia de
+  seguridad de la biblioteca.
 - **Llevar la biblioteca a otro ordenador (desde v0.9.782):** Ajustes → Biblioteca → *Copia como ZIP* con la casilla
   **«Para otro ordenador: incluir las vistas previas de las fotos»**. En el otro ordenador descomprime el ZIP y elígelo
   en **Abrir otra biblioteca**: las vistas previas se adoptan una vez (la cuadrícula no tiene que generar nada), la
@@ -2295,7 +2300,9 @@ Si quieres, el buscador también encuentra **lo que muestran las fotos**: «pues
   Fotos (ver arriba). **Desde v0.9.868:** las vistas previas solo viajan completas con una copia hecha con v0.9.868 o
   posterior (antes faltaban casi todas): basta con volver a hacer la copia. Tus rutas no necesitan allí sus archivos
   de track originales: la biblioteca guarda su propia copia de cada ruta y la app la usa allí donde falta el archivo
-  (página de la ruta, proyectos, inspector, mapa web …).
+  (página de la ruta, proyectos, inspector, mapa web …). **Desde v0.9.869:** las vistas previas traídas se ven al
+  momento: la app las lee directamente de la biblioteca en vez de copiarlas una a una. Los tracks añadidos a un mapa
+  web con «Añadir track» vuelven a aparecer, y un mapa web se puede exportar sin «Elegir track».
 
 ### 🖼 Medios como en Lightroom: cuadrícula, lupa, mapa (desde v0.9.787)
 
@@ -2572,6 +2579,11 @@ Carga un archivo GPX y renderiza un MP4 en el que la línea del track se dibuja 
 - **Sombra bajo el track** (desde v0.4) — hace que el track parezca una línea flotante sobre el mapa. Intensidad 0–10 px (por defecto 4). Con el terreno 3D activo, la sombra permanece en el suelo mientras el track se renderiza 150 m por encima → aspecto 3D más plástico.
 - **Dirección de la sombra (global, desde v0.9.478)** — justo debajo de la intensidad de la sombra, con el control **«Dirección de la sombra»** (0–360°) decides de dónde viene la luz: **0° = derecha, 90° = abajo, 180° = izquierda, 270° = arriba**. Es **una fuente de luz común**: vale a la vez para la **sombra del track** y para la **sombra proyectada de todos los carteles** (carteles de waypoint), para que todo parezca iluminado por el mismo sol.
 - **Aspecto de la línea y estela (nuevo)** — en el panel de aspecto del track (✎ junto a la ruta): **Aspecto de la línea** *Clásico*, *Brasa* o *Neón*. Brasa y Neón hacen que la línea brille por sí misma — un halo suave por fuera y un núcleo claro, casi blanco, por dentro; al cambiar se preselecciona un color a juego (luego puedes cambiarlo) y se quita el contorno oscuro. Queda mejor sobre imagen aérea y al atardecer. **Estela** (0–15 % de la ruta): el último tramo detrás de la cabeza brilla más y se desvanece hacia atrás — igual en la vista previa, en la prueba y en el vídeo.
+- **Rutas cortas y vuelos de dron (desde v0.9.870)** — las medidas del tubo 3D son metros en el paisaje. En rutas de
+  menos de 500 m (un vuelo de dron sobre un campo, una vuelta a la casa) el grosor, la distancia al suelo y la cabeza se
+  reducen solos, en proporción a la ruta; si no, el tubo llenaba media imagen. Con archivos de dron aparece además en
+  **Mapa** el interruptor **✈ Vuelo en el aire**, aunque el archivo no tenga «altura sobre el despegue»: así la línea cuelga
+  a su altura real de vuelo en lugar de ir como tubo a ras de suelo.
 - **Tubo 3D, cometa y resplandor (nuevo, 06.11.2026)** — en el panel de aspecto del track (✎ junto a la ruta),
   **Representación** cambia entre *Plana* (la línea está sobre el mapa) y *Tubo 3D*: la ruta flota como un tubo brillante
   justo por encima del terreno. Delante, la **Cabeza** es un **cometa** incandescente — una bola blanca de la que sale el
@@ -2797,7 +2809,7 @@ Cuando quieras volver a centrar el track: en el Tour-Map el botón **⤢** abajo
 
 **Cluster y plegar pistas (desde v0.9.761):** la fila **Cluster** resume las pistas de cámara de debajo
 (inclinación, giro, zoom, posición, encuadre): un marcador por cada momento en que alguna tiene un keyframe. Un clic
-los selecciona todos en ese momento, arrastrar los mueve juntos, clic derecho los borra, doble clic en la fila
+los selecciona todos en ese momento, arrastrar los mueve juntos, clic derecho abre un pequeño menú con **Eliminar** (desde v0.9.870; antes el clic derecho borraba al instante), doble clic en la fila
 Cluster los crea todos (doble clic en una pista sola, solo esa). Cada pista se estrecha con **▾** delante del
 nombre. **Si pliegas el Cluster, las pistas de cámara de debajo desaparecen por completo** y todo sube; el Cluster
 estrecho sigue mostrando los marcadores. **▸** las recupera. La app lo recuerda.
@@ -3206,12 +3218,12 @@ Una pestaña propia, deliberadamente **ligera**, para **mapas interactivos para 
 ### Flujo de trabajo
 1. **Cargar GPX** (barra GPX global arriba). El track aparece de inmediato y se encaja.
 2. **Color/grosor del track**, **estilo de mapa** y **atribución** se ajustan a la izquierda: la atribución aparece pequeña en la **esquina inferior derecha** (predeterminado) o como **barra fina a todo el ancho**, igual en la vista previa y en la exportación.
-3. **Colocar etiquetas:** haz clic en **«＋ Añadir etiqueta»** → toca en el mapa. En la **lista de etiquetas** de debajo ajustas por cada entrada **texto, color y tamaño** y la eliminas con 🗑. En el mapa, cada etiqueta se puede **arrastrar** (desplazar); un clic sobre ella salta a la fila correspondiente en la lista. El color del texto (claro/oscuro) se elige automáticamente acorde al color escogido.
+3. **Colocar etiquetas:** haz clic en **«＋ Añadir etiqueta»** → toca en el mapa. En la **lista de etiquetas** de debajo ajustas por cada entrada **texto, color y tamaño** y la eliminas con 🗑. En el mapa, cada etiqueta se puede **arrastrar** (desplazar); un clic sobre ella salta a la fila correspondiente en la lista. El color del texto (claro/oscuro) se elige automáticamente acorde al color escogido. **Desde v0.9.870** cada etiqueta tiene además un campo **Enlace** (p. ej. a tu página sobre un lugar de interés): con enlace, la etiqueta se puede pulsar en el mapa exportado y abre la página igual que los enlaces de las rutas (en la misma ventana o en una pestaña nueva, según el ajuste de «Enlaces a tus páginas»).
 4. Opcionalmente activa el **botón RGPD** (ver más abajo).
 5. **«Exportar como HTML»** — arriba a la derecha en la cabecera (como «Exportar vídeo» en el Animator) o al final de la barra lateral → ventana con las opciones de salida.
 
 ### Varios tracks (desde v0.9.432) ⭐
-Puedes mostrar varios tracks GPX en **un** mapa — p. ej. varias etapas de una ruta o los tramos de ida y vuelta. El **primer track viene del GPX cargado** (barra GPX global). Los demás los añades en la sección de la barra lateral **«Más tracks»** con **«＋ Añadir track»** y eliges un GPX por archivo. Para cada track ajustas **nombre, color, grosor** y **pines de inicio/fin**; lo quitas de nuevo con 🗑. El mapa se ajusta automáticamente a **todos** los tracks juntos, y la vista previa es, como siempre, **exactamente** la exportación.
+Puedes mostrar varios tracks GPX en **un** mapa — p. ej. varias etapas de una ruta o los tramos de ida y vuelta. El **primer track viene del GPX cargado** (barra GPX global). Los demás los añades en la sección de la barra lateral **«Más tracks»** con **«＋ Añadir track»** y eliges un GPX por archivo. Para cada track ajustas **nombre, color, grosor** y **pines de inicio/fin**; lo quitas de nuevo con 🗑. El mapa se ajusta automáticamente a **todos** los tracks juntos, y la vista previa es, como siempre, **exactamente** la exportación. **Desde v0.9.870:** el botón **«Todas las rutas en el color de la ruta»**, debajo de la lista, da a todas las rutas adicionales el color de ruta de arriba; útil cuando las líneas del mapa (p. ej. fronteras) se parecen a las rutas.
 
 ### Tracks clicables — enlace a tu página (nuevo)
 En **«Enlaces a tus páginas»** das al track cargado un **nombre** y un **enlace** (p. ej. `https://mi-web.es/mosela-dia-1.html`); cada track adicional también tiene un campo de enlace en su fila. En el mapa exportado, al **pasar por encima** de un track con enlace se ve su nombre y se resalta. Un **clic muestra una etiqueta** con el nombre y **«Ir a la ruta →»**, como en los pines; solo ese enlace abre la página. Si prefieres saltar directamente, pon **«Al hacer clic en un track»** en **«se abre el enlace directamente»**. En **«El enlace se abre»** eliges dónde: **en la misma ventana** (por defecto: la página donde incrustaste el mapa cambia a la página de la ruta) o **en una pestaña nueva**. Se admiten direcciones web normales, `mailto:` y direcciones relativas como `ruta.html`. Los tracks sin enlace quedan como antes.

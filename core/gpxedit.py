@@ -14,6 +14,7 @@ neuer Punkte (Lücke füllen) werden lat/lon/ele UND time interpoliert.
 from __future__ import annotations
 
 from core import i18n as _i18n  # 29.09.2026 — Meldungen in der App-Sprache
+import math
 import os
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -206,6 +207,10 @@ def save_points(
     if fmt not in ("gpx", "tcx"):
         fmt = "gpx"
 
+    # 30.11.2026 — eingefügte Punkte (ohne seg) erben Etappe und Quelldatei vom Vorgänger; das si=0, das die
+    # Oberfläche für sie schickt, stimmt im angehängten Teil nicht (Sensoren würden dort neu angesetzt).
+    from . import trackio as _tio
+    points = _tio.seg_erben(points)
     pts: List[dict] = []
     oi_list: List[Optional[int]] = []   # Original-Index (oder None) je gültigem Punkt
     si_list: List[int] = []             # v0.9.456: Nummer der Quelldatei je Punkt
@@ -221,13 +226,21 @@ def save_points(
                 ele_f = float(ele)
             except (TypeError, ValueError):
                 ele_f = None
+        if ele_f is not None and not math.isfinite(ele_f):
+            ele_f = None   # 30.11.2026 — „NaN“ ist keine Höhe
         oi = p.get("oi")
-        # 07.09.2026 — Originalindex mitgeben: core/gpxpatch übernimmt unveränderte Punkte samt Erweiterungen
-        pts.append({"lat": lat, "lon": lon, "ele": ele_f, "time": p.get("time"), "extra": {},
-                    **({"i": oi} if isinstance(oi, int) else {})})
-        oi_list.append(oi if isinstance(oi, int) else None)
         si = p.get("si")
-        si_list.append(si if isinstance(si, int) and si >= 0 else 0)
+        si = si if isinstance(si, int) and si >= 0 else 0
+        seg = p.get("seg")
+        # 07.09.2026 — Originalindex mitgeben: core/gpxpatch übernimmt unveränderte Punkte samt Erweiterungen
+        # 30.11.2026 — Etappe (`seg`) und Quelldatei (`si`) auch: sonst klebte gpxpatch beim Speichern
+        # mit geänderter Punktzahl (Heilen, Löschen, Ausdünnen) alle Etappen zu einer zusammen.
+        pts.append({"lat": lat, "lon": lon, "ele": ele_f, "time": p.get("time"), "extra": {},
+                    **({"i": oi} if isinstance(oi, int) else {}),
+                    **({"seg": seg} if isinstance(seg, int) and not isinstance(seg, bool) and seg >= 0 else {}),
+                    "si": si})
+        oi_list.append(oi if isinstance(oi, int) else None)
+        si_list.append(si)
     if len(pts) < 2:
         return {"ok": False, "error": _i18n.t_aktiv("gpxedit.err_zu_wenige_gueltige", "Zu wenige gültige Punkte")}
 

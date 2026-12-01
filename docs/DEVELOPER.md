@@ -5382,6 +5382,17 @@ Test: `test_tourwerte_gleich`.
   suchte nur `<fp>.jpg` und nahm fast nichts mit. Jetzt ein `scandir` über den Cache: `<fp>.jpg` und `<fp>@<Kante>.jpg`
   bis `VORSCHAU_ZIP_MAX_PX` (600); größere entstehen nur zum Bearbeiten. Test Teil D mit der echten Benennung
   (`photos.thumb_ablegen`) und dem Raster ohne Original (`thumb_gecacht(..., nur_cache=True)`).
+  **30.11.2026 (v0.9.869):** Kein Umkopieren mehr — `_bib_oeffnen` meldet `<Bibliothek>/_vorschau_fotos` per
+  `cphotos.set_zusatz_cache([...])` an; `photos._cache_pfad(name)` sucht erst im Cache, dann in den Zusatzordnern (nur
+  lesen; genutzt von `_cache_get`, `vorschau_datei`, `cache_datei`). Anlass: 455.000 Fotos ≈ 1 Mio. Dateien, das Kopieren
+  lief stundenlang, so lange war das Raster leer. `bibliothek_zip` sammelt zusätzlich `vorschau_fuer_zip(fps,
+  BIB/_vorschau_fotos)` (Cache gewinnt bei gleichem Namen). `vorschau_uebernehmen` bleibt als Funktion (Test B), wird
+  aber nicht mehr aufgerufen.
+- **Schritt 3 (neuen Ort selbst wählen, v0.9.869):** `pfade_umziehen.vorschlag_fuer_ordner(conn, neu)` prüft für jeden
+  fehlenden `foto_ordner` ihn selbst und seine Vorfahren (`_vorfahren`, tiefster zuerst) per Stichprobe gegen
+  `neu + Rest`; Brücke `Api.fotos_pfade_vorschlag(neu)`, danach wie gehabt `fotos_pfade_umbiegen`. UI: Knopf
+  `#foto-fern-ort` im Hinweis „Nicht erreichbar“ → `neuenOrtWaehlen()` in `ui/js/fotos.js`. `umbiegen` hängt bei einer
+  Laufwerkswurzel (`H:\`) an ein `neu` ohne Trenner einen an. Test `tests/test_bibliothek_zweiter_pc_webkarte.py` (Teil B, C).
 
 ## Stille Foto-Nachschau (04.10.2026, v0.9.781)
 
@@ -7301,6 +7312,15 @@ die Bibliothekskopie (vorher nur `animator_load_gpx`). Projekte: `_tour_pfad_auf
 `Api.__init__` → `_bibliothek_ersatz`); im Klicktest stand sonst rechts auf der Tour-Seite weiter „[Errno 2] No such file“.
 Anlass: Nutzer brachte seine Bibliothek per ZIP auf einen zweiten PC, die Tracks lagen dort nicht unter H:\\Data\\Tracks.
 Test `tests/test_bibliothek_quelle_fehlt.py` (Gegenprobe alt: 4 FAIL).
+
+**30.11.2026 (v0.9.869) — `Api._gpx_vorhanden(path)`:** Original, sonst Bibliothekskopie, sonst "". Ersetzt das reine
+`Path(p).exists()` dort, wo es VOR `_ensure_gpx` stand und die Tour still übersprang: `webkarte_prepare/-export`
+(Haupttrack + `tracks`), `tourmap_export_html`, `heightanim_export_html`, Animator-Render (Zusatz-Touren werden auf die
+Kopie abgebildet), Höhen-Render, Raffungs-/Stützstellen-Schätzung, `session_open_for_menge`, `projekte_liste.pfade_ok`,
+`export_current*`, `projekt_exportieren`. Die Web-Karte (`modules/web-karte/ui/module.js`, `exportBasisPfad()`)
+exportiert ohne geladenen Haupttrack mit dem ersten hinzugefügten als Basis. Test
+`tests/test_bibliothek_zweiter_pc_webkarte.py` Teil A (Gegenprobe alt: 5 FAIL).
+`Api._ausgabe_stamm(p)` gibt Render-/Export-Dateien den Tournamen statt des Kürzels der Kopie (`<16 hex>` → `_track_exportname`); `_bibliothek_ersatz` meldet „[ersatz]“ nur einmal je Pfad. Nach dem Umbiegen der Foto-Pfade holt `nachUmbiegen()` (ui/js/fotos.js) die Ordnerliste frisch (Hinweis „Nicht erreichbar“ verschwindet) und nennt `n_fotos`.
 
 `animator_load_gpx` prüft vor dem Parsen, ob die Datei existiert. Fehlt sie,
 sucht `_bibliothek_ersatz` die Tour über ihren Pfad im Archiv, holt den
@@ -9786,3 +9806,77 @@ Stand gearbeitet, der nicht der gespeicherte war.
 - Tests: `tests/test_projektdatei_sperre_export.py` (A Lesen, B Einstellungen, C Export wartet, D Etappen; alter Code:
   5 rot), `tests/test_webkarte_archivname_pfeile.py` (alter Code: Kürzel-Namen, keine Pfeile).
 - Offen: der Speicherstau selbst — jede kleine Änderung schreibt die ganze Projektdatei neu.
+
+## Komplette Durchsicht (30.11.2026, v0.9.870)
+
+Eine Durchsicht der ganzen App (Sicherheit, Datenhaltung, Track-Verarbeitung, Render, Oberfläche). Hier steht, was sich
+an der Architektur geändert hat und worauf man künftig achten muss. Zu jedem Punkt gibt es Tests `tests/test_audit_*.py`
+bzw. `tests/test_drohne_kurzflug.py`, `tests/test_webkarte_label_link_farbe.py`.
+
+### Eigene WebGL-Ebenen rechnen relativ zu einem Ursprung
+`ui/js/rz-line3d.js` und `ui/js/rz-punkt3d.js` legten Merkator-Koordinaten (0…1 = einmal um die Erde) als 32-Bit-Zahlen
+ab. Das sind 1,5–2,4 m Auflösung, bei Zoom 18–20 also 8–30 Bildpunkte: Röhre und Fluglinie waren gezackt und zitterten.
+- `rz-line3d`: Die Punkte stehen relativ zum ersten Punkt der ersten Spur im Puffer (`this._origin`). Im Shader ist
+  `a_pos`/`a_other` deshalb relativ; `u_rzOrigin` trägt den Ursprung, `u_rzMatRel` = Projektionsmatrix × Verschiebung um
+  den Ursprung, in `render()` mit `Float64Array` gerechnet (MapLibres `mainMatrix` ist 64 Bit). Alles, was im Shader eine
+  ganze Koordinate braucht (Breitengrad für Meter → Merkator), addiert `u_rzOrigin` wieder; `u_kopfOrt` kommt ebenfalls
+  relativ. Der Globus-Zweig (`#ifdef GLOBE`) rechnet weiter mit der ganzen Koordinate.
+- `rz-punkt3d`: die Mitte steckt in `u_rzMatRel`, der Shader rechnet nur den Versatz der Ecke.
+- **Regel:** neue eigene Ebenen nie mit ganzen Merkator-Koordinaten als 32-Bit-Attribut oder -Uniform bauen.
+
+### Röhre, Flug in der Luft (modules/animator/ui/module.js)
+- `_roehreMassstab()`: Ausdehnung der Tour / `ROEHRE_BEZUG_M` (500 m), begrenzt auf 0,02…1. `_roehre()` multipliziert
+  Dicke und Abstand damit; Kopf, Schatten, Lichthof und die Aussparungen am Kopf hängen an `breiteM` und skalieren mit.
+  Der Prüfstand-Eingriff `window.__rzRoehre` bleibt unskaliert.
+- `_flugHoehen()`: Die feste Röhrenhöhe bekommt den Schlüssel `"roehre|…"`. Vorher trug sie den Schlüssel der Tour, und
+  „Flug in der Luft“ hielt sie für bereits geladene Flughöhen. Lücken in den Geländehöhen nehmen den letzten bekannten
+  Wert (nicht 0 m).
+- `_flugSpuren()`: Schatten, Geisterlinie und Fluglinie haben `tiefeHebM: FLUG_TIEFE_HEB_M` (25 m) — die Tiefe wird so
+  verglichen, als läge die Spur höher; bodennahe Stücke schneidet das Geländenetz dann nicht mehr weg.
+- `_flugAuto()`: `istFlug` gilt auch für erkannte Drohnenflüge ohne `rel_alt` (`_istDrohnenflug()`).
+
+### JSON in erzeugten Seiten
+Alles, was als JSON in einen `<script>`-Block einer erzeugten Seite geht, läuft über
+`core.tourmap_html.json_fuer_script()` (`<`, `>`, `&`, U+2028/2029 werden zu `\uXXXX`). In `core/animator.py` heißt der
+Import `_json_script`. Farben aus Projekt oder Oberfläche laufen über `sichere_farbe()` (Python) bzw. `rzSichereFarbe()`
+(JS, synchron halten). Die Einbett-Schnipsel tragen `sandbox` (`IFRAME_SANDBOX`). **Regel:** kein `json.dumps` direkt in
+HTML, keine Projekt- oder GPX-Texte ohne Maskierung in `innerHTML`.
+
+### Pakete und fremde Dateien
+- `app.py`: `_paket_geo_hash`, `_paket_bildziel`, `_paket_bilder_auspacken`, `_paket_unter`, `_paket_projekt_ids` prüfen
+  jeden Namen aus einem Projektpaket, bevor er Teil eines Pfads wird (nur Dateinamen, Ziel muss nach `realpath` im
+  vorgesehenen Ordner liegen). Größenlimits `_PAKET_MAX_BYTES` / `_PAKET_MAX_EINTRAEGE`; KMZ in `core/imports.py`.
+- `core/exif.py`: `_args_pruefen` lehnt Argumente mit Zeilenumbruch ab (der exiftool-Daemon liest ein Argument je Zeile);
+  mehrzeilige Werte gehen über `_zuweisung` als `#[CSTR]`-Zeile. Stapel-Leser überspringen Dateien mit Umbruch im Namen.
+- `_selbe_datei(a, b)` in `app.py`: Pfadgleichheit über `samefile` bzw. `normcase(realpath)` + NFC — nie als Text
+  vergleichen, bevor etwas gelöscht oder überschrieben wird.
+
+### Datenhaltung
+- `projekte.json`: Laden → Ändern → Speichern immer unter `_projekte.LOCK` (RLock); Netz- oder lange Dateiarbeit davor,
+  ohne Sperre. Geschrieben wird kompakt (`json.dumps` + `write`, der schnelle Encoder), `touren.json` nur bei geändertem
+  Inhalt. Eine kaputte Datei wird beiseitegelegt und die jüngste Sicherung geladen; `projekte.letztes_problem()` meldet
+  das, `projekte_liste()` gibt es einmalig als `problem` an die Oberfläche.
+- Bibliothek: `cbib.zeiger_problem()` unterscheidet „Zeigerdatei gesperrt“ von „fehlt“ (`BIB_PROBLEM.art ==
+  "zeiger_gesperrt"`, Bildschirm mit „Erneut versuchen“); `cbib.db_zustand()` liefert heil / defekt / unbekannt,
+  `db_heil()` wertet „unbekannt“ (gesperrt, langsames Laufwerk) nicht mehr als defekt. `zip_sichern()` gibt `fehlend`
+  zurück. Foto-Sicherungen haben eindeutige Namen (Mikrosekunden + Zufallsteil, Modus `"x"`).
+- `core/pfade_umziehen.py`: stellt beim Umbiegen den Pfadtrenner auf den des Ziels um und nimmt Favoriten, Alben,
+  Bearbeitungen, Verlauf und Tour-Zuordnungen mit.
+
+### Track-Verarbeitung
+- `core/gpxpatch.py`: `gpx_mit_punkten` nimmt `TrackPoint` und Editor-Punkte; „Weg B“ legt jede Etappe wieder in ihr
+  `<trk>` (Etappe aus `seg` und Quelldatei `si`); der Namensraum kommt aus der Quelle (GPX 1.0 bleibt 1.0). Der
+  Inspektor schickt `seg` in allen Payloads mit.
+- `core/gpx.py`: Kodierung aus der XML-Deklaration (Rückfall cp1252), nicht-endliche Höhen → `None`, Punkte außerhalb
+  ±90/±180 werden verworfen (`TrackStats.punkte_verworfen`), Dauer über Punkte ohne Zeit hinweg.
+- `core/imports.py`: Etappenstarts als `_Punkte.seg_starts`, `write_gpx` schreibt mehrere `<trkseg>`.
+- `core/gpx.compute_moving_and_max`: Das Spitzentempo (Median-Filter) liegt nie unter dem Schnitt der bewegten Segmente
+  (Zeitstempel in ganzen Sekunden bei mehreren Punkten je Sekunde ließen den Median die zu langsamen Segmente wählen).
+- `core/gpxtools.py`, `core/gpxsimplify.py`: rechnen je Etappe; Douglas-Peucker in Fenstern zu 2000 Punkten.
+
+### Render
+`core/szene.py` fängt Fehler der Tonspur ab und merkt das Ergebnis (`ton_ergebnis()`); die Brücke hängt „Video ist stumm“
+bzw. „Fassung mit Ton liegt daneben“ an die Schlussmeldung.
+
+### Zeitleiste
+Rechtsklick auf Keyframe- und Cluster-Marker öffnet `_menueZeigen` mit „Löschen“ statt sofort `cb.onDelete` zu rufen.

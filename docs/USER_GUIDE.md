@@ -2382,6 +2382,10 @@ Das Suchfeld findet auf Wunsch auch, **was auf den Fotos zu sehen ist**: „Sonn
   beim Öffnen der Fotos: Sie prüft Stichproben und fragt einmal „… liegt jetzt unter …? Bestand umstellen“. Vorher legt
   sie eine Sicherung der Bibliothek an; Ordnerbaum, Fotostopps und Inhaltssuche zeigen danach wieder auf deine Fotos,
   ohne neu einzulesen.
+- **Neuen Ort selbst wählen (seit v0.9.869):** Liegt eine Kopie deiner Fotos woanders und unter anderem Ordnernamen
+  (z. B. auf einer externen SSD), findet die automatische Prüfung sie nicht. Dann im Hinweis „Nicht erreichbar: …“ über
+  den Medien auf **Neuen Ort wählen …** klicken und den Ordner zeigen, der deinem Foto-Ordner entspricht (oder einen
+  darüber). Die App prüft eine Stichprobe, fragt einmal nach und stellt alle Pfade um — vorher sichert sie die Bibliothek.
 - **Bibliothek auf einen anderen Rechner mitnehmen (seit v0.9.782):** Einstellungen → Bibliothek → *Sicherung als
   ZIP* mit dem Häkchen **„Für einen anderen Rechner: Vorschaubilder der Fotos mitnehmen“**. Auf dem anderen Rechner
   die ZIP entpacken und unter **Andere Bibliothek öffnen** wählen: Die Vorschaubilder werden einmal übernommen (das
@@ -2390,6 +2394,9 @@ Das Suchfeld findet auf Wunsch auch, **was auf den Fotos zu sehen ist**: „Sonn
   Sicherung aus v0.9.868 oder neuer vollständig mit (vorher fehlten fast alle) — eine ältere Sicherung einfach neu
   erstellen. Deine Touren brauchen ihre Original-Track-Dateien dort nicht: Die Bibliothek hat von jeder Tour eine
   eigene Kopie, und die nimmt die App überall, wo die Datei fehlt (Tour-Seite, Projekte, Inspektor, Web-Karte …).
+  **Seit v0.9.869:** Die mitgebrachten Vorschaubilder sind sofort zu sehen — die App liest sie direkt aus der
+  Bibliothek, statt sie erst einzeln umzukopieren. Auch die mit „Track hinzufügen“ in eine Web-Karte geholten Tracks
+  erscheinen dort wieder, und eine Web-Karte lässt sich auch ohne „Track wählen“ exportieren.
 
 ### 🖼 Medien wie in Lightroom — Raster, Lupe, Karte (seit v0.9.787)
 
@@ -2723,6 +2730,11 @@ Lädt eine GPX-Datei und rendert ein MP4 in dem die Track-Linie animiert über e
 - **Vorlage und Schweif** — im Aussehen-Panel des Tracks (✎ an der Tour): **Vorlage** (bis 24.10.2026 „Linien-Look“) *Klassisch*, *Glut*, *Neon* oder *Leuchtspur*. Glut und Neon lassen die Linie selbst leuchten — weicher Lichthof außen, heller, fast weißer Kern innen; die passende Farbe wird beim Umschalten vorgewählt (danach frei änderbar), die dunkle Kontur entfällt. Am schönsten auf Luftbild und in der Dämmerung. **Schweif** (0–15 % der Strecke): das letzte Stück hinter dem Kopf leuchtet heller und blendet nach hinten aus — in der Vorschau, im Probelauf und im Video gleich. **Leuchtspur** (seit 24.10.2026) ist die Ein-Klick-Vorlage zum
   Leuchtpunkt: Türkis, Leuchtpunkt, Schweif 6 % und eine dunkle Kontur von 1,5 px — der Punkt leuchtet, die übrige Strecke
   bleibt scharf und gut lesbar. Alles lässt sich danach einzeln ändern, auch der Laufpunkt (Pfeil, Fahrzeug, Symbol …) — Lichtschein und Lichtfleck gibt es nur beim Leuchtpunkt.
+- **Kurze Touren und Drohnenflüge (seit v0.9.870)** — die Maße der 3D-Röhre sind Meter in der Landschaft. Bei Touren
+  unter 500 m Ausdehnung (ein Drohnenflug über einen Acker, eine Runde ums Haus) werden Dicke, Abstand zum Boden und Kopf
+  von selbst kleiner, im selben Verhältnis wie die Tour — sonst füllte die Röhre das halbe Bild. Bei Drohnen-Dateien
+  erscheint unter **Karte** außerdem der Schalter **✈ Flug in der Luft**, auch wenn die Datei keine „Höhe über Start“ enthält:
+  damit hängt die Linie in ihrer echten Flughöhe statt als Röhre knapp über dem Boden.
 - **3D-Röhre, Komet und Nachglühen (neu, 06.11.2026)** — im Aussehen-Panel des Tracks (✎ an der Tour) wählst du unter
   **Darstellung** zwischen *Flach* (die Linie liegt auf der Karte) und *3D-Röhre*: Der Track schwebt als glänzende Röhre
   knapp über dem Gelände. Vorne läuft als **Kopf** ein glühender **Komet** — eine weiße Kugel, aus der die Röhre
@@ -2954,7 +2966,7 @@ Wenn du den Track wieder mittig haben willst: in der Tour-Map Button **⤢** unt
 
 **Cluster und Spuren klappen (seit v0.9.761):** Die Zeile **Cluster** fasst die Kamera-Spuren darunter zusammen
 (Neigung, Drehung, Zoom, Position, Bildlage): ein Marker je Zeitpunkt, an dem eine von ihnen einen Keyframe hat.
-Klick wählt alle an diesem Zeitpunkt aus, Ziehen verschiebt sie gemeinsam, Rechtsklick löscht sie, Doppelklick in
+Klick wählt alle an diesem Zeitpunkt aus, Ziehen verschiebt sie gemeinsam, Rechtsklick öffnet ein kleines Menü mit **Löschen** (seit v0.9.870, vorher löschte der Rechtsklick sofort), Doppelklick in
 die Cluster-Zeile legt alle zusammen an (Doppelklick in eine einzelne Spur nur diese eine). Jede Spur lässt sich
 mit **▾** vorn in der Beschriftung schmal klappen. **Klappst du den Cluster zu, verschwinden die Kamera-Spuren
 darunter ganz** und alles rutscht nach oben; der schmale Cluster zeigt weiter die Marker. **▸** holt sie zurück.
@@ -3391,12 +3403,12 @@ Ein eigener, bewusst **schlanker** Tab für **interaktive Karten fürs Web/Blog*
 ### Workflow
 1. **GPX laden** (globale GPX-Leiste oben). Der Track erscheint sofort und wird eingepasst.
 2. **Track-Farbe/-Breite**, **Kartenstil** und **Quellenangabe** links einstellen — die Quellenangabe steht entweder klein in der **Ecke unten rechts** (Standard) oder als **schmale Leiste über die ganze Breite**, in Vorschau und Export gleich.
-3. **Beschriftungen setzen:** **„＋ Beschriftung hinzufügen"** anklicken → auf die Karte tippen. In der **Beschriftungs-Liste** darunter stellst du pro Eintrag **Text, Farbe und Größe** ein und löschst ihn per 🗑. Auf der Karte lässt sich jede Beschriftung **ziehen** (verschieben); ein Klick darauf springt zur passenden Zeile in der Liste. Die Textfarbe (hell/dunkel) wählt sich automatisch passend zur gewählten Farbe.
+3. **Beschriftungen setzen:** **„＋ Beschriftung hinzufügen"** anklicken → auf die Karte tippen. In der **Beschriftungs-Liste** darunter stellst du pro Eintrag **Text, Farbe und Größe** ein und löschst ihn per 🗑. Auf der Karte lässt sich jede Beschriftung **ziehen** (verschieben); ein Klick darauf springt zur passenden Zeile in der Liste. Die Textfarbe (hell/dunkel) wählt sich automatisch passend zur gewählten Farbe. **Seit v0.9.870** hat jede Beschriftung zusätzlich ein Feld **Link** (z. B. zu deiner Seite über eine Sehenswürdigkeit): Mit Link ist die Beschriftung in der exportierten Karte anklickbar und öffnet die Seite so wie die Track-Links (im selben Fenster oder in einem neuen Tab, je nach Einstellung unter „Links zu deinen Seiten“).
 4. Optional den **DSGVO-Button** aktivieren (siehe unten).
 5. **„Als HTML exportieren"** — oben rechts in der Kopfzeile (wie „Video exportieren“ im Animator) oder ganz unten in der Seitenleiste → Fenster mit den Ausgabe-Optionen.
 
 ### Mehrere Tracks (seit v0.9.432) ⭐
-Du kannst mehrere GPX-Tracks in **einer** Karte zeigen — z. B. mehrere Etappen einer Tour oder Hin- und Rückweg. Der **erste Track kommt aus dem geladenen GPX** (globale GPX-Leiste). Weitere fügst du in der Sidebar-Sektion **„Weitere Tracks"** über **„＋ Track hinzufügen"** hinzu und wählst je Datei eine GPX. Pro Track stellst du **Name, Farbe, Breite** und **Start/Ziel-Pins** ein; mit 🗑 entfernst du ihn wieder. Die Karte passt sich automatisch auf **alle** Tracks zusammen ein, und die Vorschau ist wie immer **exakt** der Export.
+Du kannst mehrere GPX-Tracks in **einer** Karte zeigen — z. B. mehrere Etappen einer Tour oder Hin- und Rückweg. Der **erste Track kommt aus dem geladenen GPX** (globale GPX-Leiste). Weitere fügst du in der Sidebar-Sektion **„Weitere Tracks"** über **„＋ Track hinzufügen"** hinzu und wählst je Datei eine GPX. Pro Track stellst du **Name, Farbe, Breite** und **Start/Ziel-Pins** ein; mit 🗑 entfernst du ihn wieder. Die Karte passt sich automatisch auf **alle** Tracks zusammen ein, und die Vorschau ist wie immer **exakt** der Export. **Seit v0.9.870:** Der Knopf **„Alle Tracks in der Track-Farbe“** unter der Liste gibt allen weiteren Tracks die Track-Farbe von oben — praktisch, wenn Linien der Karte (z. B. Grenzen) sonst wie Tracks aussehen.
 
 ### Tracks anklickbar — Link zu deiner Seite (neu)
 Unter **„Links zu deinen Seiten"** gibst du dem geladenen Track einen **Namen** und einen **Link** (z. B. `https://meine-seite.de/mosel-tag-1.html`); jeder weitere Track hat in seiner Zeile ebenfalls ein Link-Feld. In der exportierten Karte zeigt das **Überfahren** eines Tracks mit Link seinen Namen und hebt ihn hervor. Ein **Klick zeigt ein Schild** mit dem Namen und **„Zur Tour →“** — wie an den Pins; erst dieser Link öffnet die Seite. Wer lieber direkt springt, stellt **„Klick auf einen Track“** auf **„öffnet den Link sofort“**. Unter **„Der Link öffnet sich“** wählst du, wo: **im selben Fenster** (Standard: die Seite, in die du die Karte eingebettet hast, wechselt zur Tourseite) oder **in einem neuen Tab**. Erlaubt sind normale Webadressen, `mailto:` und relative Adressen wie `tour.html`. Tracks ohne Link bleiben wie bisher.

@@ -39,6 +39,13 @@
       document.head.appendChild(st);
     }
     const LBL_COLOR0 = "#15171c";   // Default-Pill-Farbe
+    // 30.11.2026 (Sicherheitsprüfung) — Farben aus dem Projekt landen in style-/value-Attributen und Leaflet-HTML: eine
+    // fremde Projektdatei mit präparierter „Farbe“ hätte sonst Skript in der App ausgeführt (mit Zugriff auf die Brücke).
+    // Nur echte Farbangaben, sonst Standard. SYNCHRON zu sichere_farbe in core/tourmap_html.py — bei Änderung beide pflegen.
+    const rzSichereFarbe = (v, std) => {
+      const s = String(v == null ? "" : v).trim();
+      return /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/+\-]{1,60}\)|[a-zA-Z]{3,24})$/.test(s) ? s : std;
+    };
     const LBL_SIZE0 = 13;           // Default-Schriftgröße px
     const styles = (typeof RZ_OSM_TILE_STYLES !== "undefined") ? RZ_OSM_TILE_STYLES : { osm: { label: "OpenStreetMap" } };
 
@@ -67,8 +74,8 @@
       if (typeof saveProjectSettings === "function") saveProjectSettings(MODKEY, patch);
     };
 
-    const lineColor0 = get("line_color", "#ff6b35");
-    const lineWidth0 = get("line_width", 4.5);
+    const lineColor0 = rzSichereFarbe(get("line_color", "#ff6b35"), "#ff6b35");
+    const lineWidth0 = (Number(get("line_width", 4.5)) > 0) ? Number(get("line_width", 4.5)) : 4.5;   // 30.11.2026 Zahl, steht im HTML
     const tileStyle0 = styles[get("tile_style", "osm")] ? get("tile_style", "osm") : "osm";
     const consentOn0 = !!get("consent_enabled", false);
     const consentTxt0 = get("consent_text", "");
@@ -82,8 +89,9 @@
     // Labels: [{lat, lon, text, color, size}] — eigenes Datenmodell.
     const normLabels = (arr) => (Array.isArray(arr) ? arr.map((l) => ({
       lat: Number(l.lat), lon: Number(l.lon), text: String(l.text || ""),
-      color: (typeof l.color === "string" && l.color) ? l.color : LBL_COLOR0,
+      color: rzSichereFarbe(l.color, LBL_COLOR0),
       size: (Number(l.size) > 0) ? Number(l.size) : LBL_SIZE0,
+      link: String(l.link || ""),   // 30.11.2026 (Nutzerwunsch) — Beschriftung mit Link, z. B. zu einer Sehenswürdigkeit
     })).filter((l) => isFinite(l.lat) && isFinite(l.lon)) : []);
     let labels = normLabels(get("labels", null));
     // §17 — weitere Tracks: [{path, name, color, width, show_pins, coords?}]. coords werden
@@ -98,7 +106,7 @@
     };
     const normTracks = (arr) => (Array.isArray(arr) ? arr.map((t) => ({
       path: String(t.path || ""), name: wkName(t.name),
-      color: (typeof t.color === "string" && t.color) ? t.color : "#2e86de",
+      color: rzSichereFarbe(t.color, "#2e86de"),
       width: (Number(t.width) > 0) ? Number(t.width) : lineWidth0,
       show_pins: t.show_pins !== false, coords: Array.isArray(t.coords) ? t.coords : [],
       link: String(t.link || ""),
@@ -167,6 +175,8 @@
           <div class="field-label" style="margin-bottom:6px;">${T("webkarte.tracks", "Weitere Tracks")}</div>
           <button class="btn btn-secondary btn-block" id="wk-add-track">＋ ${T("webkarte.add_track", "Track hinzufügen")}</button>
           <div id="wk-track-list" style="margin-top:8px;"></div>
+          <button class="btn btn-subtle btn-block" id="wk-trk-allcolor" hidden style="margin-top:6px;"
+                  title="${T("webkarte.alle_farbe_tip", "Gibt allen weiteren Tracks die Track-Farbe von oben — praktisch, wenn Linien der Karte (z. B. Grenzen) sonst wie Tracks aussehen.")}">${T("webkarte.alle_farbe", "Alle Tracks in der Track-Farbe")}</button>
           <div class="muted" style="font-size:11px; margin-top:4px; line-height:1.45;">${T("webkarte.tracks_hint", "Der erste Track kommt aus dem geladenen GPX. Hier fügst du weitere Etappen/Touren dazu — jede mit eigener Farbe, Breite, Name und Start/Ziel-Pins.")}</div>
         </div>
 
@@ -184,9 +194,9 @@
           </label>
           <div id="wk-consent-fields" style="margin-top:8px;${consentOn0 ? "" : "display:none;"}">
             <label class="field-label" for="wk-consent-text">${T("tourmap.html.consent_text_label", "Zustimmungs-Text")}</label>
-            <textarea id="wk-consent-text" rows="4" style="width:100%; box-sizing:border-box; font-size:12px;">${consentTxt0 || DEFAULT_CONSENT}</textarea>
+            <textarea id="wk-consent-text" rows="4" style="width:100%; box-sizing:border-box; font-size:12px;">${esc(consentTxt0 || DEFAULT_CONSENT)}</textarea>
             <label class="field-label" for="wk-consent-button" style="margin-top:8px;">${T("tourmap.html.consent_button_label", "Button-Beschriftung")}</label>
-            <input type="text" id="wk-consent-button" value="${consentBtn0 || T("tourmap.html.consent_button_default", "Karte laden")}" style="width:100%; box-sizing:border-box;">
+            <input type="text" id="wk-consent-button" value="${esc(consentBtn0 || T("tourmap.html.consent_button_default", "Karte laden"))}" style="width:100%; box-sizing:border-box;">
             <label class="check-row" style="margin-top:10px;">
               <input type="checkbox" id="wk-consent-preview"${consentPrev0 ? " checked" : ""}>
               <span>${T("webkarte.consent_preview", "Vorschaubild der Karte hinter dem Hinweis")}</span>
@@ -308,7 +318,7 @@
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
     function persistLabels(stetig) {
-      save({ labels: labels.map((l) => ({ lat: l.lat, lon: l.lon, text: l.text, color: l.color, size: l.size })) }, stetig);
+      save({ labels: labels.map((l) => ({ lat: l.lat, lon: l.lon, text: l.text, color: l.color, size: l.size, link: l.link || "" })) }, stetig);
     }
 
     // Kontrastfarbe (weiß/dunkel) je nach Pill-Hintergrund, damit Text lesbar bleibt.
@@ -322,7 +332,7 @@
     }
     // Das sichtbare „Pill" als HTML (pro-Label Farbe/Größe inline).
     function pillHtml(l) {
-      const color = l.color || LBL_COLOR0;
+      const color = rzSichereFarbe(l.color, LBL_COLOR0);
       const size = (Number(l.size) > 0) ? Number(l.size) : LBL_SIZE0;
       return '<span style="display:inline-block;white-space:nowrap;padding:4px 9px;border-radius:8px;'
         + "font:600 " + size + "px/1.25 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;"
@@ -397,8 +407,12 @@
           <input type="text" class="wk-lbl-text" data-idx="${i}" value="${esc(l.text)}"
                  placeholder="${esc(T("webkarte.label_placeholder", "Text …"))}"
                  style="width:100%; box-sizing:border-box; font-size:13px; padding:4px 6px; margin-bottom:5px;">
+          <input type="url" class="wk-lbl-link" data-idx="${i}" value="${esc(l.link || "")}"
+                 placeholder="${esc(T("webkarte.label_link_ph", "Link (optional), z. B. https://meine-seite.de/ort.html"))}"
+                 title="${esc(T("webkarte.label_link_tip", "Mit Link ist die Beschriftung in der exportierten Karte anklickbar."))}"
+                 style="width:100%; box-sizing:border-box; font-size:12px; padding:3px 6px; margin-bottom:5px;">
           <div style="display:flex; gap:6px; align-items:center;">
-            <input type="color" class="wk-lbl-color" data-idx="${i}" value="${l.color || LBL_COLOR0}"
+            <input type="color" class="wk-lbl-color" data-idx="${i}" value="${esc(l.color || LBL_COLOR0)}"
                    title="${esc(T("webkarte.label_color", "Farbe"))}" style="width:34px; height:26px; padding:1px;">
             <select class="wk-lbl-size" data-idx="${i}" title="${esc(T("webkarte.label_size", "Größe"))}" style="flex:1;">${opts}</select>
             <button type="button" class="wk-lbl-del" data-idx="${i}" title="${esc(T("webkarte.delete", "Löschen"))}"
@@ -420,7 +434,7 @@
     }
     function addLabelAt(lat, lon) {
       const l = { lat, lon, text: T("webkarte.new_label", "Text"), color: LBL_COLOR0, size: LBL_SIZE0 };
-      labels.push(l); persistLabels(); rebuildLabels(); renderLabelList();
+      l.link = ""; labels.push(l); persistLabels(); rebuildLabels(); renderLabelList();
       focusLabelRow(labels.length - 1);
     }
 
@@ -430,6 +444,7 @@
     }
     function renderTrackList() {
       const box = el("wk-track-list"); if (!box) return;
+      { const ak = el("wk-trk-allcolor"); if (ak) ak.hidden = !tracks.length; }
       if (!tracks.length) { box.innerHTML = ""; return; }
       box.innerHTML = tracks.map((t, i) => `
         <div class="wk-trk-row" data-idx="${i}">
@@ -440,7 +455,7 @@
                  placeholder="${esc(T("webkarte.link_ph", "Link, z. B. https://meine-seite.de/tour.html"))}"
                  style="width:100%; box-sizing:border-box; font-size:12px; padding:3px 6px; margin-bottom:5px;">
           <div style="display:flex; gap:6px; align-items:center;">
-            <input type="color" class="wk-trk-color" data-idx="${i}" value="${t.color}"
+            <input type="color" class="wk-trk-color" data-idx="${i}" value="${esc(t.color)}"
                    title="${esc(T("webkarte.track_color", "Track-Farbe"))}" style="width:34px; height:26px; padding:1px;">
             <input type="range" class="wk-trk-width" data-idx="${i}" min="1" max="12" step="0.5" value="${t.width}"
                    title="${esc(T("webkarte.track_width", "Track-Breite"))}" style="flex:1;">
@@ -522,7 +537,7 @@
     // Projekt erst nach dem Mount bereitsteht oder gewechselt wird.
     function applyProjectState() {
       const a = wk();
-      if (el("wk-color") && a.line_color) el("wk-color").value = a.line_color;
+      if (el("wk-color") && a.line_color) el("wk-color").value = rzSichereFarbe(a.line_color, "#ff6b35");
       if (el("wk-width") && a.line_width != null) {
         el("wk-width").value = a.line_width;
         if (el("wk-width-val")) el("wk-width-val").textContent = a.line_width;
@@ -636,8 +651,18 @@
           : T("webkarte.leaflet_hint_cdn", "Lädt Leaflet vom öffentlichen unpkg-CDN (kleinste Datei). Bei aktivem DSGVO-Button erst nach „Karte laden“.");
     }
 
+    // 30.11.2026 (Nutzer): Ohne „Track wählen“ verweigerte der Export, obwohl die Karte nur aus
+    // hinzugefügten Tracks bestand — er lud deshalb denselben Track zweimal. Jetzt reicht ein hinzugefügter Track.
+    function exportBasisPfad() {
+      const g = (typeof getGlobalGpxPath === "function") ? getGlobalGpxPath() : "";
+      if (g) return { pfad: g, haupt: true };
+      const erster = (tracks || []).find((t) => t && t.path);
+      return { pfad: erster ? erster.path : "", haupt: false };
+    }
+
     function collectParams() {
-      const gpxPath = (typeof getGlobalGpxPath === "function") ? getGlobalGpxPath() : "";
+      const _basis = exportBasisPfad();
+      const gpxPath = _basis.pfad;
       const lineColor = el("wk-color")?.value || "#ff6b35";
       const lineWidth = parseFloat(el("wk-width")?.value) || 4.5;
       const p = {
@@ -650,7 +675,7 @@
         show_north: !!el("wk-north")?.checked,
         richtungspfeile: !!el("wk-pfeile")?.checked,   // 18.11.2026
         quellenangabe: el("wk-attrib")?.value === "voll" ? "voll" : "ecke",
-        labels: labels.map((l) => ({ lat: l.lat, lon: l.lon, text: l.text, color: l.color, size: l.size })),
+        labels: labels.map((l) => ({ lat: l.lat, lon: l.lon, text: l.text, color: l.color, size: l.size, link: l.link || "" })),
         consent_enabled: !!el("wk-consent")?.checked,
         consent_preview: !!el("wk-consent-preview")?.checked,
         leaflet_mode: el("wk-leaflet-mode")?.value || "cdn",
@@ -659,7 +684,7 @@
         consent_text: (el("wk-consent-text")?.value || "").trim() || DEFAULT_CONSENT,
         consent_button: (el("wk-consent-button")?.value || "").trim() || T("tourmap.html.consent_button_default", "Karte laden"),
         // Seitentitel der exportierten Karte in App-Sprache (das Backend hängt sonst fest „— Karte" an).
-        title: (String(gpxPath).split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || "GPX") + " — " + T("webkarte.export_title_suffix", "Karte"),
+        title: ((!_basis.haupt && (tracks.find((t) => t && t.path) || {}).name) || String(gpxPath).split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || "GPX") + " — " + T("webkarte.export_title_suffix", "Karte"),
         ...(map ? (() => { const c = map.getCenter(); return { view_center: [c.lat, c.lng], view_zoom: map.getZoom() }; })() : {}),
         width: 1120, height: 640,
       };
@@ -670,7 +695,7 @@
       const mainLink = (el("wk-main-link")?.value || "").trim(), mainName = (el("wk-main-name")?.value || "").trim();
       if (tracks.length || mainLink || mainName) {
         p.tracks = [];
-        if (gpxPath) p.tracks.push({ path: gpxPath, name: mainName, color: lineColor, width: lineWidth, show_pins: true, link: mainLink });
+        if (gpxPath && _basis.haupt) p.tracks.push({ path: gpxPath, name: mainName, color: lineColor, width: lineWidth, show_pins: true, link: mainLink });
         tracks.forEach((t) => { if (t.path) p.tracks.push({ path: t.path, name: t.name, color: t.color, width: t.width, show_pins: t.show_pins, link: t.link || "" }); });
       }
       p.link_ziel = el("wk-link-ziel")?.value === "_blank" ? "_blank" : "_top";
@@ -680,7 +705,7 @@
 
     async function doExport() {
       const btn = el("wk-export");
-      const gpxPath = (typeof getGlobalGpxPath === "function") ? getGlobalGpxPath() : "";
+      const gpxPath = exportBasisPfad().pfad;
       if (!gpxPath) { if (typeof toast === "function") toast(T("webkarte.no_gpx", "Erst eine GPX-Datei laden."), "warn", 3000); return; }
       // v0.9.429 — deutliches „arbeitet gerade"-Feedback. Der Export blockiert
       // (v.a. wenn das Consent-Vorschaubild gerendert wird → ein paar Sekunden),
@@ -781,6 +806,7 @@
         const i = idxOf(e); if (!(i >= 0) || !labels[i]) return;
         if (e.target.classList.contains("wk-lbl-text")) { labels[i].text = e.target.value; updateTip(i); persistLabels(true); }
         else if (e.target.classList.contains("wk-lbl-color")) { labels[i].color = e.target.value; updateTip(i); persistLabels(true); }
+        else if (e.target.classList.contains("wk-lbl-link")) { labels[i].link = e.target.value.trim(); persistLabels(true); }
       });
       box.addEventListener("change", (e) => {
         const i = idxOf(e); if (!(i >= 0) || !labels[i]) return;
@@ -795,6 +821,13 @@
     })();
     // Track-Liste (§17): hinzufügen + Name/Farbe/Breite/Pins ändern + löschen.
     el("wk-add-track")?.addEventListener("click", addTrack);
+    // 30.11.2026 (Nutzerwunsch) — ein Knopf gibt allen weiteren Tracks die Farbe des Haupt-Tracks
+    el("wk-trk-allcolor")?.addEventListener("click", () => {
+      if (!tracks.length) return;
+      const farbe = rzSichereFarbe(el("wk-color")?.value, "#ff6b35");
+      tracks.forEach((t) => { t.color = farbe; });
+      persistTracks(); renderTrackList(); drawTrack();
+    });
     (function wireTrackList() {
       const box = el("wk-track-list"); if (!box) return;
       const idxOf = (e) => parseInt(e.target.getAttribute("data-idx"), 10);

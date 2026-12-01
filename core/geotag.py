@@ -75,6 +75,13 @@ def _track_times(points: List[TrackPoint]) -> list[datetime]:
     return out
 
 
+def _erste_zeit(tt: list):
+    """Erste echte Zeit der Liste aus `_track_times` (führende Punkte ohne Zeit bleiben None).
+    30.11.2026 — vorher wurde nur `tt[0]` geprüft: hatte der ERSTE Punkt keine Zeit, galt der
+    ganze Track als zeitlos und kein Foto bekam eine Position."""
+    return next((t for t in tt if t is not None), None)
+
+
 # Die Zeitzonen, die es WIRKLICH gibt (UTC-Versatz in Minuten). Ohne diese
 # Liste schlug die Berechnung am 24.08.2026 einem Beta-Tester „UTC+1:45" vor —
 # ein Wert, den keine Uhr der Welt zeigt (gemeldet mit Screenshot). Krumme
@@ -129,10 +136,10 @@ def zeitzone_raten(photo_times, track, *, max_gap_seconds: float = 300.0) -> dic
 
     zeiten = [_naiv_utc(t) for _p, t in photo_times if t is not None]
     tt = _track_times(track)
-    if not zeiten or not tt or tt[0] is None:
+    if not zeiten or not tt or _erste_zeit(tt) is None:
         return {"minuten": None, "treffer": 0, "gesamt": len(zeiten), "eindeutig": False,
                 "band": None, "kandidaten": []}
-    t_von, t_bis = _naiv_utc(tt[0]), _naiv_utc(tt[-1])
+    t_von, t_bis = _naiv_utc(_erste_zeit(tt)), _naiv_utc(tt[-1])
     ergebnisse = []
     for minuten in range(-12 * 60, 14 * 60 + 1, 15):
         versatz = timedelta(minutes=minuten)
@@ -218,8 +225,8 @@ def zone_im_foto_pruefen(photo_times_utc, tracks, *, max_gap_seconds: float = 30
     spannen = []
     for tr in tracks or []:
         tt = _track_times(tr)
-        if tt and tt[0] is not None and tt[-1] is not None:
-            spannen.append((_naiv_utc(tt[0]) - timedelta(seconds=max_gap_seconds),
+        if tt and _erste_zeit(tt) is not None and tt[-1] is not None:
+            spannen.append((_naiv_utc(_erste_zeit(tt)) - timedelta(seconds=max_gap_seconds),
                             _naiv_utc(tt[-1]) + timedelta(seconds=max_gap_seconds)))
     leer = {"versatz_s": None, "vorher": 0, "nachher": 0, "gesamt": len(zeiten)}
     if len(zeiten) < 3 or not spannen:
@@ -277,7 +284,7 @@ def match_photos(
     tzkn = tz_known_paths or set()
     tz_off = timedelta(seconds=tz_offset_seconds)
     times = _track_times(track)
-    if not times or times[0] is None:
+    if not times or _erste_zeit(times) is None:
         # Track hat keine Zeiten — wir können nicht zuordnen
         return [
             PhotoMatch(
