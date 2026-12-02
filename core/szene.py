@@ -111,7 +111,7 @@ window.__rzFortsetzenGeprueft = true;   // 29.09.2026: kein „Fortsetzen“ des
     // 29.10.2026 — Unterelemente der Vorschau ERBEN die Sichtbarkeit (inherit statt visible): mit „visible“ zeigte
     // jeder Inhalt einer per Zeitsteuerung ausgeblendeten Box (Titelkarte nur 0–3 s) sich trotzdem — die Karte stand
     // im transparenten Export den ganzen Film.
-    if (__RZ_MODE__.transparent) { const st = document.createElement("style"); st.id = "rz-render-alpha"; st.textContent = "html, body, body.rz-render-mode, .anim-canvas, #anim-viewport, #anim-viewport .maplibregl-map, #anim-viewport .mapboxgl-map, #anim-viewport .maplibregl-canvas-container { background: transparent !important; background-image: none !important; } #anim-alpha-preview-hint { display: none !important; } body.rz-render-mode * { visibility: hidden; } body.rz-render-mode #anim-viewport { visibility: visible; } body.rz-render-mode #anim-viewport * { visibility: inherit; } #anim-viewport .rz-stars-twinkle, #anim-viewport .maplibregl-ctrl-attrib, #anim-viewport .mapboxgl-ctrl-attrib { display: none !important; }" + (__RZ_MODE__.ohneVerlauf ? " #anim-overlay-preview::before, #anim-overlay-preview::after { display: none !important; }" : ""); document.head.appendChild(st); }
+    if (__RZ_MODE__.transparent) { const st = document.createElement("style"); st.id = "rz-render-alpha"; st.textContent = (__RZ_MODE__.farbe ? "html, body, body.rz-render-mode { background: " + __RZ_MODE__.farbe + " !important; background-image: none !important; } .anim-canvas," : "html, body, body.rz-render-mode, .anim-canvas,") + " #anim-viewport, #anim-viewport .maplibregl-map, #anim-viewport .mapboxgl-map, #anim-viewport .maplibregl-canvas-container { background: transparent !important; background-image: none !important; } #anim-alpha-preview-hint { display: none !important; } body.rz-render-mode * { visibility: hidden; } body.rz-render-mode #anim-viewport { visibility: visible; } body.rz-render-mode #anim-viewport * { visibility: inherit; } #anim-viewport .rz-stars-twinkle, #anim-viewport .maplibregl-ctrl-attrib, #anim-viewport .mapboxgl-ctrl-attrib { display: none !important; }" + (__RZ_MODE__.ohneVerlauf ? " #anim-overlay-preview::before, #anim-overlay-preview::after { display: none !important; }" : ""); document.head.appendChild(st); }
   } catch (_) {} });
   window.dispatchEvent(new Event("pywebviewready"));
 })();
@@ -724,7 +724,9 @@ async def _seite_vorbereiten(p, cfg, api, projekt_id: str, is_cancelled, emit, p
             # Abschnitten ungezeichnet (WYS mean_diff 22/17 statt 3/5; 60 ms genauso); 300 ms = MapLibre-
             # Standard ist korrekt. Ursache offen, RZ_TRANS_MS zum Messen.
             "transMs": int(os.environ.get("RZ_TRANS_MS", "300") or 0),
-            "transparent": bool(getattr(cfg, "transparent_background", False)),
+            "transparent": bool(getattr(cfg, "transparent_background", False) or getattr(cfg, "hintergrund_farbe", "")),
+            # 01.12.2026 — „Ohne Karte“ einfarbig: Karte aus wie beim Alpha-Export, die Seite bekommt diese Farbe (deckend)
+            "farbe": str(getattr(cfg, "hintergrund_farbe", "") or ""),
             # 26.10.2026 (für 3D-Werkzeuge) — transparenter Export ohne Spur und Laufpunkt: die zeichnet das 3D-Programm
             "ohneTrack": bool((params or {}).get("overlay_ohne_track")),
             # 27.10.2026 (`overlay-export --with-labels`) — Beschriftung der Karte bleibt im transparenten Export stehen
@@ -1259,7 +1261,7 @@ async def render_szene(cfg, *, api, projekt_id: str, params: Optional[dict] = No
               projekt_id, total_frames, cfg.fps, getattr(cfg, "intro_s", 0), cfg.duration_s, cfg.hold_s,
               cfg.width, cfg.height, cfg.codec)
 
-    _vl_an = os.environ.get("RZ_VORLAEUFER", "1") != "0" and not getattr(cfg, "transparent_background", False)   # Alpha: keine Kacheln
+    _vl_an = os.environ.get("RZ_VORLAEUFER", "1") != "0" and not getattr(cfg, "transparent_background", False) and not getattr(cfg, "hintergrund_farbe", "")   # ohne Karte: keine Kacheln
     # 29.10.2026 (`project-render --frames/--thumbs`) — einzelne Bilder: kein Vorläufer, kein Vorwärmen (beide laden Kacheln
     # für den ganzen Film), die Schleife endet nach dem letzten gewünschten Bild
     _einzeln = bool((params or {}).get("nur_bilder") or (params or {}).get("nur_bilder_anzahl"))

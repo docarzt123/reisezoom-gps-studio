@@ -2954,6 +2954,7 @@ Stillstand, Zahl der Pausen und wie viele Sekunden davon im Video übrig bleiben
   - In **Premiere Pro, Final Cut Pro, DaVinci Resolve, CapCut Pro** kannst du diese Datei direkt **über echtes Video** legen — der Track erscheint als animiertes Overlay auf deinem Drohnen-, GoPro- oder Vlog-Material.
   - Mapbox-Token ist in diesem Modus **nicht erforderlich** (es wird ja keine Karte gerendert).
   - Karten-Stil, Terrain, Neigung und Codec werden im Alpha-Modus ignoriert.
+  - **Einfarbiger Hintergrund zum Ausstanzen (seit v0.9.871):** Unter dem Kartenstil wählst du statt „Hintergrund durchsichtig (ProRes 4444)“ die Option **„Hintergrund einfarbig (zum Ausstanzen)“** und daneben die Farbe (Standard: Chroma-Grün). Track und Einblendungen stehen dann auf dieser Fläche, und das Video entsteht mit dem Codec aus den Export-Einstellungen, z. B. **H.265 als .mp4**. Das ist viel kleiner und schneller als ProRes 4444, gerade bei Touren über viele Stunden. Im Schnittprogramm stanzt du die Fläche per Chroma-Key aus. Nimm eine Farbe, die in Track und Einblendungen nicht vorkommt.
 
 **Manuelle Karten-Position (WYSIWYG):**
 Du kannst die Vorschau-Karte mit der Maus **panen** (Click+Drag) und mit Scroll-Wheel **zoomen**. Der Render übernimmt deine Position 1:1 — was du in der Vorschau siehst, kommt im Video raus.

@@ -5,8 +5,15 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 30 Nov 2026 20:12:56 +0000</lastBuildDate>
+<lastBuildDate>Tue, 01 Dec 2026 08:03:57 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.871</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-871</link>
+<guid isPermaLink="false">gps-studio-v0.9.871</guid>
+<pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+<description>Ohne Karte: einfarbiger Hintergrund zum Ausstanzen — Unter „Ohne Karte (Alpha-Kanal)“ kannst du jetzt „Hintergrund einfarbig (zum Ausstanzen)“ wählen und die Farbe dazu, Standard ist Chroma-Grün. Track und Einblendungen stehen dann auf dieser Fläche, und das Video entsteht mit deinem Codec, zum Beispiel H.265 als MP4, statt als riesige ProRes-4444-Datei. Gerade bei Touren über viele Stunden ist das viel kleiner und schneller. Im Schnittprogramm stanzt du die Fläche per Chroma-Key aus.</description>
+</item>
 <item>
 <title>v0.9.870</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-870</link>
@@ -18,7 +25,7 @@
 
 Tour exportieren behält wieder alles — Beim Export aus dem Archiv oder über das Menü gingen bei mehrtägigen Touren die Etappen verloren (aus zwei Tagen wurde eine durchgehende Linie mit vielen Kilometern zu viel), dazu Wegpunkte und Sensorwerte. Jetzt kommt die Tour so heraus, wie sie ist.
 
-GPX-Inspektor: Speichern und Heilen kleben keine Etappen mehr zusammen — Sobald du Punkte gelöscht oder eingefügt hast, wurde aus einer mehrtägigen Tour eine einzige Etappe. Rundenzeiten, „Zeiten setzen“ und „Vereinfachen“ beachten die Etappengrenzen jetzt ebenfalls. Alte GPX-1.0-Dateien bleiben nach dem Speichern lesbar.</description>
+GPX-Inspektor: Speichern und Heilen kleben keine Etappen mehr zusammen — Sobald du Punkte gelöscht oder eingefügt hast, wurde aus einer mehrtägigen Tour eine einzige Etappe. Rundenzeiten, „Zeiten setzen“ und „Vereinfachen“ beachten die Etappengrenzen jetzt ebenfalls. Alte GPX-1.0-Dateien bleiben nach dem Speichern lesbar. Hängst du im Inspektor eine zweite Aufzeichnung an, ist sie jetzt eine eigene Etappe: Die Lücke dazwischen zählt weder zur Strecke noch zur Dauer, bei drei angehängten Tagen siehst du also die Summe der drei Tage und nicht mehr die Nächte mit.</description>
 </item>
 <item>
 <title>v0.9.869</title>
@@ -219,19 +226,6 @@ Schild im Editor wirkte immer sichtbar — Das Schild, das du gerade bearbeitest
 Lange Titel in den Videovorlagen — Titel liefen über das Papierband (Randnotiz), die Notiz (Feldbuch) oder über die Übersichtskarte aus dem Bild. Jetzt haben die Titel eine Höchstbreite und brechen um.
 
 Lichtglas im Format 1:1 — Das Höhenprofil verdeckte den dritten Live-Wert. Im quadratischen Format zeigt das Glasband jetzt zwei Live-Werte, das Profil erscheint nur unterwegs, und die Endwerte haben das Band für sich.</description>
-</item>
-<item>
-<title>v0.9.851</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-851</link>
-<guid isPermaLink="false">gps-studio-v0.9.851</guid>
-<pubDate>Mon, 02 Nov 2026 12:00:00 +0000</pubDate>
-<description>Videoassistent statt Schnellvideo — Schnellvideo und Videoassistent sind jetzt ein Werkzeug. Das Video steht fertig da, sobald der Assistent aufgeht, in den Reitern verfeinerst du es. „Video erstellen …“ und „Als Projekt behalten“ stehen unten in jedem Reiter, du kannst also schon nach „Kamera“ fertig sein. Archiv, Tourseite, Import-Assistent und Suche führen alle dorthin.
-
-Zehn Videovorlagen — Fernweh, Klartext, Randnotiz, Unterwegs, Feldbuch, Vorwärts, Wegweiser, Kino, Reiseplakat und Lichtglas: Jede bringt eigene Schilder für Start, Strecke und Ziel mit, dazu die Farben von Linie und Route. Du wählst sie im neuen Reiter „Stil“ des Videoassistenten oder im Animator, „Klassisch“ behält den bisherigen Look. Eigene Schilder speicherst du mit ☆ als Vorlage.
-
-Bergnamen im Gelände — Die Gipfel im Bild stehen mit Name und Höhe direkt im Gelände, in einer feinen Serifenschrift ohne Kasten, mit dünner Linie zum Gipfel. Höchstens vier gleichzeitig, verdeckte Gipfel bleiben weg, und sie blenden weich ein und aus — in Vorschau und Video gleich. Führt die Tour über einen bekannten Gipfel, zeigt der Assistent dessen Namen kurz groß im Bild.
-
-Schilder direkt in der Vorschau bearbeiten — Klick ein Schild an, und darüber erscheint eine Leiste für Schrift, Größe, Farbe und Schatten. Zeilen verschiebst du einzeln, Hilfslinien helfen beim Ausrichten, und mit einem Doppelklick tippst du direkt in den Text.</description>
 </item>
 </channel>
 </rss>

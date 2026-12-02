@@ -7626,5 +7626,11 @@
   "animator.ski_teil_pisten": "runs and lifts are shown",
   "animator.ski_teil_schnee": "snow lies from {m} m",
   "animator.ski_teil_laufpunkt": "the marker is a 3D skier",
-  "animator.ski_erkannt": "Ski day detected: {was}. Change it under Map → “Ski area” / “Winter” and Track editor → Marker; ⌘Z undoes it."
+  "animator.ski_erkannt": "Ski day detected: {was}. Change it under Map → “Ski area” / “Winter” and Track editor → Marker; ⌘Z undoes it.",
+  "animator.alpha_bg.tip": "Transparent: ProRes 4444 with alpha channel, very large. Solid colour: a plain area in your colour that you key out in your editor (chroma key) — with your codec, e.g. H.265, much smaller.",
+  "animator.alpha_bg.transparent": "Transparent background (ProRes 4444)",
+  "animator.alpha_bg.farbe": "Solid colour background (for keying)",
+  "animator.alpha_bg.farbe_tip": "Colour of the area — green or blue that doesn't appear in the track",
+  "animator.alpha_bg.hint": "Track and overlays on a solid colour — key it out in your editor (chroma key). The video uses the codec from the export settings (e.g. H.265) and is much smaller than ProRes 4444.",
+  "exportdlg.alpha_farbe": "No map, solid colour background for keying: the video uses the selected quality (H.265 is the smallest)."
 }

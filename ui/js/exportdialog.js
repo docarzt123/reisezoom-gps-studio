@@ -122,7 +122,7 @@
   }
   function endung(bild) {
     if (bild) return "png";
-    const alpha = ($("anim-style") || {}).value === "alpha";
+    const alpha = ($("anim-style") || {}).value === "alpha" && !(window.rzAlphaFarbe && window.rzAlphaFarbe());   // einfarbig: normaler Codec
     return (alpha || String(codecJetzt()).startsWith("prores")) ? "mov" : "mp4";
   }
   const filter = (ext) => [ext.toUpperCase() + " (*." + ext + ")"];
@@ -200,7 +200,8 @@
         return `<button type="button" class="anim-pille${w === s.w && h === s.h ? " is-on" : ""}" data-res="${w}x${h}"${tip} ${fmt ? "" : "disabled"}>${esc(lab)} <span class="muted">${w}×${h}</span></button>`;
       }).join("");
       const sel = (id, werte, jetzt) => `<select id="${id}" class="select">${werte.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(jetzt) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-      const alpha = ($("anim-style") || {}).value === "alpha";
+      const alphaFarbe = window.rzAlphaFarbe ? window.rzAlphaFarbe() : "";   // 01.12.2026 — „Ohne Karte“ einfarbig
+      const alpha = ($("anim-style") || {}).value === "alpha" && !alphaFarbe;
       const ordnerKurz = st.ziel.ordner ? st.ziel.ordner.split(/[\\/]/).filter(Boolean).slice(-2).join("/") : "";
       const inhalt = ov.querySelector(".rz-exp-inhalt");
       inhalt.innerHTML = `
@@ -218,7 +219,8 @@
         </div>
         <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("exportdlg.qualitaet", "Qualität"))}</span>
           ${sel("rz-exp-codec", [["h264", T("settings.render.codec_h264", "H.264")], ["h265", T("settings.render.codec_h265", "H.265")], ["prores422", T("settings.render.codec_prores422", "ProRes 422 HQ")], ["prores", T("settings.render.codec_prores", "ProRes 4444")]], s.codec)}</label>
-        ${alpha ? `<p class="muted rz-exp-hinweis">${esc(T("exportdlg.alpha", "Kartenstil „Alpha“: Das Video wird ProRes 4444 mit Transparenz (.mov), ohne HDR."))}</p>` : ""}`}
+        ${alpha ? `<p class="muted rz-exp-hinweis">${esc(T("exportdlg.alpha", "Kartenstil „Alpha“: Das Video wird ProRes 4444 mit Transparenz (.mov), ohne HDR."))}</p>` : ""}
+        ${alphaFarbe ? `<p class="muted rz-exp-hinweis">${esc(T("exportdlg.alpha_farbe", "Ohne Karte, einfarbiger Hintergrund zum Ausstanzen: Das Video entsteht mit der gewählten Qualität (H.265 ist am kleinsten)."))}</p>` : ""}`}
         <label class="checkbox-row rz-exp-hq" title="${esc(T("animator.field.hq_tip", "Rendert intern in doppelter Auflösung und rechnet herunter — feine Luftbild-Details und Linien flimmern nicht. Der Export dauert etwa doppelt so lange."))}">
           <input type="checkbox" id="rz-exp-hq"${s.hq ? " checked" : ""}> <span>${esc(T("animator.field.hq_title", "Höchste Qualität (langsamer)"))}</span></label>
         <details class="anim-mehr rz-exp-mehr"${st.mehrOffen ? " open" : ""}><summary>${esc(T("animator.mehr", "Mehr"))}</summary>

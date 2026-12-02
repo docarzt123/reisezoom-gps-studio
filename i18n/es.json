@@ -7626,5 +7626,11 @@
   "animator.ski_teil_pisten": "se muestran pistas y remontes",
   "animator.ski_teil_schnee": "hay nieve desde {m} m",
   "animator.ski_teil_laufpunkt": "el marcador es un esquiador 3D",
-  "animator.ski_erkannt": "Día de esquí detectado: {was}. Cámbialo en Mapa → «Estación de esquí» / «Invierno» y Editor de track → Marcador; ⌘Z lo deshace."
+  "animator.ski_erkannt": "Día de esquí detectado: {was}. Cámbialo en Mapa → «Estación de esquí» / «Invierno» y Editor de track → Marcador; ⌘Z lo deshace.",
+  "animator.alpha_bg.tip": "Transparente: ProRes 4444 con canal alfa, muy grande. Color sólido: una superficie de tu color que recortas en el editor (croma) — con tu códec, p. ej. H.265, mucho más pequeño.",
+  "animator.alpha_bg.transparent": "Fondo transparente (ProRes 4444)",
+  "animator.alpha_bg.farbe": "Fondo de color sólido (para croma)",
+  "animator.alpha_bg.farbe_tip": "Color de la superficie — verde o azul que no aparezca en el track",
+  "animator.alpha_bg.hint": "Track y elementos sobre un color sólido — recórtalo en el editor con croma. El vídeo usa el códec de los ajustes de exportación (p. ej. H.265) y es mucho más pequeño que ProRes 4444.",
+  "exportdlg.alpha_farbe": "Sin mapa, fondo de color sólido para croma: el vídeo usa la calidad elegida (H.265 es el más pequeño)."
 }

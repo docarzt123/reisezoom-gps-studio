@@ -7626,5 +7626,11 @@
   "animator.ski_teil_pisten": "Pisten und Lifte sind eingeblendet",
   "animator.ski_teil_schnee": "Schnee liegt ab {m} m",
   "animator.ski_teil_laufpunkt": "der Laufpunkt ist ein 3D-Skifahrer",
-  "animator.ski_erkannt": "Skitour erkannt: {was}. Ändern unter Karte → „Skigebiet“ / „Winter“ und Track-Editor → Laufpunkt; ⌘Z nimmt es zurück."
+  "animator.ski_erkannt": "Skitour erkannt: {was}. Ändern unter Karte → „Skigebiet“ / „Winter“ und Track-Editor → Laufpunkt; ⌘Z nimmt es zurück.",
+  "animator.alpha_bg.tip": "Durchsichtig: ProRes 4444 mit Alpha-Kanal, sehr groß. Einfarbig: eine Fläche in deiner Farbe, die du im Schnittprogramm ausstanzt (Chroma-Key) — mit deinem Codec, z. B. H.265, viel kleiner.",
+  "animator.alpha_bg.transparent": "Hintergrund durchsichtig (ProRes 4444)",
+  "animator.alpha_bg.farbe": "Hintergrund einfarbig (zum Ausstanzen)",
+  "animator.alpha_bg.farbe_tip": "Farbe der Fläche — Grün oder Blau, die im Track nicht vorkommt",
+  "animator.alpha_bg.hint": "Track und Einblendungen auf einer einfarbigen Fläche — im Schnittprogramm per Chroma-Key ausstanzen. Das Video entsteht mit dem Codec aus den Export-Einstellungen (z. B. H.265) und ist viel kleiner als ProRes 4444.",
+  "exportdlg.alpha_farbe": "Ohne Karte, einfarbiger Hintergrund zum Ausstanzen: Das Video entsteht mit der gewählten Qualität (H.265 ist am kleinsten)."
 }

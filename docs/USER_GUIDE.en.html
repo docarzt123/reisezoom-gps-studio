@@ -1844,6 +1844,7 @@ python -m playwright install chromium-headless-shell</code></pre>
 <li>In <strong>Premiere Pro, Final Cut Pro, DaVinci Resolve, CapCut Pro</strong> you can lay this file directly <strong>over real video</strong> — the track appears as an animated overlay on your drone, GoPro or vlog footage.</li>
 <li>A Mapbox token is <strong>not required</strong> in this mode (no map is rendered, after all).</li>
 <li>Map style, terrain, tilt and codec are ignored in alpha mode.</li>
+<li><strong>Solid colour background for keying:</strong> below the map style, instead of “Transparent background (ProRes 4444)” choose <strong>“Solid colour background (for keying)”</strong> and pick the colour next to it (default: chroma green). Track and overlays then sit on that area, and the video uses the codec from the export settings, e.g. <strong>H.265 as.mp4</strong>. That is much smaller and faster than ProRes 4444, especially for tracks lasting many hours. In your editor you key the area out with chroma key. Pick a colour that doesn&#x27;t appear in the track or overlays.</li>
 </ul>
 <p><strong>Manual map position (WYSIWYG):</strong> You can <strong>pan</strong> the preview map with the mouse (click+drag) and <strong>zoom</strong> with the scroll wheel. The render adopts your position 1:1 — what you see in the preview is what comes out in the video.</p>
 <p>If you want the track centered again: in the Tour-Map the <strong>⤢</strong> button at the bottom right, in the Animator <strong>⤢</strong> in the overview map.</p>

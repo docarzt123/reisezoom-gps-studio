@@ -9807,6 +9807,22 @@ Stand gearbeitet, der nicht der gespeicherte war.
   5 rot), `tests/test_webkarte_archivname_pfeile.py` (alter Code: Kürzel-Namen, keine Pfeile).
 - Offen: der Speicherstau selbst — jede kleine Änderung schreibt die ganze Projektdatei neu.
 
+## „Ohne Karte“ einfarbig zum Ausstanzen (01.12.2026, v0.9.871)
+
+Zweite Variante des Alpha-Stils: dieselben Ebenen aus (`_alphaRenderEbenen`), aber deckende Farbe statt Alpha-Kanal.
+
+- **UI** (`modules/animator/ui/module.js`): unter dem Kartenstil `#anim-alpha-bg` (`transparent` | `farbe`) und
+  `#anim-alpha-farbe` (Farbfeld), beide per `bindSetting` als `alpha_hintergrund` / `alpha_farbe` je Projekt.
+  `currentAlphaFarbe()` (auch `window.rzAlphaFarbe` für `ui/js/exportdialog.js`) liefert `#rrggbb` oder "".
+  Vorschau: die Ebene `alpha-bg` bekommt die Farbe mit Deckkraft 1 (sonst #1a1a1a / 0.94).
+- **Brücke** (`app.py`): `_chroma_farbe(params)` — nur bei `alpha_hintergrund == "farbe"`, nur `#rrggbb`, sonst
+  `CHROMA_STANDARD` (#00b140). Ist sie gesetzt, wird `alpha` falsch → kein ProRes-Zwang, Codec aus den Export-
+  Einstellungen; `AnimatorConfig.hintergrund_farbe` trägt die Farbe.
+- **Szene** (`core/szene.py`): Modus `transparent` = Alpha ODER Farbe (die Seite blendet die Grundkarte aus), dazu
+  `farbe`; die eingespritzte CSS färbt `html, body` statt sie durchsichtig zu machen. Aufnahme bleibt JPEG (kein
+  `omit_background`, weil `transparent_background` falsch ist), kein Kachel-Vorläufer.
+- Test: `tests/test_ohne_karte_einfarbig.py` (Brücke, Render H.265 mit Farbe in den Ecken, Oberfläche, Texte).
+
 ## Komplette Durchsicht (30.11.2026, v0.9.870)
 
 Eine Durchsicht der ganzen App (Sicherheit, Datenhaltung, Track-Verarbeitung, Render, Oberfläche). Hier steht, was sich

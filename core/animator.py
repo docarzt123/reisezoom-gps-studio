@@ -425,6 +425,10 @@ class AnimatorConfig:
     # über echtes Video gelegt werden kann. Pitch/Bearing/Terrain werden
     # in diesem Modus ignoriert (2D top-down macht für Composit am meisten Sinn).
     transparent_background: bool = False
+    # 01.12.2026 (Nutzerwunsch: ProRes 4444 mit Alpha wird bei 8–10-h-Touren riesig) — „Ohne Karte“ mit einfarbigem
+    # Hintergrund zum Ausstanzen (Chroma-Key): Karte aus wie beim Alpha-Export, die Fläche hat diese Farbe (#rrggbb), der
+    # Codec bleibt frei (H.265 statt ProRes 4444). Leer = aus. Schließt transparent_background aus.
+    hintergrund_farbe: str = ""
     # 02.10.2026 (Marc: „könnte man auch in HDR rendern") — "sdr" | "hlg" | "pq". HDR = SDR-Bild sauber
     # in BT.2020 mit HLG- bzw. PQ-Kurve, SDR-Weiß auf 203 nits (ITU-R BT.2408), 10 Bit HEVC oder ProRes.
     farbraum: str = "sdr"

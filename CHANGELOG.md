@@ -14,6 +14,15 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.871] – 2026-12-01
+
+### Added
+- **Without map: solid colour background for keying.** Under “Without map (alpha channel)” you can now choose
+  “Solid colour background (for keying)” and pick a colour (chroma green by default). The map is left out as before,
+  the area has your colour, and the video uses the codec from the export settings (e.g. H.265 in an .mp4) instead of
+  ProRes 4444 — much smaller and faster for long tracks. The preview shows the area in that colour; the choice is saved
+  per project.
+
 ## [0.9.870] – 2026-11-30
 
 Result of a full review of the app (code, security, data handling, track processing, rendering).

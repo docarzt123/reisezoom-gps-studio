@@ -2745,6 +2745,7 @@ video.
   - In **Premiere Pro, Final Cut Pro, DaVinci Resolve, CapCut Pro** you can lay this file directly **over real video** — the track appears as an animated overlay on your drone, GoPro or vlog footage.
   - A Mapbox token is **not required** in this mode (no map is rendered, after all).
   - Map style, terrain, tilt and codec are ignored in alpha mode.
+  - **Solid colour background for keying (since v0.9.871):** below the map style, instead of “Transparent background (ProRes 4444)” choose **“Solid colour background (for keying)”** and pick the colour next to it (default: chroma green). Track and overlays then sit on that area, and the video uses the codec from the export settings, e.g. **H.265 as .mp4**. That is much smaller and faster than ProRes 4444, especially for tracks lasting many hours. In your editor you key the area out with chroma key. Pick a colour that doesn't appear in the track or overlays.
 
 **Manual map position (WYSIWYG):**
 You can **pan** the preview map with the mouse (click+drag) and **zoom** with the scroll wheel. The render adopts your position 1:1 — what you see in the preview is what comes out in the video.

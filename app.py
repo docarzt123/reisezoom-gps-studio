@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.870"
+APP_VERSION = "0.9.871"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -2035,6 +2035,19 @@ def _nur_einmal(gruppe: str):
 ANIM_PUNKTE_MAX = 50000
 ANIM_PUNKTE_MIN_DECKEL = 800   # kleinster Deckel je Tour (auch in sehr großen Kompositionen nie gröber als bisher)
 
+
+
+_CHROMA_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+CHROMA_STANDARD = "#00b140"   # Chroma-Grün
+
+
+def _chroma_farbe(params: dict) -> str:
+    """01.12.2026 — Farbe für „Ohne Karte“ mit einfarbigem Hintergrund, sonst "" (= durchsichtig, ProRes 4444).
+    `alpha_hintergrund` = "farbe" schaltet ein, `alpha_farbe` ist die Farbe (#rrggbb; Unsinn → Chroma-Grün)."""
+    if str((params or {}).get("alpha_hintergrund") or "").lower() != "farbe":
+        return ""
+    f = str((params or {}).get("alpha_farbe") or "").strip()
+    return f.lower() if _CHROMA_RE.match(f) else CHROMA_STANDARD
 
 class Api:
     """JS-Bridge. Methoden hier sind aus dem WebView via window.pywebview.api.* aufrufbar."""
@@ -10990,6 +11003,11 @@ class Api:
         #   - transparent_background=True → backwards-compat mit altem UI
         map_style = params.get("map_style", "satellite")
         alpha = bool(params.get("transparent_background", False)) or (map_style == "alpha")
+        # 01.12.2026 — „Ohne Karte“ mit einfarbigem Hintergrund (Chroma-Key): Karte aus wie bei Alpha, aber deckende Farbe,
+        # also kein Alpha-Kanal und freier Codec.
+        hintergrund_farbe = _chroma_farbe(params) if alpha else ""
+        if hintergrund_farbe:
+            alpha = False
         # 30.09.2026 — Alpha läuft über die Szene wie jedes Video (eine Pipeline): auch mit
         # mehreren Touren, Schildern, Pfeil und Kamerafahrt.
         # v0.9.245 — Encoding-/Frame-Qualität kommt zentral aus den globalen
@@ -11034,7 +11052,7 @@ class Api:
 
         # Bei alpha-Stil: map_style auf default zurück (Lookup würde sonst
         # auf "alpha" fehlschlagen). transparent_background trägt die Info.
-        effective_map_style = "satellite" if map_style == "alpha" else map_style
+        effective_map_style = "satellite" if (map_style == "alpha" or hintergrund_farbe) else map_style
         # v0.8.12 — UI hat „tube" als 2D-Linien-Stil (im selben Dropdown wie
         # solid/dashed/...). Backend hat aber weiter line_style + track_style
         # getrennt — wir übersetzen am Bridge-Boundary: tube → solid + tube-
@@ -11127,6 +11145,7 @@ class Api:
             pause_min_s=float(params.get("pause_min_s", 120) or 120),
             pause_trim_s=float(params.get("pause_trim_s", 5) or 5),
             transparent_background=alpha,
+            hintergrund_farbe=hintergrund_farbe,
             farbraum=(str(params.get("farbraum") or "sdr").lower() if str(params.get("farbraum") or "sdr").lower() in ("sdr", "hlg", "pq") else "sdr"),
             shadow_enabled=bool(params.get("shadow_enabled", True)),
             shadow_strength=float(params.get("shadow_strength", 4.0)),
@@ -11245,6 +11264,8 @@ class Api:
         rlog.info("  Output:     %s", out_path)
         if cfg.transparent_background:
             rlog.info("  Modus:      Alpha-Kanal (.mov, ProRes 4444 für NLE-Composit)")
+        elif cfg.hintergrund_farbe:
+            rlog.info("  Modus:      Ohne Karte, einfarbig %s (zum Ausstanzen)   Codec: %s   CRF: %s", cfg.hintergrund_farbe, cfg.codec, cfg.crf)
         else:
             rlog.info("  Style:      %s   Codec: %s   CRF: %s", cfg.map_style, cfg.codec, cfg.crf)
         rlog.info("  Auflösung:  %dx%d @ %d fps   Track-Punkte: %s",

@@ -485,8 +485,20 @@ function mountAnimator(body, headerActions, opts) {
               ${t("mapstyle.rights_hint", "Mapbox erlaubt die Veröffentlichung von Videos mit seinem Kartenmaterial nur mit gekauften Videorechten (Product Terms §1.7). Für YouTube & Co. einen kostenlosen Stil oder MapTiler wählen.")}
             </div>
             ${_isStaticFrame ? `<div class="muted" id="anim-style-osm-hint" hidden style="font-size:11px; margin-top:6px; line-height:1.45;">${t("tourmap.style.export_hint", "Der interaktive HTML-Export kennt nur Kachel-Stile (OpenStreetMap, Satellit kostenlos). Für Vektor-Stile wird dort OpenStreetMap verwendet; das PNG nutzt den gewählten Stil.")}</div>` : ``}
+            <!-- 01.12.2026 (Nutzerwunsch: ProRes 4444 wird bei 8–10-h-Touren riesig) — „Ohne Karte“: durchsichtig (ProRes 4444)
+                 oder einfarbig zum Ausstanzen (Chroma-Key) mit freiem Codec -->
+            <div class="anim-alpha-bg-row" id="anim-alpha-bg-row" hidden style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+              <select id="anim-alpha-bg" class="select" style="flex:1;" title="${t("animator.alpha_bg.tip", "Durchsichtig: ProRes 4444 mit Alpha-Kanal, sehr groß. Einfarbig: eine Fläche in deiner Farbe, die du im Schnittprogramm ausstanzt (Chroma-Key) — mit deinem Codec, z. B. H.265, viel kleiner.")}">
+                <option value="transparent">${t("animator.alpha_bg.transparent", "Hintergrund durchsichtig (ProRes 4444)")}</option>
+                <option value="farbe">${t("animator.alpha_bg.farbe", "Hintergrund einfarbig (zum Ausstanzen)")}</option>
+              </select>
+              <input type="color" id="anim-alpha-farbe" value="#00b140" title="${t("animator.alpha_bg.farbe_tip", "Farbe der Fläche — Grün oder Blau, die im Track nicht vorkommt")}" style="width:34px; height:26px; padding:0; border:0; background:none;" hidden>
+            </div>
             <div class="muted" id="anim-alpha-hint" hidden style="font-size:11px; margin-top:6px; line-height:1.45;">
               ${t("animator.style.alpha_hint")}
+            </div>
+            <div class="muted" id="anim-alpha-farbe-hint" hidden style="font-size:11px; margin-top:6px; line-height:1.45;">
+              ${t("animator.alpha_bg.hint", "Track und Einblendungen auf einer einfarbigen Fläche — im Schnittprogramm per Chroma-Key ausstanzen. Das Video entsteht mit dem Codec aus den Export-Einstellungen (z. B. H.265) und ist viel kleiner als ProRes 4444.")}
             </div>
           </div>
           <!-- 08.10.2026 (Marc: „Luftbild-Optik kann auch nach rechts rüber, sind ja auch spezielle Einstellungen — ziehe die Sterne
@@ -2468,9 +2480,19 @@ function mountAnimator(body, headerActions, opts) {
     const alphaHint = document.getElementById("anim-alpha-hint");
     if (!styleSel) return;
     const isAlpha = styleSel.value === "alpha";
-    if (alphaHint) alphaHint.hidden = !isAlpha;
+    const farbe = isAlpha && document.getElementById("anim-alpha-bg")?.value === "farbe";   // 01.12.2026
+    if (alphaHint) alphaHint.hidden = !isAlpha || farbe;
+    const row = document.getElementById("anim-alpha-bg-row"); if (row) row.hidden = !isAlpha;
+    const fi = document.getElementById("anim-alpha-farbe"); if (fi) fi.hidden = !farbe;
+    const fh = document.getElementById("anim-alpha-farbe-hint"); if (fh) fh.hidden = !farbe;
   }
   document.getElementById("anim-style")?.addEventListener("change", syncAlphaStyleUI);
+  // 01.12.2026 — „Ohne Karte“ einfarbig: Auswahl + Farbe merken (je Projekt), Vorschau sofort in der Farbe
+  bindSetting("anim-alpha-bg", _MODKEY, "alpha_hintergrund", { type: "string", onLoad: () => setTimeout(syncAlphaStyleUI, 0),
+    onChange: () => { syncAlphaStyleUI(); try { applyAlphaPreview(); } catch (_) {} } });
+  bindSetting("anim-alpha-farbe", _MODKEY, "alpha_farbe", { type: "string",
+    onChange: () => { try { applyAlphaPreview(); } catch (_) {} } });
+  document.getElementById("anim-alpha-farbe")?.addEventListener("input", () => { try { applyAlphaPreview(); } catch (_) {} });
   // Einmal initial — nach bindSetting hat das Style-Element den persistierten Wert
   setTimeout(syncAlphaStyleUI, 50);
   bindSetting("anim-overlays", _MODKEY, "show_overlays", { type: "bool" });
@@ -7062,6 +7084,13 @@ function mountAnimator(body, headerActions, opts) {
     // v0.6.0: Alpha-Modus = Stil "alpha". Vorher eigene Checkbox.
     return document.getElementById("anim-style")?.value === "alpha";
   }
+  /** 01.12.2026 — Farbe der Fläche bei „Ohne Karte“ einfarbig (#rrggbb), sonst "" (durchsichtig bzw. normale Karte). */
+  function currentAlphaFarbe() {
+    if (!currentAlphaEnabled() || document.getElementById("anim-alpha-bg")?.value !== "farbe") return "";
+    const f = String(document.getElementById("anim-alpha-farbe")?.value || "");
+    return /^#[0-9a-fA-F]{6}$/.test(f) ? f.toLowerCase() : "#00b140";
+  }
+  window.rzAlphaFarbe = currentAlphaFarbe;   // Export-Dialog: einfarbig = kein ProRes-Zwang
 
   // v0.9.407 — „OSM-Stil aktiv?" — true wenn die Engine im OSM-Modus läuft (kein
   // Token) ODER (Mapbox-Engine, aber ein OSM-Raster-Stil ist gewählt — Tour-Map).
@@ -15400,9 +15429,10 @@ function mountAnimator(body, headerActions, opts) {
     // Mapbox `background`-Layer hat keine Source, füllt den ganzen Viewport.
     if (!map) return;
     const enabled = currentAlphaEnabled();
+    const farbe = enabled ? currentAlphaFarbe() : "";   // 01.12.2026 — einfarbig: die Vorschau zeigt genau die Fläche
     // Hint-Banner im DOM (Viewport-Overlay) — User-freundliche Erklärung
     const hint = document.getElementById("anim-alpha-preview-hint");
-    if (hint) hint.hidden = !enabled;
+    if (hint) hint.hidden = !enabled || !!farbe;
     try {
       const beforeId = map.getLayer("preview-shadow") ? "preview-shadow"
                      : map.getLayer("preview-glow") ? "preview-glow"
@@ -15412,10 +15442,12 @@ function mountAnimator(body, headerActions, opts) {
           map.addLayer({
             id: "alpha-bg",
             type: "background",
-            paint: { "background-color": "#1a1a1a", "background-opacity": 0.94 }
+            paint: { "background-color": farbe || "#1a1a1a", "background-opacity": farbe ? 1 : 0.94 }
           }, beforeId);
         } else {
           map.setLayoutProperty("alpha-bg", "visibility", "visible");
+          map.setPaintProperty("alpha-bg", "background-color", farbe || "#1a1a1a");
+          map.setPaintProperty("alpha-bg", "background-opacity", farbe ? 1 : 0.94);
         }
       } else {
         if (map.getLayer("alpha-bg")) {
@@ -32180,7 +32212,7 @@ function mountAnimator(body, headerActions, opts) {
     const h = parseInt(document.getElementById("anim-h").value);
     // v0.9.245 — Codec kommt aus den globalen Einstellungen „Qualität & Export".
     const codec = (_settingsCache && _settingsCache.render && _settingsCache.render.codec) || "h264";
-    const alpha = document.getElementById("anim-style").value === "alpha";
+    const alpha = document.getElementById("anim-style").value === "alpha" && !currentAlphaFarbe();   // einfarbig: normaler Codec
     const gpxStem = (currentGpx.split(/[\\/]/).pop() || "tour").replace(/\.gpx$/i, "");
     // .mov für Alpha ODER ProRes-ohne-Alpha; .mp4 für H.264/H.265.
     const needsMov = alpha || String(codec).startsWith("prores");
@@ -32459,6 +32491,9 @@ function mountAnimator(body, headerActions, opts) {
         return isNaN(v) ? 5 : v;
       })(),
       transparent_background: document.getElementById("anim-style").value === "alpha",
+      // 01.12.2026 — „Ohne Karte“ einfarbig zum Ausstanzen (app.py _chroma_farbe)
+      alpha_hintergrund: currentAlphaFarbe() ? "farbe" : "transparent",
+      alpha_farbe: currentAlphaFarbe(),
       farbraum: document.getElementById("anim-farbraum")?.value || "sdr",   // 02.10.2026 — HDR
       // v0.4/v0.9.309: Schlagschatten — Slider IST der Schalter (Stärke 0 = aus).
       shadow_enabled: currentShadowEnabled(),

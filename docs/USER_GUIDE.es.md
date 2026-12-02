@@ -2797,6 +2797,7 @@ parado, número de paradas y cuántos segundos quedan en el vídeo.
   - En **Premiere Pro, Final Cut Pro, DaVinci Resolve, CapCut Pro** puedes superponer este archivo directamente **sobre vídeo real** — el track aparece como overlay animado sobre tu material de dron, GoPro o vlog.
   - En este modo **no se requiere** un token de Mapbox (no se renderiza ningún mapa).
   - El estilo de mapa, el terreno, la inclinación y el códec se ignoran en el modo alfa.
+  - **Fondo de color sólido para croma (desde v0.9.871):** debajo del estilo de mapa, en lugar de «Fondo transparente (ProRes 4444)» elige **«Fondo de color sólido (para croma)»** y el color al lado (por defecto: verde croma). El track y los elementos quedan sobre esa superficie y el vídeo usa el códec de los ajustes de exportación, p. ej. **H.265 en .mp4**. Es mucho más pequeño y rápido que ProRes 4444, sobre todo con tracks de muchas horas. En tu editor recortas la superficie con croma. Elige un color que no aparezca en el track ni en los elementos.
 
 **Posición manual del mapa (WYSIWYG):**
 Puedes **desplazar** el mapa de la vista previa con el ratón (clic+arrastrar) y hacer **zoom** con la rueda de scroll. El render adopta tu posición 1:1 — lo que ves en la vista previa es lo que sale en el vídeo.
