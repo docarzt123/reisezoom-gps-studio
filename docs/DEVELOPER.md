@@ -9807,6 +9807,35 @@ Stand gearbeitet, der nicht der gespeicherte war.
   5 rot), `tests/test_webkarte_archivname_pfeile.py` (alter Code: Kürzel-Namen, keine Pfeile).
 - Offen: der Speicherstau selbst — jede kleine Änderung schreibt die ganze Projektdatei neu.
 
+## Kastenwagen + Foto-Schilder ohne Namens-Dubletten (02.12.2026, v0.9.872)
+
+- `ui/js/rz-modelle.js`: `M.wohnmobil_kasten`, `VARIANTEN.wohnmobil = ["wohnmobil", "wohnmobil_kasten"]`. Im Animator
+  `WOHNMOBIL_FORMEN` in `MODELL_FORMEN` (verstecktes Feld `anim-dot-modell-wohnmobil`, Projektfeld
+  `marker_dot_modell_wohnmobil`) — dieselbe Zeile wie Auto-/Drohnen-Form, kein Python-Teil.
+- `_fotoSchluessel(pfad)` (module.js): Dubletten der Foto-Schilder über den vollen Pfad (klein, `/`), nur `_drops/<id>/`
+  über den Dateinamen (dort entsteht bei jedem Import eine neue Kopie). Gilt für `_animSignsAddPhotosFromBridge` und
+  `_animSignsFotosOhneOrt`. Meldung `photos.toast_loaded_teils` nennt Dubletten und unlesbare Dateien.
+- `ui/js/photos.js` `waehlen`: Knopf „{n} von {m} übernehmen“ (`photos.wahl_ok_n`).
+- Test: `tests/test_fotos_gleicher_name_kastenwagen.py`.
+
+### Video-Assistent: selbst gewählte Fotos immer im Video (03.12.2026, v0.9.872)
+
+- `ui/js/schnellvideo.js` `istPflicht(f)` = `gewaehlt || eigen || manuell` (Klick in der Liste setzt `gewaehlt`, wieder
+  aus löscht es; „Alle Medien der Tour“ und eigene Fotos setzen es ohnehin; selbst gewählte Clips zählen auch).
+- `stoppsWaehlen`: Pflicht-Stopps zuerst und ohne Budget, nur ≤ `GLEICHE_STELLE` an einem schon gewählten Foto wird
+  es dort ein weiteres Foto (wie bisher, verlängert über `zusatzS`). Vorschläge füllen nur das restliche Budget.
+  Ergebnis-Array trägt `ueberS` = Summe der Halte − Budget (≥ 0).
+- `fotosOhneHalt`: Pflicht-Fotos ohne Obergrenze; `ueberS` = 4 s Fahrt je Pflicht-Foto − Fahrzeit (≥ 0).
+- Im Dialog `laengerS()` (mal `HALT_FAKTOR` der Halte-Dauer) → `mitZusatz(patch, schilder, laengerS())` verlängert
+  `duration_s` beim Übernehmen und beim Anlegen. Anzeige: Info-Zeile der Fotos (`schnell.fotos_pflicht_laenger`) und
+  `#va-laenge-fotos` unter „Länge“ (`va.laenge_fotos`). Prüfstand `window.__rzSvLaenger` (solange der Dialog offen ist).
+- Vorschläge behalten ihr eigenes Budget (`summeV` / `nV`), Pflicht-Fotos kommen obendrauf.
+- Klick auf eine Kachel im Assistenten: aus → an + `gewaehlt`; an, nicht im Video, nicht gewählt → `gewaehlt` (kommt
+  hinein); sonst → aus. Danach `fotosZeigen()` (Haken, Zahl). „Im Video“ = `pfadeImVideo()`: Halte inkl. `weitere`,
+  ohne Halt inkl. Collage-Fotos. `leadZeigen()` hängt „· Video wird {s} s länger“ an „n von m kommen ins Video“
+  (`va.f_laenger`), weil `#sv-fotos-info` im Assistenten nur im ?-Hinweis steht.
+- Test: `tests/test_gewaehlte_fotos_immer.py`.
+
 ## „Ohne Karte“ einfarbig zum Ausstanzen (01.12.2026, v0.9.871)
 
 Zweite Variante des Alpha-Stils: dieselben Ebenen aus (`_alphaRenderEbenen`), aber deckende Farbe statt Alpha-Kanal.
@@ -9822,6 +9851,12 @@ Zweite Variante des Alpha-Stils: dieselben Ebenen aus (`_alphaRenderEbenen`), ab
   `farbe`; die eingespritzte CSS färbt `html, body` statt sie durchsichtig zu machen. Aufnahme bleibt JPEG (kein
   `omit_background`, weil `transparent_background` falsch ist), kein Kachel-Vorläufer.
 - Test: `tests/test_ohne_karte_einfarbig.py` (Brücke, Render H.265 mit Farbe in den Ecken, Oberfläche, Texte).
+- **07.12.2026 (Nutzermeldung, v0.9.872): keine Verläufe auf der Farbe.** Die Lesbarkeits-Verläufe der Einblendungen
+  (`.overlay-preview-layer.vl-oben/::before`, `vl-unten/::after`, `vl-links` als `background`) dunkelten die Keying-
+  Fläche ab → Schatten nach dem Keyen. Render: die eingespritzte CSS in `core/szene.py` blendet sie bei `farbe` (wie
+  bei `ohneVerlauf`) aus, jetzt einschließlich `background` für den Verlauf von links (fehlte vorher auch bei
+  `overlay-export --without-gradient`). Vorschau: Klasse `rz-ohne-verlauf` auf `#anim-overlay-preview`, gesetzt in
+  `_ctRendern()` und `applyAlphaPreview()`. Test prüft mit eingeschalteten Verläufen Rand- und Eckpixel.
 
 ## Komplette Durchsicht (30.11.2026, v0.9.870)
 

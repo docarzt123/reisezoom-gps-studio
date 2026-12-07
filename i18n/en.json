@@ -7632,5 +7632,15 @@
   "animator.alpha_bg.farbe": "Solid colour background (for keying)",
   "animator.alpha_bg.farbe_tip": "Colour of the area — green or blue that doesn't appear in the track",
   "animator.alpha_bg.hint": "Track and overlays on a solid colour — key it out in your editor (chroma key). The video uses the codec from the export settings (e.g. H.265) and is much smaller than ProRes 4444.",
-  "exportdlg.alpha_farbe": "No map, solid colour background for keying: the video uses the selected quality (H.265 is the smallest)."
+  "exportdlg.alpha_farbe": "No map, solid colour background for keying: the video uses the selected quality (H.265 is the smallest).",
+  "animator.dot.wohnmobil_form": "Camper shape",
+  "animator.dot.wohnmobil_wohnmobil": "Coachbuilt (over-cab)",
+  "animator.dot.wohnmobil_wohnmobil_kasten": "Camper van",
+  "photos.toast_loaded_teils": "{n} photos added · {d} were already in · {f} could not be read.",
+  "photos.wahl_ok_n": "Add {n} of {m}",
+  "schnell.fotos_pflicht_laenger": "all {p} photos you picked go in, the video gets {s} s longer",
+  "schnell.fotos_zu_viele_pflicht": "all photos you picked go in, plus the best of the suggestions",
+  "va.fl_fotos_laenger": "+{s} s for your photos",
+  "va.laenge_fotos": "+{s} s for the photos you picked, {g} s in total",
+  "va.f_laenger": "video gets {s} s longer"
 }

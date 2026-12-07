@@ -14,6 +14,32 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.872] – 2026-12-07
+
+### Added
+- **Camper as a camper van.** The 3D camper now has a second shape: next to the coachbuilt (over-cab) model a high-roof
+  camper van. Chosen in the track editor under “Camper shape”, saved per project, also in the rendered video.
+
+### Fixed
+- **Photos with the same file name were dropped.** When adding photos as signs, duplicates were detected by file name
+  only, so a second, different photo with the same name (other folder, second camera) silently did not become a sign.
+  Now the full path counts; only copies in the drop folder are still matched by name.
+- **Photo selection says how many come along.** With more than 60 photos only 40 are preselected; the confirm button
+  now reads “Add 40 of 312”, and the message afterwards names photos that were already in or could not be read.
+- **Video assistant: photos you pick always go in.** The photo stops had to fit into the chosen length, so with “Short”
+  only two or three photos made it, even ones you had picked yourself. Photos you switch on in the list, take from
+  “All media of the tour” or add yourself now always go into the video, and the video gets longer for them; the
+  assistant says by how much (in the photo step and under “Length”). “Few · Balanced · Many” now only applies to the
+  suggestions, which keep their own share; your photos come on top.
+- **Video assistant: clicking a suggested photo brings it in.** A suggested photo that did not make it into the video
+  (bright, no tick) was switched off by a click instead of being added, and the ticks and the “3 of 8” count did not
+  update after a click. Now a click on such a photo adds it, a click on a photo in the video takes it out, and photos
+  shown as extra photos at a stop count as being in the video.
+- **Without map, solid colour: no more shadow after keying.** The darkening gradients behind the overlays (top, bottom,
+  left, e.g. from a video template) were drawn on the keying colour too, so after chroma keying a shadow remained on
+  that side. With a solid colour background they are now left out, in the preview and in the video. The overlay export
+  option “without gradient” now also removes the gradient from the left.
+
 ## [0.9.871] – 2026-12-01
 
 ### Added

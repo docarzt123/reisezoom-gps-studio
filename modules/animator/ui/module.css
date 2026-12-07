@@ -1326,6 +1326,9 @@ body.rz-render-mode #anim-viewport .maplibregl-ctrl-top-right, body.rz-render-mo
 .overlay-preview-layer .ct.ct-am-lp.ct-lp-weg { visibility: hidden !important; }
 .overlay-preview-layer > svg.ct-lp-linien { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .overlay-preview-layer.vl-links { background: linear-gradient(to right, rgba(0,0,0,var(--vl-links, 0.4)), rgba(0,0,0,0) 62%); }
+/* 07.12.2026 — „Ohne Karte“ einfarbig (zum Ausstanzen): keine Abdunkel-Verläufe, sonst bleibt beim Keyen ein Schatten */
+.overlay-preview-layer.rz-ohne-verlauf { background: none !important; }
+.overlay-preview-layer.rz-ohne-verlauf::before, .overlay-preview-layer.rz-ohne-verlauf::after { display: none !important; }
 .overlay-preview-layer .ct-ele-raster-t { position: absolute; inset: 0; pointer-events: none; }
 .overlay-preview-layer .ct-ele-raster-t > span { position: absolute; bottom: 0.1em; margin-left: 0.3em; font-size: 0.85em; font-weight: 700; opacity: 0.9; white-space: nowrap; line-height: 1; }
 /* ── CONTAINER-CSS (Ende) ── */

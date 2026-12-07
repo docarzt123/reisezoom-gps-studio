@@ -230,7 +230,7 @@
   /** Dauer eines Bewegungszyklus in Sekunden Fahrt (in der App: Videosekunden, in denen sich der Laufpunkt bewegt). Fehlt = keine Bewegung. */
   const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, kajak: 1.5, sup: 2.2,
                    motorrad: 0.4, auto: 0.45, auto_klein: 0.45, auto_limousine: 0.45, auto_suv: 0.45, auto_sport: 0.45, auto_cabrio: 0.45, auto_pickup: 0.45, auto_van: 0.45, auto_gelaende: 0.45,
-                   wohnmobil: 0.6, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
+                   wohnmobil: 0.6, wohnmobil_kasten: 0.55, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
   M.flugzeug = (t) => {   // Mittelstreckenjet ~ 37 m, Spannweite 34 m
     const sw = (w) => Math.sin(w);
     t.rumpf([
@@ -398,6 +398,32 @@
     t.kasten(-1.13, 1.13, 2.0, 2.95, 2.15, 2.95, "weiss");                                           // Alkoven
     for (const sx of [1, -1]) t.kasten(0.75 * sx - 0.15, 0.75 * sx + 0.15, 3.45, 3.48, 0.75, 0.95, "licht");
     t.kasten(-0.5, 0.5, -1.5, -0.5, 3.0, 3.25, "farbe2");                                            // Dachluke
+  };
+
+  // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — Kastenwagen mit Hochdach ~ 6 m (Ducato-Klasse);
+  // weiß mit zweifarbigem Zierband wie der Alkoven, Schiebetür-Fenster rechts; Räder drehen
+  M.wohnmobil_kasten = (t, p) => {
+    const dr = -p * 2 * PI;
+    for (const sx of [1, -1]) for (const y of [-1.85, 2.05]) t.rad(0.95 * sx, y, 0.38, 0.38, 0.24, "grau", dr);
+    t.kasten(-1.0, 1.0, -3.0, 1.95, 0.42, 2.6, "weiss");                                              // Kasten mit Hochdach
+    t.kasten(-1.0, 1.0, 1.95, 2.6, 0.42, 1.25, "weiss");                                              // Fahrerhaus unten
+    t.kasten(-0.97, 0.97, 2.6, 3.0, 0.42, 1.02, "weiss");                                             // Motorhaube
+    t.quader([[-0.98, 1.95, 1.25], [0.98, 1.95, 1.25], [0.98, 2.6, 1.25], [-0.98, 2.6, 1.25],
+              [-0.95, 1.95, 2.4], [0.95, 1.95, 2.4], [0.95, 2.02, 2.4], [-0.95, 2.02, 2.4]], "glas");   // Frontscheibe
+    for (const sx of [1, -1]) {
+      t.kasten(sx * 0.995, sx * 1.012, -3.0, 2.6, 0.95, 1.08, "farbe");                               // Zierband zweifarbig
+      t.kasten(sx * 0.995, sx * 1.012, -3.0, 2.6, 1.08, 1.18, "farbe2");
+      t.kasten(sx * 0.995, sx * 1.012, 2.0, 2.45, 1.32, 1.95, "glas");                                // Seitenfenster Fahrerhaus
+      t.kasten(sx * 0.995, sx * 1.012, -2.3, -1.2, 1.45, 2.05, "glas");                               // Fenster hinten
+      t.kasten(sx * 1.0, sx * 1.16, 2.38, 2.48, 1.55, 1.85, "dunkel");                                // Spiegel
+      t.kasten(0.68 * sx - 0.14, 0.68 * sx + 0.14, 3.0, 3.03, 0.72, 0.9, "licht");                    // Scheinwerfer
+    }
+    t.kasten(-1.012, -0.995, 0.15, 1.35, 1.45, 2.05, "glas");                                         // Schiebetür (rechts)
+    for (const x of [-0.82, 0.08]) t.kasten(x, x + 0.74, -3.012, -2.995, 1.5, 2.15, "glas");          // Hecktüren
+    t.kasten(-1.0, 1.0, 3.0, 3.1, 0.42, 0.62, "dunkel");                                              // Stoßstange vorn
+    t.kasten(-1.0, 1.0, -3.1, -3.0, 0.42, 0.6, "dunkel");                                             // Stoßstange hinten
+    t.kasten(-0.4, 0.4, -1.7, -0.9, 2.6, 2.74, "farbe2");                                             // Dachluke
+    t.kasten(-0.6, 0.6, -0.5, 1.1, 2.6, 2.65, "dunkel");                                              // Solarmodul
   };
 
   M.bus = (t, p) => {   // Reisebus ~ 12 m; Räder drehen
@@ -808,17 +834,18 @@
     return FEST[rolle] || [0.8, 0.8, 0.8];
   }
   const ARTEN = ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende",
-                 "motorrad", "wohnmobil", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter", "ski",
+                 "motorrad", "wohnmobil", "wohnmobil_kasten", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter", "ski",
                  "zug", "boot", "segelboot", "faehre", "kajak", "sup", "flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"];
   const NAMEN = { auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV",
-                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß",
+                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß",
                   laeufer: "Laufen", reiter: "Reiten", ski: "Ski", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
                   sup: "SUP", flugzeug: "Flugzeug", hubschrauber: "Hubschrauber", drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen",
                   drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°", drohne_profi: "Drohne · Profi-Kamera", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const LICHT = (() => { const l = [-0.45, 0.55, 0.75], n = Math.hypot(...l); return l.map((x) => x / n); })();   // Ost, Nord, oben
   /** Varianten je Verkehrsart (für eine spätere Auswahl im Studio: Art „auto“ → eine dieser Formen) */
   const VARIANTEN = { auto: ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende"],
-                      drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"] };
+                      drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"],
+                      wohnmobil: ["wohnmobil", "wohnmobil_kasten"] };   // 02.12.2026
   /** Vorschau als Bild (Auswahlkacheln): Ansicht schräg von vorn rechts oben, Maler-Verfahren (hinten zuerst), Licht wie
    *  im Studio. `p` = { farbe, farbe2, phase, ruhe }. Ergebnis: Canvas `px` × `px`, durchsichtiger Grund. */
   const _vorschauCache = new Map();

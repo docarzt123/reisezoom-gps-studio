@@ -876,6 +876,8 @@ function mountAnimator(body, headerActions, opts) {
               <input type="hidden" id="anim-dot-modell-auto" value="auto">
               <!-- 10.11.2026 (Marc: „verschiedene Drohnen-Modelle“) — Form der 3D-Drohne (rz-modelle VARIANTEN.drohne) -->
               <input type="hidden" id="anim-dot-modell-drohne" value="drohne">
+              <!-- 02.12.2026 (Nutzerwunsch: Kastenwagen statt Alkoven) — Form des 3D-Wohnmobils (rz-modelle VARIANTEN.wohnmobil) -->
+              <input type="hidden" id="anim-dot-modell-wohnmobil" value="wohnmobil">
               <select id="anim-dot-fz-stil" class="select" hidden>
                 ${FZ_STILE.map(s => `<option value="${s}">${t("animator.dot.fzs_" + s, FZ_STIL_NAMEN[s])}</option>`).join("")}
               </select>
@@ -9894,14 +9896,18 @@ function mountAnimator(body, headerActions, opts) {
   // 10.11.2026 (Marc: „such mal verschiedene Drohnen-Modelle und baue das an“) — sechs Drohnen-Bauformen, Auswahl wie die Autos
   const DROHNEN_FORMEN = { drohne: "Faltdrohne", drohne_mini: "Mini mit Schutzkäfig", drohne_fpv: "FPV mit Ringen", drohne_race: "FPV-Racer",
                            drohne_360: "360°-Drohne", drohne_profi: "Profi-Kameradrohne" };
+  // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — zwei Wohnmobil-Bauformen
+  const WOHNMOBIL_FORMEN = { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen" };
   /** Laufpunkt-Formen mit wählbarer 3D-Bauform: Liste, verstecktes Feld, Zeilentitel, Präfix der Übersetzungen */
   const MODELL_FORMEN = {
     auto:   { formen: AUTO_FORMEN, feld: "anim-dot-modell-auto", titel: ["animator.dot.auto_form", "Auto-Form"], i18n: "animator.dot.auto_" },
     drohne: { formen: DROHNEN_FORMEN, feld: "anim-dot-modell-drohne", titel: ["animator.dot.drohne_form", "Drohnen-Form"], i18n: "animator.dot.drohne_" },
+    wohnmobil: { formen: WOHNMOBIL_FORMEN, feld: "anim-dot-modell-wohnmobil", titel: ["animator.dot.wohnmobil_form", "Wohnmobil-Form"], i18n: "animator.dot.wohnmobil_" },
   };
   function _modellForm(art) { const m = MODELL_FORMEN[art]; if (!m) return art; const v = document.getElementById(m.feld)?.value; return m.formen[v] ? v : art; }
   function dotModellAuto() { return _modellForm("auto"); }
   function dotModellDrohne() { return _modellForm("drohne"); }
+  function dotModellWohnmobil() { return _modellForm("wohnmobil"); }
   /** Modell-Art für eine Laufpunkt-Form: Auto/Drohne in der gewählten Bauform, sonst die Art selbst. */
   function _modellArt(art) { return MODELL_FORMEN[art] ? _modellForm(art) : art; }
   /** Hat die aktuelle Laufpunkt-Form eine Bauform-Auswahl (Auto, Drohne)? */
@@ -15433,6 +15439,7 @@ function mountAnimator(body, headerActions, opts) {
     // Hint-Banner im DOM (Viewport-Overlay) — User-freundliche Erklärung
     const hint = document.getElementById("anim-alpha-preview-hint");
     if (hint) hint.hidden = !enabled || !!farbe;
+    document.getElementById("anim-overlay-preview")?.classList.toggle("rz-ohne-verlauf", !!farbe);   // 07.12.2026 — keine Verläufe auf der Keying-Fläche
     try {
       const beforeId = map.getLayer("preview-shadow") ? "preview-shadow"
                      : map.getLayer("preview-glow") ? "preview-glow"
@@ -19555,6 +19562,16 @@ function mountAnimator(body, headerActions, opts) {
     }
     // v0.9.198 — Foto-Import: legt für jedes Foto (mit GPS) ein Schild MIT Bild an
     // den Aufnahme-Koordinaten an. Die Sign lädt ihren eigenen 600px-Thumb (imageSrc).
+    /** 02.12.2026 (Nutzer: „es können noch immer nicht alle Fotos eingefügt werden“) — Schlüssel gegen doppelte Foto-Schilder.
+     *  Vorher nur der Dateiname: zwei verschiedene Fotos mit gleichem Namen (zweite Kamera, Zähler neu begonnen, anderer
+     *  Ordner) — das zweite flog still raus. Jetzt der volle Pfad (ohne Groß/Klein, Trenner vereinheitlicht); nur Kopien
+     *  aus dem Ablage-Ordner `_drops/<id>/` (jeder Geotagger-/Drop-Import legt neue an, v0.9.378) zählen über den Namen. */
+    function _fotoSchluessel(p) {
+      const n = String(p || "").replace(/\\/g, "/").toLowerCase();
+      if (!n) return "";
+      return /\/_drops\//.test(n) ? "drop:" + n.split(/[\\/]/).pop() : "pfad:" + n;
+    }
+    window.__rzFotoSchluessel = _fotoSchluessel;   // Prüfstand
     async function _animSignsAddPhotosFromBridge(loader) {
       try {
         const res = await loader();
@@ -19594,14 +19611,14 @@ function mountAnimator(body, headerActions, opts) {
         // Pfad ist jedes Mal anders, obwohl es dasselbe Foto ist. Pfad-Dedup griff
         // deshalb nie → dieselben 141 Fotos landeten 5× im Projekt (705 Schilder,
         // Marc 2026-07-01). Basename ist im _drops-Schema eindeutig pro Quellfoto.
-        const _baseName = (p) => String(p || "").split(/[\\/]/).pop();
-        const seen = new Set(_animSignsList().map(s => _baseName(s.imageSrc)).filter(Boolean));
+        const seen = new Set(_animSignsList().map(s => _fotoSchluessel(s.imageSrc)).filter(Boolean));
         const list = _animSignsList().slice();
-        let added = 0;
+        let added = 0, schonDa = 0;
         photos.forEach(p => {
           const src = p.path || p.imageSrc || "";
-          const key = _baseName(src);
-          if (!src || !key || seen.has(key)) return;
+          const key = _fotoSchluessel(src);
+          if (!src || !key) return;
+          if (seen.has(key)) { schonDa++; return; }
           seen.add(key);
           const ta = timeAnchors[src];
           list.push({ ...(_SIGN_DEFAULTS),
@@ -19625,7 +19642,14 @@ function mountAnimator(body, headerActions, opts) {
           _animSignsSave(list);
           _animSignsAttachToMap();
           _animSignsRenderList();
-          toast(t("photos.toast_loaded", "%n Fotos geladen.").replace("%n", added), "ok", 2500);
+          // 02.12.2026 — ehrlich sagen, was nicht mitkam (schon drin / Datei nicht lesbar), statt nur die Zahl der neuen
+          const kaputt = (res && +res.failed_count) || 0;
+          if (schonDa || kaputt) {
+            toast(t("photos.toast_loaded_teils", "{n} Fotos übernommen · {d} waren schon drin · {f} ließen sich nicht lesen.")
+              .replace("{n}", added).replace("{d}", schonDa).replace("{f}", kaputt), kaputt ? "warn" : "ok", 6000);
+          } else {
+            toast(t("photos.toast_loaded", "%n Fotos geladen.").replace("%n", added), "ok", 2500);
+          }
         }
         if (ohneGps.length) await _animSignsFotosOhneOrt(ohneGps);
       } catch (e) {
@@ -19641,8 +19665,8 @@ function mountAnimator(body, headerActions, opts) {
       const n = currentCoords ? currentCoords.length : 0;
       if (n < 2) { toast(t("signs.need_track", "Erst eine GPX-Route laden."), "warn"); return 0; }
       const _baseName = (p) => String(p || "").split(/[\\/]/).pop();
-      const da = new Set(_animSignsList().map(s => _baseName(s.imageSrc)).filter(Boolean));
-      const neu = (pfade || []).filter(p => p && !da.has(_baseName(p)));
+      const da = new Set(_animSignsList().map(s => _fotoSchluessel(s.imageSrc)).filter(Boolean));   // 02.12.2026 — voller Pfad
+      const neu = (pfade || []).filter(p => p && !da.has(_fotoSchluessel(p)));
       if (!neu.length) return 0;
       const ja = await window.rzConfirm(t("photos.ohne_ort_titel", "Fotos ohne Ort platzieren?"),
         t("photos.ohne_ort_text", "{n} Fotos haben keine GPS-Position. Soll ich sie auf die Strecke legen? Mit Aufnahmezeit an die passende Stelle, sonst gleichmäßig verteilt — danach kannst du jedes Foto in der Schilder-Spur verschieben.")
@@ -21422,7 +21446,7 @@ function mountAnimator(body, headerActions, opts) {
     if (!speichern) return;
     try { if (!window.__rzUndoApplying) _animPushUndo(t("undo.laufpunkt_geaendert", "Laufpunkt geändert")); } catch (_) {}   // 10.09.2026
     const patch = { marker_dot_show: dotZeigen(), marker_dot_style: dotStil(), marker_dot_fz_stil: dotFzStil(),
-                    marker_dot_size: dotGroesse(), marker_dot_smooth: dotGlaettung(), marker_dot_modell_tempo: dotModellTempo(), marker_dot_modell_auto: dotModellAuto(), marker_dot_modell_drohne: dotModellDrohne(),
+                    marker_dot_size: dotGroesse(), marker_dot_smooth: dotGlaettung(), marker_dot_modell_tempo: dotModellTempo(), marker_dot_modell_auto: dotModellAuto(), marker_dot_modell_drohne: dotModellDrohne(), marker_dot_modell_wohnmobil: dotModellWohnmobil(),
                     marker_dot_rueckblick_m: dotRueckblick(),
                     marker_dot_bild: dotBild(), marker_dot_bild_form: dotBildForm(), marker_dot_bild_drehen: dotBildDrehen(),
                     marker_dot_sym_farbe: dotSymFarbe(), marker_dot_sym_dunkel: dotSymDunkel(), marker_dot_sym_akzent: dotSymAkzent(),
@@ -21562,6 +21586,7 @@ function mountAnimator(body, headerActions, opts) {
       if (fzs) fzs.value = FZ_STILE.includes(a.marker_dot_fz_stil) ? a.marker_dot_fz_stil : "plakette";
       const mta = document.getElementById("anim-dot-modell-auto"); if (mta) mta.value = AUTO_FORMEN[a.marker_dot_modell_auto] ? a.marker_dot_modell_auto : "auto";
       const mtd = document.getElementById("anim-dot-modell-drohne"); if (mtd) mtd.value = DROHNEN_FORMEN[a.marker_dot_modell_drohne] ? a.marker_dot_modell_drohne : "drohne";
+      const mtw = document.getElementById("anim-dot-modell-wohnmobil"); if (mtw) mtw.value = WOHNMOBIL_FORMEN[a.marker_dot_modell_wohnmobil] ? a.marker_dot_modell_wohnmobil : "wohnmobil";   // 02.12.2026
       const mte = document.getElementById("anim-dot-modell-tempo"); if (mte) mte.value = (a.marker_dot_modell_tempo != null && isFinite(+a.marker_dot_modell_tempo)) ? +a.marker_dot_modell_tempo : 1;   // 08.11.2026
       const lpb = document.getElementById("anim-dot-bild"); if (lpb) lpb.value = a.marker_dot_bild || "";
       const lpf = document.getElementById("anim-dot-bild-form"); if (lpf) lpf.value = LP_FORMEN.includes(a.marker_dot_bild_form) ? a.marker_dot_bild_form : "plakette";
@@ -24174,6 +24199,8 @@ function mountAnimator(body, headerActions, opts) {
     layer.style.setProperty("--vl-links", String((v.links && v.links.staerke) || 0.4));
     layer.style.setProperty("--vl-oben", String(v.oben.staerke));
     layer.style.setProperty("--vl-unten", String(v.unten.staerke));
+    // 07.12.2026 — einfarbiger Hintergrund zum Ausstanzen: Verläufe würden die Keying-Farbe abdunkeln (Schatten nach dem Keyen)
+    try { layer.classList.toggle("rz-ohne-verlauf", !!currentAlphaFarbe()); } catch (_) {}
     const master = document.getElementById("anim-overlays")?.checked ?? true;
     if (_isReiseroute || !master || !window.rzContainer) { layer.querySelectorAll(":scope > .ct").forEach(e => e.remove()); return; }
     const liste = _ctListe().filter(c => c.an);

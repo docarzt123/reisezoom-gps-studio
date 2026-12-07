@@ -7632,5 +7632,15 @@
   "animator.alpha_bg.farbe": "Fondo de color sólido (para croma)",
   "animator.alpha_bg.farbe_tip": "Color de la superficie — verde o azul que no aparezca en el track",
   "animator.alpha_bg.hint": "Track y elementos sobre un color sólido — recórtalo en el editor con croma. El vídeo usa el códec de los ajustes de exportación (p. ej. H.265) y es mucho más pequeño que ProRes 4444.",
-  "exportdlg.alpha_farbe": "Sin mapa, fondo de color sólido para croma: el vídeo usa la calidad elegida (H.265 es el más pequeño)."
+  "exportdlg.alpha_farbe": "Sin mapa, fondo de color sólido para croma: el vídeo usa la calidad elegida (H.265 es el más pequeño).",
+  "animator.dot.wohnmobil_form": "Forma de autocaravana",
+  "animator.dot.wohnmobil_wohnmobil": "Capuchina",
+  "animator.dot.wohnmobil_wohnmobil_kasten": "Furgoneta camper",
+  "photos.toast_loaded_teils": "{n} fotos añadidas · {d} ya estaban · {f} no se pudieron leer.",
+  "photos.wahl_ok_n": "Añadir {n} de {m}",
+  "schnell.fotos_pflicht_laenger": "entran las {p} fotos que elegiste, el vídeo dura {s} s más",
+  "schnell.fotos_zu_viele_pflicht": "entran todas las fotos que elegiste y las mejores de las sugerencias",
+  "va.fl_fotos_laenger": "+{s} s para tus fotos",
+  "va.laenge_fotos": "+{s} s para las fotos que elegiste, {g} s en total",
+  "va.f_laenger": "el vídeo dura {s} s más"
 }

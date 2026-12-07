@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Tue, 01 Dec 2026 08:03:57 +0000</lastBuildDate>
+<lastBuildDate>Mon, 07 Dec 2026 16:02:52 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.872</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-872</link>
+<guid isPermaLink="false">gps-studio-v0.9.872</guid>
+<pubDate>Mon, 07 Dec 2026 12:00:00 +0000</pubDate>
+<description>Wohnmobil auch als Kastenwagen — Das 3D-Wohnmobil gibt es jetzt in zwei Formen: Alkoven oder Kastenwagen mit Hochdach. Du wählst sie im Track-Editor unter „Wohnmobil-Form“, auch im fertigen Video.
+
+Alle Fotos kommen mit — Hattest du zwei verschiedene Fotos mit demselben Dateinamen, zum Beispiel aus zwei Kameras oder Ordnern, wurde das zweite still nicht übernommen. Jetzt werden beide Schilder.
+
+Fotoauswahl sagt, wie viele mitkommen — Bei mehr als 60 Fotos sind erst einmal 40 vorgewählt. Der Knopf zeigt jetzt zum Beispiel „40 von 312 übernehmen“, und die Meldung danach nennt, was schon drin war oder sich nicht lesen ließ.
+
+Video-Assistent: deine Fotos kommen alle rein — Bisher mussten die Fotostopps in die gewählte Länge passen, bei „Kurz“ waren das nur zwei oder drei Fotos, auch wenn du selbst mehr ausgesucht hattest. Jetzt kommt jedes Foto, das du selbst auswählst, ins Video, und das Video wird dafür länger. Der Assistent sagt dir, um wie viel. „Wenige · Ausgewogen · Viele“ gilt nur noch für die Vorschläge, deine Fotos kommen obendrauf.</description>
+</item>
 <item>
 <title>v0.9.871</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-871</link>
@@ -213,19 +226,6 @@ Schild im Editor wirkte immer sichtbar — Das Schild, das du gerade bearbeitest
 <guid isPermaLink="false">gps-studio-v0.9.853</guid>
 <pubDate>Tue, 03 Nov 2026 12:00:00 +0000</pubDate>
 <description>MapTiler-Knopf im Hinweis wieder erreichbar — Seit 0.9.851 wird der Hinweis „nur grobes Satellitenbild“ nach 8 Sekunden zum gelben Warnzeichen neben den Zoom-Knöpfen — dabei verschwanden die Knöpfe „MapTiler-Satellit“ und „Kartenstil mit Namen“, und ein Klick aufs Zeichen tat nichts. Jetzt klappt ein Klick auf das Zeichen den Hinweis mit beiden Knöpfen wieder auf; er bleibt offen, bis du ihn mit ✕ schließt.</description>
-</item>
-<item>
-<title>v0.9.852</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-852</link>
-<guid isPermaLink="false">gps-studio-v0.9.852</guid>
-<pubDate>Tue, 03 Nov 2026 12:00:00 +0000</pubDate>
-<description>Videovorlagen als Datei weitergeben — Jede der zehn Vorlagen und jede eigene ★-Vorlage lässt sich als .rzstyle -Datei speichern (Animator → Overlays → „Stil exportieren“ oder im Reiter „Stil“ des Videoassistenten) und mit „Stil importieren“ wieder als eigene Vorlage holen — zum Teilen oder für den Umzug auf ein anderes Gerät. Die Texte stehen als Platzhalter drin, die Vorlage passt also zu jeder Tour und Sprache.
-
-„Höchstens“-Breite für Overlays — Bei automatischer Größe kannst du ein Overlay auf einen Anteil der Bildbreite begrenzen (Overlay-Editor → Position und Größe). Langer Text bricht dann um, statt über andere Overlays oder den Bildrand zu laufen.
-
-Lange Titel in den Videovorlagen — Titel liefen über das Papierband (Randnotiz), die Notiz (Feldbuch) oder über die Übersichtskarte aus dem Bild. Jetzt haben die Titel eine Höchstbreite und brechen um.
-
-Lichtglas im Format 1:1 — Das Höhenprofil verdeckte den dritten Live-Wert. Im quadratischen Format zeigt das Glasband jetzt zwei Live-Werte, das Profil erscheint nur unterwegs, und die Endwerte haben das Band für sich.</description>
 </item>
 </channel>
 </rss>

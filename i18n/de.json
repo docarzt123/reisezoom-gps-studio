@@ -7632,5 +7632,15 @@
   "animator.alpha_bg.farbe": "Hintergrund einfarbig (zum Ausstanzen)",
   "animator.alpha_bg.farbe_tip": "Farbe der Fläche — Grün oder Blau, die im Track nicht vorkommt",
   "animator.alpha_bg.hint": "Track und Einblendungen auf einer einfarbigen Fläche — im Schnittprogramm per Chroma-Key ausstanzen. Das Video entsteht mit dem Codec aus den Export-Einstellungen (z. B. H.265) und ist viel kleiner als ProRes 4444.",
-  "exportdlg.alpha_farbe": "Ohne Karte, einfarbiger Hintergrund zum Ausstanzen: Das Video entsteht mit der gewählten Qualität (H.265 ist am kleinsten)."
+  "exportdlg.alpha_farbe": "Ohne Karte, einfarbiger Hintergrund zum Ausstanzen: Das Video entsteht mit der gewählten Qualität (H.265 ist am kleinsten).",
+  "animator.dot.wohnmobil_form": "Wohnmobil-Form",
+  "animator.dot.wohnmobil_wohnmobil": "Alkoven",
+  "animator.dot.wohnmobil_wohnmobil_kasten": "Kastenwagen",
+  "photos.toast_loaded_teils": "{n} Fotos übernommen · {d} waren schon drin · {f} ließen sich nicht lesen.",
+  "photos.wahl_ok_n": "{n} von {m} übernehmen",
+  "schnell.fotos_pflicht_laenger": "deine {p} gewählten Fotos kommen alle rein, das Video wird {s} s länger",
+  "schnell.fotos_zu_viele_pflicht": "deine gewählten Fotos kommen alle rein, von den Vorschlägen die besten",
+  "va.fl_fotos_laenger": "+{s} s für deine Fotos",
+  "va.laenge_fotos": "+{s} s für deine gewählten Fotos, insgesamt {g} s",
+  "va.f_laenger": "Video wird {s} s länger"
 }

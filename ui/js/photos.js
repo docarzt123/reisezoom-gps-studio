@@ -650,6 +650,10 @@
         const n = raster.querySelectorAll("input[data-fw]:checked").length;
         zahl.textContent = t("photos.wahl_zahl", "{n} von {m} gewählt")
           .replace("{n}", n).replace("{m}", photos.length);
+        // 02.12.2026 (Nutzer: „Die Beschränkung auf sehr wenige Fotos“) — bei vielen Fotos sind nur 40 vorgewählt; der Knopf
+        // sagt jetzt, wie viele mitkommen, damit niemand mit „Übernehmen“ unbemerkt nur einen Teil nimmt
+        const okKnopf = document.getElementById("foto-wahl-ok");
+        if (okKnopf) okKnopf.textContent = t("photos.wahl_ok_n", "{n} von {m} übernehmen").replace("{n}", n).replace("{m}", photos.length);
         raster.querySelectorAll("input[data-fw]").forEach((c) =>
           c.closest(".foto-wahl-kachel").classList.toggle("ist-an", c.checked));
       };

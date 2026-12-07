@@ -832,8 +832,8 @@
     return Math.round(z * 100) / 100;
   }
   /** Gewählte Länge + Zusatz der weiteren Fotos ins Projekt (die Strecke behält ihre Zeit). */
-  function mitZusatz(patch, schilder) {
-    const z = zusatzS(schilder);
+  function mitZusatz(patch, schilder, extraS) {
+    const z = zusatzS(schilder) + (isFinite(+extraS) && +extraS > 0 ? +extraS : 0);   // 03.12.2026 — + selbst gewählte Fotos
     if (z > 0 && patch && isFinite(+patch.duration_s)) patch.duration_s = Math.round((+patch.duration_s + z) * 100) / 100;
     return patch;
   }
@@ -885,25 +885,40 @@
     return erste.sort((a, b) => b.wert - a.wert).concat(kand.filter(x => !erste.includes(x)));
   }
   const manuellZuerst = (liste) => [...liste.filter(k => k.manuell), ...liste.filter(k => !k.manuell)];
+  /** 03.12.2026 (Nutzermeldung: „Ich wähle max. 10 Fotos aus. Und angeboten werden mir dann maximal bei ‚viele‘ 2 Bilder“) —
+   *  was der Nutzer selbst ausgesucht hat (in der Liste angeklickt, aus „Alle Medien der Tour“, eigene Fotos, von Hand
+   *  gesetzt), kommt IMMER ins Video; reicht die Zeit nicht, wird das Video länger (`ueberS` am Ergebnis). Das Budget
+   *  „Wenige/Ausgewogen/Viele“ gilt nur noch für die Vorschläge. */
+  const istPflicht = (f) => !!(f && (f.gewaehlt || f.eigen || f.manuell));
+  const pflichtZuerst = (liste) => [...liste.filter(k => k.pflicht), ...liste.filter(k => !k.pflicht)];
   function stoppsWaehlen(fotos, clips, animS, mitTon, opt) {
     const budget = Math.max(0, animS * 0.5 * ((opt && opt.faktor) || 1));
     const kand = [].concat(
-      (fotos || []).map(f => ({ art: "foto", f, kosten: STOPP_KOSTEN, wert: +f.wert || 0, bei: +f.bei, manuell: !!f.manuell })),
-      (clips || []).map(c => ({ art: "clip", f: c, kosten: Math.min(CLIP_S, Math.max(0.5, +c.dauer || CLIP_S)), wert: (+c.wert || 0) + 1, bei: +c.bei })));
+      (fotos || []).map(f => ({ art: "foto", f, kosten: STOPP_KOSTEN, wert: +f.wert || 0, bei: +f.bei, manuell: !!f.manuell, pflicht: istPflicht(f) })),
+      (clips || []).map(c => ({ art: "clip", f: c, kosten: Math.min(CLIP_S, Math.max(0.5, +c.dauer || CLIP_S)), wert: (+c.wert || 0) + 1, bei: +c.bei, pflicht: !!c.gewaehlt })));
     kand.sort((a, b) => b.wert - a.wert || a.bei - b.bei);
-    let summe = 0;
+    let summe = 0, summeV = 0;
     const wahl = [];
     // 21.10.2026 (Web-Version) — von Hand gesetzte Fotos kommen zuerst ins Budget; bei „Kurz“ fiel ein selbst ans Ende
     // gesetztes Foto sonst gegen wertvollere weg
-    for (const k of manuellZuerst(kapitelZuerst(kand, opt && opt.kapitel))) {
-      if (summe + k.kosten > budget + 1e-6) continue;
+    for (const k of pflichtZuerst(manuellZuerst(kapitelZuerst(kand, opt && opt.kapitel)))) {
+      if (k.pflicht) {
+        // selbst gewählt: ohne Budget; nur an derselben Stelle wie ein schon gewähltes Foto kommt es dort dazu (s. u.)
+        if (k.art === "foto" && wahl.some(x => x.art === "foto" && Math.abs(x.bei - k.bei) <= GLEICHE_STELLE)) continue;
+        wahl.push(k); summe += k.kosten; continue;
+      }
+      // Vorschläge behalten ihr eigenes Budget — ein selbst gewähltes Foto kommt DAZU und verdrängt keinen (Klicktest
+      // 03.12.: „2 von 8“ blieb nach dem Klick stehen, weil der Vorschlag dafür herausfiel)
+      if (summeV + k.kosten > budget + 1e-6) continue;
       if (wahl.some(x => Math.abs(x.bei - k.bei) < 0.04)) continue;
-      wahl.push(k); summe += k.kosten;
+      wahl.push(k); summe += k.kosten; summeV += k.kosten;
     }
     wahl.sort((a, b) => a.bei - b.bei);
     // 15.11.2026 — Fotos derselben Stelle, die wegen Abstand/Budget nicht selbst gewählt sind, kommen zum Foto dazu
     anStelleHaengen(wahl.filter(k => k.art === "foto"), kand.filter(k => k.art === "foto" && !wahl.includes(k)));
-    return wahl.map(k => Object.assign(k.art === "clip" ? clipSchild(k.f, mitTon) : fotostoppSchilder([k.f], 1e9)[0], { __bei: k.bei }));
+    const out = wahl.map(k => Object.assign(k.art === "clip" ? clipSchild(k.f, mitTon) : fotostoppSchilder([k.f], 1e9)[0], { __bei: k.bei }));
+    out.ueberS = Math.round(Math.max(0, summe - budget) * 100) / 100;   // so viel länger wird das Video
+    return out;
   }
   /** 05.10.2026 (Vorlagen Tagebuch/Puls) — Fotos OHNE Halt: die Fahrt läuft weiter, das Foto steht ~3 s. Kostet keine
    *  Länge; damit es nicht wimmelt, höchstens eins je 4 s Animation und 6 % Strecke Abstand (auch zu Clip-Stopps).
@@ -913,15 +928,29 @@
     const max = Math.max(0, Math.floor(animS / 4 * ((opt && opt.faktor) || 1)));
     const kand = (fotos || []).map(f => ({ f, bei: +f.bei, wert: +f.wert || 0, manuell: !!f.manuell })).filter(k => isFinite(k.bei))
       .sort((a, b) => b.wert - a.wert || a.bei - b.bei);
+    kand.forEach(k => { k.pflicht = istPflicht(k.f); });
     const wahl = [], besetzt = (belegt || []).slice();
-    for (const k of manuellZuerst(kapitelZuerst(kand, opt && opt.kapitel))) {
-      if (wahl.length >= max) break;
+    let nPflicht = 0, nV = 0;
+    for (const k of pflichtZuerst(manuellZuerst(kapitelZuerst(kand, opt && opt.kapitel)))) {
+      if (k.pflicht) {   // 03.12.2026 — selbst gewählt: ohne Obergrenze, nur dieselbe Stelle wird zur Collage
+        // ohne Collage wäre ein angehängtes Foto unsichtbar — dann kommt es als eigenes Foto
+        if (opt && opt.collage && wahl.some(x => Math.abs(x.bei - k.bei) <= GLEICHE_STELLE)) continue;
+        wahl.push(k); besetzt.push(k.bei); nPflicht++; continue;
+      }
+      if (nV >= max) continue;   // Vorschläge: eigene Obergrenze, selbst gewählte kommen dazu
       if (besetzt.some(b => Math.abs(b - k.bei) < 0.06)) continue;
-      wahl.push(k); besetzt.push(k.bei);
+      wahl.push(k); besetzt.push(k.bei); nV++;
     }
-    const spanne = OHNE_HALT_S / Math.max(1, animS);
+    // Damit es nicht wimmelt, bekommt jedes selbst gewählte Foto rund 4 s Fahrt (die Vorschläge ihren Anteil wie bisher) —
+    // reicht die Fahrzeit nicht, wird das Video so viel länger
+    const fak = (opt && opt.faktor) || 1;
+    const ueberS = nPflicht ? Math.round(Math.max(0, nPflicht * 4 + nV * 4 / fak - animS) * 100) / 100 : 0;
+    const animS2 = animS + ueberS;
+    const spanne = OHNE_HALT_S / Math.max(1, animS2);
     anStelleHaengen(wahl, kand.filter(k => !wahl.includes(k)));   // 15.11.2026 — für „Als Collage zeigen“
-    return wahl.sort((a, b) => a.bei - b.bei).map(k => ({ f: k.f, bei: k.bei, von: Math.max(0, k.bei - 0.004), bis: Math.min(1, k.bei + spanne) }));
+    const out = wahl.sort((a, b) => a.bei - b.bei).map(k => ({ f: k.f, bei: k.bei, von: Math.max(0, k.bei - 0.004), bis: Math.min(1, k.bei + spanne) }));
+    out.ueberS = ueberS;
+    return out;
   }
   // 15.11.2026 — Prüfstand (tests/test_mehrere_fotos_stelle.py): Auswahl und Zusatzlänge ohne Dialog prüfen
   window.__rzSvPruef = { stoppsWaehlen: (...a) => stoppsWaehlen(...a), fotosOhneHalt: (...a) => fotosOhneHalt(...a),
@@ -1636,6 +1665,7 @@
         ${wahl('data-sv-gruppe="laenge"', "data-sv-wert", [["kurz", "", T("schnell.kurz", "Kurz"), "20 s"], ["normal", "", T("schnell.normal", "Normal"), "40 s"], ["lang", "", T("schnell.lang", "Lang"), "60 s"], ["eigen", "", T("va.eigen", "Eigene"), "…"]]
           .concat(w.animatorS > 0 ? [["animator", "", T("va.wie_animator", "Wie im Animator"), Math.round(w.animatorS) + " s"]] : []), w.laenge)}
         <div class="sv-eigen-zeile" id="sv-eigen-zeile"${w.laenge === "eigen" ? "" : " hidden"}><input type="number" id="sv-eigen" class="lib-input" min="${LAENGE_MIN}" max="${LAENGE_MAX}" step="5" value="${w.eigenS}"> <span class="muted">${esc(T("schnell.eigen_laenge_s", "Sekunden ({min}–{max})", { min: LAENGE_MIN, max: LAENGE_MAX }))}</span></div>
+        <div class="muted va-laenge-fotos" id="va-laenge-fotos" hidden></div>
 ${mehrAuf(1)}
         ${feldKopf("route", T("animator.field.pace_mode", "Verteilung über den Track"), q(T("animator.pace_mode.hint", "")))}
         ${wahl('data-va-pace', "data-va-pace-w", [["even", "", T("animator.pace.even", "Gleichmäßig")]].concat(vaHatZeit(v) ? [["real", "", T("animator.pace.real", "Echtes Tempo")]] : []), w.pace === "real" && vaHatZeit(v) ? "real" : "even")}
@@ -1980,7 +2010,24 @@ ${mehrAuf(1)}
     // Fotostopps: Vorschlag aus dem Foto-Bestand, im Dialog abwählbar (Marc, Q1 „beides")
     w.fotos = []; w.fotosAus = new Set(); w.fotosLaden = true;
     const animSJetzt = () => Math.max(8, laengeS(w) - introS(w) - holdS(w));
+    /** 03.12.2026 — unter „Länge“: wie viel länger das Video für die selbst gewählten Fotos wird. */
+    const laengeFotosZeigen = (lz) => {
+      const e = box.querySelector("#va-laenge-fotos"); if (!e) return;
+      e.hidden = !(lz > 0);
+      e.textContent = lz > 0 ? T("va.laenge_fotos", "+{s} s für deine gewählten Fotos, insgesamt {g} s", { s: lz, g: laengeS(w) + lz }) : "";
+    };
+    /** Assistent: „5 von 8 kommen ins Video“ — seit 03.12.2026 mit „· Video wird 12 s länger“ (die Info-Zeile darunter ist
+     *  im Assistenten nur im ?-Hinweis zu sehen; Klicktest). */
+    const leadZeigen = (imVideo) => {
+      const lead = box.querySelector("#va-f-lead"); if (!lead) return;
+      const iv = imVideo || pfadeImVideo(false), lz = laengerS();
+      const fan = box.querySelector("#sv-fotos-an");
+      lead.textContent = T("va.f_lead2", "{n} von {m} kommen ins Video", { n: w.fotos.filter(f => iv.has(f.path)).length, m: w.fotos.length })
+        + (fotoOpt() && fotoOpt().kapitel ? " · " + T("va.f_kapitel2", "je Tag zuerst das beste") : "")
+        + (lz > 0 && !(fan && !fan.checked) ? " · " + T("va.f_laenger", "Video wird {s} s länger", { s: lz }) : "");
+    };
     const fotosInfo = () => {
+      laengeFotosZeigen(0);
       const z = box.querySelector("#sv-fotos-info"); if (!z) return;
       const an = w.fotos.filter((_, i) => !w.fotosAus.has(i));
       if (!w.fotos.length) { z.textContent = ""; return; }
@@ -1994,7 +2041,12 @@ ${mehrAuf(1)}
         n = ohneHaltJetzt().length;
         z.textContent = T("schnell.fotos_info_ohne", "{n} Fotos · ohne Halt, die Fahrt läuft weiter").replace("{n}", n);
       }
-      z.textContent += (n < an.length ? " · " + T("schnell.fotos_zu_viele", "für diese Länge passen nicht alle — die besten kommen rein") : "");
+      // 03.12.2026 — selbst gewählte kommen alle rein; sagen, um wie viel das Video dafür länger wird
+      const nP = an.filter(f => istPflicht(f)).length, lz = laengerS();
+      laengeFotosZeigen(lz);
+      if (ASS) leadZeigen();
+      if (nP && lz > 0) z.textContent += " · " + T("schnell.fotos_pflicht_laenger", "deine {p} gewählten Fotos kommen alle rein, das Video wird {s} s länger").replace("{p}", nP).replace("{s}", lz);
+      else if (n < an.length) z.textContent += " · " + (nP ? T("schnell.fotos_zu_viele_pflicht", "deine gewählten Fotos kommen alle rein, von den Vorschlägen die besten") : T("schnell.fotos_zu_viele", "für diese Länge passen nicht alle — die besten kommen rein"));
       mehrKurz();
       try { mehrfachZeigen(); } catch (err) { if (window.rzSwallow) rzSwallow(err, "assistent:mehrfach"); }
     };
@@ -2044,15 +2096,13 @@ ${mehrAuf(1)}
         fotosInfo(); return;
       }
       let imVideo = new Set();
-      if (ASS) try { stoppsJetzt().concat(ohneHaltJetzt().map(k => ({ imageSrc: k.f.path }))).forEach(x => x.imageSrc && imVideo.add(x.imageSrc)); } catch (_) {}
+      if (ASS) imVideo = pfadeImVideo(false);
       l.innerHTML = w.fotos.map((f, i) => `<button type="button" class="sv-foto${w.fotosAus.has(i) ? "" : " is-on"}${f.eigen ? " ist-eigen" : ""}${imVideo.has(f.path) ? " va-im-video" : ""}" data-sv-foto="${i}" title="${esc([String(f.path).split(/[\\/]/).pop()].concat(f.eigen ? [T("schnell.foto_eigen", "eigenes Foto")] : grundText(f.grund)).join(" · "))}">`
         + (f.thumb ? `<img src="${f.thumb}" alt="">` : `<span class="sv-foto-leer">${vaIc("image", 18)}</span>`) + `<span class="sv-foto-zeit">${esc(f.zeit || "")}</span>`
         + `<span class="sv-foto-gross" data-sv-gross="${i}" title="${esc(T("schnell.foto_gross", "Groß ansehen"))}">${vaIc("maximize-2", 12)}</span>`
         + (ASS ? (imVideo.has(f.path) ? `<span class="va-haken">${I("check", 13)}</span>` : "") + (imVideo.has(f.path) ? `<span class="va-foto-grund">${esc(fotoGrund(f) || T("va.f_im_video", "im Video"))}</span>` : "") : "") + `</button>`).join("");
       if (ASS) {
-        const lead = box.querySelector("#va-f-lead");
-        if (lead) lead.textContent = T("va.f_lead2", "{n} von {m} kommen ins Video", { n: imVideo.size, m: w.fotos.length })
-          + (fotoOpt() && fotoOpt().kapitel ? " · " + T("va.f_kapitel2", "je Tag zuerst das beste") : "");
+        leadZeigen(imVideo);
         // 12.10.2026 — Wenige/Ausgewogen/Viele mit der Zahl, die bei dieser Länge tatsächlich ins Video kommt
         const alt = w.fotoMenge, jetzt = isFinite(+alt) ? +alt : 0.5;
         box.querySelectorAll("[data-va-f-menge]").forEach(b => {
@@ -2134,11 +2184,7 @@ ${mehrAuf(1)}
     let alleMedien = null, alleLaedt = false;
     const alleThumbs = new Map();
     const GEWAEHLT_WERT = 1000;
-    const imVideoPfade = () => {
-      const s_ = new Set();
-      try { stoppsJetzt().forEach(x => { if (x.clip && x.clip.pfad) s_.add(x.clip.pfad); else if (x.imageSrc) s_.add(x.imageSrc); }); ohneHaltJetzt().forEach(k => s_.add(k.f.path)); } catch (_) {}
-      return s_;
-    };
+    const imVideoPfade = () => pfadeImVideo(true);
     async function alleLaden() {
       if (alleMedien || alleLaedt) return;
       alleLaedt = true; alleZeichnen();
@@ -2267,7 +2313,15 @@ ${mehrAuf(1)}
       if (g) { const f = w.fotos[+g.dataset.svGross]; if (f) lupe(f.path, w.fotos.map(x => x.path)); return; }
       const b = e.target.closest("[data-sv-foto]"); if (!b) return;
       const i = +b.dataset.svFoto;
-      if (w.fotosAus.has(i)) w.fotosAus.delete(i); else w.fotosAus.add(i);
+      // 03.12.2026 — angeklickt = selbst gewählt (kommt sicher ins Video); wieder aus = wieder nur Vorschlag.
+      // Im Assistenten (Klicktest, Nutzermeldung „angeboten werden mir maximal 2“): ein vorgeschlagenes Foto, das NICHT ins
+      // Video kommt (hell, ohne Haken), holt der Klick hinein, statt es abzuschalten; erst ein Foto im Video nimmt er heraus.
+      const f_ = w.fotos[i];
+      const drin = ASS && f_ && !w.fotosAus.has(i) && (() => { try { return imVideoPfade().has(f_.path); } catch (_) { return true; } })();
+      if (w.fotosAus.has(i)) { w.fotosAus.delete(i); if (f_) f_.gewaehlt = true; }
+      else if (ASS && f_ && !drin && !f_.gewaehlt) { f_.gewaehlt = true; f_.wert = Math.max(+f_.wert || 0, GEWAEHLT_WERT); }
+      else { w.fotosAus.add(i); if (f_ && !f_.eigen) delete f_.gewaehlt; }
+      if (ASS) { fotosZeigen(); return; }   // Haken, „n von m“ und die Zahlen bei Wenige/Viele neu
       b.classList.toggle("is-on", !w.fotosAus.has(i));
       fotosInfo(); zutatenStand(); vorschau.inhalt();
     });
@@ -2825,12 +2879,37 @@ ${mehrAuf(1)}
     function fotoOpt() {
       if (!ASS) return null;
       const m = isFinite(+w.fotoMenge) ? Math.max(0, Math.min(1, +w.fotoMenge)) : 0.5;
-      return { faktor: 0.4 + 1.2 * m, kapitel: (w.lbTage > 1 && Array.isArray(w.lbKapitel)) ? w.lbKapitel.map(k => +k.bei).filter(isFinite) : null };
+      return { faktor: 0.4 + 1.2 * m, collage: !!w.collage, kapitel: (w.lbTage > 1 && Array.isArray(w.lbKapitel)) ? w.lbKapitel.map(k => +k.bei).filter(isFinite) : null };
     }
     /** 05.10.2026 — Fotos ohne Halt (Sofortbild / Bild im Bild), mit Abstand zu den Clip-Stopps. */
     function ohneHaltJetzt() {
       if (fotoArtJetzt() === "gross") return [];
       return fotosOhneHalt(fotosGewaehlt(), animSJetzt(), stoppsJetzt().map(x => x.__bei), fotoOpt());
+    }
+    /** 03.12.2026 — Sekunden, um die selbst gewählte Fotos (und Clips) das Video verlängern, weil sie nicht in die
+     *  gewählte Länge passen (Halte-Dauer des Assistenten eingerechnet). */
+    function laengerS() {
+      try {
+        const st = stoppsJetzt();
+        let z = (st.ueberS || 0) * ((ASS && HALT_FAKTOR[w.halteDauer]) || 1);
+        if (fotoArtJetzt() !== "gross") z += ohneHaltJetzt().ueberS || 0;
+        return Math.round(z);
+      } catch (_) { return 0; }
+    }
+    window.__rzSvLaenger = laengerS;   // Prüfstand (nur solange der Dialog offen ist)
+    /** 03.12.2026 — alle Pfade, die ins Video kommen, auch die weiteren Fotos an einem Halt (und in der Collage); sonst
+     *  galt ein selbst gewähltes Foto an derselben Stelle als „nicht drin“ und ließ sich per Klick nicht mehr abwählen. */
+    function pfadeImVideo(mitClips) {
+      const s_ = new Set();
+      try {
+        stoppsJetzt().forEach(x => {
+          if (x.clip) { if (mitClips && x.clip.pfad) s_.add(x.clip.pfad); return; }
+          if (x.imageSrc) s_.add(x.imageSrc);
+          (Array.isArray(x.weitere) ? x.weitere : []).forEach(y => y && y.imageSrc && s_.add(y.imageSrc));
+        });
+        ohneHaltJetzt().forEach(k => { s_.add(k.f.path); if (w.collage) stelleFotos(k.f).forEach(y => y.path && s_.add(y.path)); });
+      } catch (_) {}
+      return s_;
     }
     // für die Vorschau (svVorschau): die Fotos, die tatsächlich ins Video kommen
     w.__fotosImVideo = () => {
@@ -3273,7 +3352,7 @@ ${mehrAuf(1)}
       laeuft = true;
       let r;
       const schilder = schilderJetzt();
-      mitZusatz(patch, schilder);   // 15.11.2026 — weitere Fotos an Halten verlängern das Video
+      mitZusatz(patch, schilder, laengerS());   // 15.11.2026 — weitere Fotos an Halten verlängern das Video (03.12.: + selbst gewählte)
       // 11.10.2026 — live (Assistent) OHNE rzWarten: dessen Eingabesperre schluckte Klicks auf „Weiter“, während im Hintergrund
       // geschrieben wurde; der Fensterkopf zeigt stattdessen „wird eingetragen …“
       const st_ = live && m.el ? m.el.querySelector(".va-f-status") : null;
@@ -3448,7 +3527,7 @@ ${mehrAuf(1)}
       let r;
       try {
         const schilder = schilderJetzt();
-        const ap = mitZusatz(vorlagePatch(animatorPatch(w, v)), schilder);   // 15.11.2026 — weitere Fotos verlängern
+        const ap = mitZusatz(vorlagePatch(animatorPatch(w, v)), schilder, laengerS());   // 15.11.2026 — weitere Fotos verlängern (03.12.: + selbst gewählte)
         r = rendern ? await api().schnellvideo_anlegen(pfad, name, ap, letzte, schilder)   // warte-ok: eigener Bildschirm zeigt den Schritt
           : await rzWarten("schnellvideo_anlegen", () => api().schnellvideo_anlegen(pfad, name, ap, letzte, schilder));
       } catch (e) { r = { ok: false, error: String(e) }; }
@@ -3544,7 +3623,7 @@ ${mehrAuf(1)}
         const r3L = r3Stand(), lpText2 = (r3L.roehre && r3L.kopf !== "punkt") ? T("animator.kopf3d." + r3L.kopf, r3L.kopf) : lpText;   // 08.11.2026 Kopf der Röhre
         vaListe = [
           ["tag", T("va.l_titel", "Titel"), [w.titel, w.unter].filter(Boolean).join(" · ") || "—"],
-          ["clapperboard", T("va.l_format", "Format und Länge"), `${w.format} · ${laengeS(w)} s`],
+          ["clapperboard", T("va.l_format", "Format und Länge"), `${w.format} · ${laengeS(w) + laengerS()} s`],
           ["map", T("va.l_karte", "Karte"), T("look." + w.look, w.look) + (w.gebaeude ? " · " + T("va.gebaeude_kurz", "3D-Häuser") : "")],
           ["chart-column", T("va.l_einbl", "Einblendungen"), einbl.join(", ") || T("va.keine", "keine")],
           ["camera", T("va.l_fotos", "Fotos"), w.fotosAn ? T("va.l_fotos_n2", "{n} Fotos {art}", { n: stopps + ohneHalt, art: artText }) : T("va.aus", "aus")],
@@ -3559,7 +3638,7 @@ ${mehrAuf(1)}
         const [wTitel, , wKarte, , wFotos, wSchilder, wHalte, , wMusik] = vaListe.map(x => x[2]);
         const zeilen = [
           ["palette", T("va.stil_reiter", "Stil"), vaStilName(w.stilId || VA_STIL_STANDARD), 9],
-          ["clapperboard", T("va.fl_h", "Format und Länge"), `${w.format} · ${laengeS(w)} s · ${T("va.intro", "Intro")} ${String(introS(w)).replace(".", ",")} s · ${T("va.schluss_dauer", "Schluss")} ${String(holdS(w)).replace(".", ",")} s`, 1],
+          ["clapperboard", T("va.fl_h", "Format und Länge"), `${w.format} · ${laengeS(w) + laengerS()} s${laengerS() > 0 ? " (" + T("va.fl_fotos_laenger", "+{s} s für deine Fotos", { s: laengerS() }) + ")" : ""} · ${T("va.intro", "Intro")} ${String(introS(w)).replace(".", ",")} s · ${T("va.schluss_dauer", "Schluss")} ${String(holdS(w)).replace(".", ",")} s`, 1],
           ["video", T("va.l_kamera", "Kamera"), [kam, w.kamera === "fahrt" && FLUGSTIL_TEXT[w.flug] ? T("schnell.flug." + w.flug, FLUGSTIL_TEXT[w.flug][0]) : "",   // 01.11.2026 — mit Flugstil
             w.kamera !== "fest" ? T("va.w.h_" + (w.hoehe || "mittel"), w.hoehe || "") : ""].filter(Boolean).join(" · "), 2],
           ["map", T("va.l_karte", "Karte"), wKarte, 3],
