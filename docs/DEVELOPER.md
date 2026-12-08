@@ -9196,6 +9196,20 @@ MapLibre-Pipeline. Animator und Tour-Map sind dasselbe Modul → automatisch ges
   per `clib.trash_file` in den Papierkorb, alle Versionen der Kette per `cbib.version_weg`, Register-Einträge und
   Speicher-Zeilen weg, `touren_bestimmen`. Vorher lehnte es ab — und `tour_version_loeschen` sperrt die neueste:
   eine Sackgasse. Die Oberfläche erkennt solche Pfade (`touren/xx/<16 hex>.gpx.gz`) und fragt nach der ganzen Tour.
+- **Letzte Datei einer Tour → ganze Tour weg (08.12.2026).** `library_trash` mit einer Nutzer-Datei (z. B. aus dem
+  Import-Ordner) warf bisher nur die Datei weg; Kopie (`touren/xx/<hash>.gpx.gz`) und Register-Eintrag blieben. Folge:
+  Sammlungs-Zähler stimmte nicht, Neu-Import derselben Strecke landete in der unsichtbaren Tour, und `_bib_nachziehen`
+  nimmt bei leerem Archiv alle Kopien wieder auf (Touren nach Neustart zurück). Jetzt: Ist die Datei die letzte
+  Archivzeile mit diesem `geo_hash` (ohne Speicher-, Fehler- und vermisste Zeilen) und steht die Tour im Register oder
+  hat eine Kopie, geht es über `_tour_ganz_wegwerfen`. Gibt es eine zweite Datei derselben Strecke („Doppelte
+  finden“), fliegt weiter nur die eine Datei. Test: `test_papierkorb_importkopie_namen`.
+- **Tourname aus dem Dateinamen, wenn er den GPX-Titel erweitert (08.12.2026).** `core/library.name_aus_datei(innen,
+  path)` beim Einlesen: beginnt oder endet der Dateistamm (ohne `.gpx`/`.gz`/… ) mit dem inneren Namen, ist länger
+  und enthält die Ergänzung Buchstaben, gilt der Dateistamm („T 004 - 2026 10 01 - 1 p“ ⊃ „2026 10 01 - 1 p“, „Tag 3
+  Cusco“ ⊃ „Tag 3“). Sonst der innere Name: Activity_123.gpx, Kopien `<hash>.gpx.gz`, Komoot-Exporte
+  „2026-02-17_<Titel>-2788827944“ (Titel in der Mitte) und reines Datum davor. Danach wie bisher `name_ohne_status`. Keine Migration: bestehende Zeilen behalten ihren Namen bis
+  zum nächsten Einlesen der Datei. Spiegel im Animator/Tour-Map: `_tourAnzeigeName` (Etappenname, Touren-Liste,
+  „Aussehen auf alle“) mit derselben Regel; die erste Tour links zeigt jetzt denselben Namen statt des Dateinamens.
 - **Herkunft im Video (27.10.2026).** `core/videometa.py`: ©too „GPS Studio by Reisezoom.com — Desktop <Version>
   <System>“, ©cmt „Erstellt mit … · reisezoom.com/gps · Desktop <V> · <System Version> · B×H · fps“, ©nam = Tour-Titel
   (`titel_aus_animator`: Titelkarte, sonst erste Titel-Einblendung). Gemeinsames Schema mit Web (Mediabunny

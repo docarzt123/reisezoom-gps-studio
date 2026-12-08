@@ -14,6 +14,22 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.874] – 2026-12-08
+
+### Fixed
+- **Moving imported tours to the trash removes them for good.** When the trashed file was the tour's last file (for
+  example a tour imported into the library), only the file went to the trash; the tour's copy in the library stayed.
+  Collections kept counting it, importing the same route again (even renamed) ended up in the hidden tour, and after
+  a restart the tours were back. Now the whole tour goes, as it already did for edited tours. If the same route is
+  still there as a second file ("Find duplicates"), only that one file goes to the trash.
+- **Renamed files keep their name.** If you rename a file and only add to the title stored inside (for example
+  "T 004 - 2026 10 01 - 1 p.gpx" with "2026 10 01 - 1 p" inside), the tour is now named after the file — in the
+  library, the animator's tour list, the sidebar and the stage name in the video. Meaningless file names such as
+  "Activity_123.gpx" keep the readable name from inside the file, and so do exports with a date in front and a number behind the title (Komoot). Tours already in the library keep their name until
+  the file is read again.
+- **One name per tour in the animator.** The first tour in the sidebar showed the file name, the tour list and the
+  video the title from inside the file. Both now show the same name.
+
 ## [0.9.873] – 2026-12-07
 
 ### Fixed

@@ -2085,6 +2085,12 @@ Ende — sonst begänne „Startpunkt A–Z" mit einer Bildschirmseite leerer Ze
 Dasselbe gilt in der Statistik für die Tabelle „Fortbewegung im Vergleich".
 **Spaltenbreiten.** Am rechten Rand jeder Spaltenüberschrift sitzt ein schmaler Griff: ziehen stellt die Breite ein, Doppelklick setzt alle Spalten zurück. Die Breiten bleiben gespeichert.
 
+**Welchen Namen bekommt eine Tour?** Den Namen, der in der Datei steht (bei GPX der Titel der Strecke). Hast du die
+Datei umbenannt und den Titel dabei nur ergänzt — etwa „T 004 - 2026 10 01 - 1 p.gpx“, innen steht „2026 10 01 - 1 p“ —,
+gilt der Dateiname (seit v0.9.874). So bleibt eine eigene Ordnung wie Reisetage erhalten, im Archiv, im Animator und
+im Video. Nichtssagende Dateinamen wie „Activity_123.gpx“ ändern am lesbaren Namen nichts, ebenso wenig ein Datum oder eine Nummer rund um den Titel, wie bei Komoot-Exporten. Einen ganz eigenen Namen
+gibst du der Tour in der Detailspalte mit **Umbenennen**.
+
 **Ausblenden, aus dem Archiv nehmen, Papierkorb — was ist der Unterschied?** Die
 drei Knöpfe unten in der Detailspalte sehen ähnlich aus, tun aber sehr
 Verschiedenes. Neben jedem steht ein **„?“**, das es erklärt; hier zum Nachlesen:
@@ -2100,6 +2106,9 @@ Verschiedenes. Neben jedem steht ein **„?“**, das es erklärt; hier zum Nach
   Hast du die Tour bearbeitet oder aus Fotos gemacht, zeigt das Archiv ihre neueste Version aus der Bibliothek; dann
   fragt GPS Studio „Diese Tour mit allen Versionen in den Papierkorb legen?“ und räumt die ganze Tour weg — deine
   eigene Datei und alle Versionen (seit v0.9.845).
+  War es die letzte Datei der Tour, etwa eine importierte Tour, nimmt GPS Studio auch ihre Kopie in der Bibliothek
+  mit: Die Tour kommt beim nächsten Start nicht zurück, und du kannst die Datei danach wieder neu importieren. Liegt
+  dieselbe Strecke noch als zweite Datei vor, wandert nur diese eine Datei in den Papierkorb (seit v0.9.874).
 
 **Wann ist eine Datei endgültig weg?** Erst, wenn du deinen Papierkorb leerst.
 GPS Studio löscht nie selbst etwas endgültig; bis dahin kannst du die Datei dort

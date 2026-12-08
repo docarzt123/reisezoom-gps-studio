@@ -1316,6 +1316,35 @@ HOCHFREQUENT_ANTEIL = 0.30  # Anteil Punktpaare in derselben Sekunde → Aufnahm
 _STATUS_ANHANG = re.compile(r"\s*\((?:completed|planned|abgeschlossen|geplant|completado|planificado)\)\s*$", re.IGNORECASE)
 
 
+_DATEI_ENDUNGEN = re.compile(r"(\.(gpx|kml|kmz|fit|tcx|gz|geojson|json|csv|nmea|igc|plt|srt))+$", re.I)
+
+
+def name_aus_datei(innen: str, path) -> str:
+    """Tourname: der Name aus der Datei-Innenseite — außer der Dateiname erweitert ihn.
+
+    08.12.2026 (Nutzer-Meldung, Reise mit Tagesnummern): Dateien auf „T 004 - 2026 10 01 - 1 p.gpx“ umbenannt, innen
+    steht „2026 10 01 - 1 p“ → die Tour hieß wie innen, die Ordnung T001, T002 … ging verloren. Enthält der Dateiname
+    den inneren Namen und ist länger, gilt der Dateiname. Sonst bleibt der innere Name — „Activity_123.gpx“ oder unsere
+    eigenen Kopien (`<hash>.gpx.gz`) behalten ihren lesbaren Namen."""
+    innen = str(innen or "").strip()
+    stamm = _DATEI_ENDUNGEN.sub("", Path(str(path)).name).strip()
+    if not innen:
+        return stamm
+    if not stamm or stamm == innen:
+        return innen
+
+    # Nur wenn der Name vorne oder hinten ergänzt wurde und die Ergänzung Buchstaben enthält. Datum davor und Nummer
+    # dahinter („2026-02-17_Vilaflor 🔁 Sombrero-2788827944“, Komoot-Export) sind kein Name → der innere bleibt.
+    def _n(x):
+        return re.sub(r"\s+", " ", x).casefold()
+    s, i = _n(stamm), _n(innen)
+    if len(s) > len(i):
+        rest = s[len(i):] if s.startswith(i) else (s[:-len(i)] if s.endswith(i) else None)
+        if rest is not None and re.search(r"[^\W\d_]", rest):
+            return stamm
+    return innen
+
+
 def name_ohne_status(name: str) -> str:
     """Tourname ohne Komoots Status-Anhang „(Completed)“/„(Planned)“; bleibt sonst nichts übrig, der alte Name."""
     roh = str(name or "").strip()
@@ -1499,7 +1528,7 @@ def _row_from_file(path: Path, folder: str, thumbs_dir: Path, import_cache: Path
     src, src_url = _peek_source(path, head=(text[:4096] if text is not None else None))
     # KML ist Text (DJI-Mission `wpml:`); andere Fremdformate nicht extra öffnen (NAS: jede Öffnung ein Netz-Roundtrip)
     _kopf_fuer_drohne = text[:4096] if text is not None else (_kopf_lesen(path) if path.suffix.lower() == ".kml" else "")
-    name = (stats.name or path.stem).strip()
+    name = name_aus_datei(stats.name or "", path)
     _rec, _rec_src = _recorded_guess(pts, stats, name)
     name = name_ohne_status(name)   # 19.10.2026 — erst nach der Erkennung gemacht/geplant, die den Anhang braucht
 

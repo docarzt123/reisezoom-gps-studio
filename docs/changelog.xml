@@ -5,8 +5,19 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 07 Dec 2026 20:21:13 +0000</lastBuildDate>
+<lastBuildDate>Tue, 08 Dec 2026 19:04:56 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.874</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-874</link>
+<guid isPermaLink="false">gps-studio-v0.9.874</guid>
+<pubDate>Tue, 08 Dec 2026 12:00:00 +0000</pubDate>
+<description>Importierte Touren im Papierkorb bleiben weg — War die weggeworfene Datei die letzte der Tour, etwa bei einer ins Archiv importierten Tour, lag nur die Datei im Papierkorb, die Kopie in der Bibliothek blieb. Sammlungen zählten die Tour weiter, ein erneuter Import derselben Strecke (auch umbenannt) landete in der unsichtbaren Tour, und nach einem Neustart waren die Touren wieder da. Jetzt geht die ganze Tour, wie schon bei bearbeiteten Touren. Liegt dieselbe Strecke noch als zweite Datei vor („Doppelte finden“), wandert nur diese eine Datei in den Papierkorb.
+
+Umbenannte Dateien behalten ihren Namen — Hast du eine Datei umbenannt und den Titel darin nur ergänzt, zum Beispiel „T 004 - 2026 10 01 - 1 p.gpx“ mit „2026 10 01 - 1 p“ innen, heißt die Tour jetzt wie die Datei: im Archiv, in der Tour-Auswahl des Animators, in der Leiste links und als Etappenname im Video. So bleibt eine eigene Ordnung wie Reisetage erhalten. Nichtssagende Namen wie „Activity_123.gpx“ und Komoot-Exporte mit Datum und Nummer behalten den lesbaren Namen aus der Datei. Touren, die schon im Archiv sind, behalten ihren Namen, bis die Datei neu eingelesen wird.
+
+Ein Name je Tour im Animator — Die erste Tour links zeigte den Dateinamen, die Tour-Auswahl und das Video den Titel aus der Datei. Jetzt steht überall derselbe Name.</description>
+</item>
 <item>
 <title>v0.9.873</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-873</link>
@@ -223,15 +234,6 @@ Web-Karte: Tracks mit eigenem Link — Jeder Track der Web-Karte bekommt ein Fel
 Rechter Rand am Videoende greifbar — Reicht ein Foto-Balken bis zum Videoende, saß genau auf seinem Rand der weiße Ausblend-Punkt, obwohl dort nichts ausgeblendet wird — der Rand sprang beim Ziehen zurück. Der Punkt ist dort weg, der Rand lässt sich ziehen.
 
 Balken bleibt beim Bearbeiten ausgewählt — Ein Klick ins Schild-Fenster (zum Beispiel auf „Bleibt sichtbar“) hob die Auswahl des Balkens auf. Jetzt bleibt er markiert; die Entfernen-Taste löscht dabei nichts.</description>
-</item>
-<item>
-<title>v0.9.854</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-854</link>
-<guid isPermaLink="false">gps-studio-v0.9.854</guid>
-<pubDate>Thu, 05 Nov 2026 12:00:00 +0000</pubDate>
-<description>Fotos endeten in der Schild-Spur zu früh — Ein Schild ohne festen Zeitpunkt zählt „Bleibt sichtbar“ erst nach einem Halt an seiner Stelle (etwa einem Fotostopp) — Vorschau und Video taten das, der Balken in der Schild-Spur nicht. So blieb ein Foto noch stehen, obwohl sein Balken schon zu Ende war. Jetzt rechnet der Balken genauso; ziehst du seinen rechten Rand, stellst du „Bleibt sichtbar“ ohne den Halt ein, verschiebst du ihn, bleibt seine Länge.
-
-Schild im Editor wirkte immer sichtbar — Das Schild, das du gerade bearbeitest, bleibt zum Arbeiten auf der Karte — außerhalb seiner Zeit erscheint es jetzt aber blass, mit dem Hinweis, dass es dort im Video nicht zu sehen ist. Vorher sah es so aus, als tauche es schon im Intro auf oder bleibe über späteren Fotos stehen.</description>
 </item>
 </channel>
 </rss>

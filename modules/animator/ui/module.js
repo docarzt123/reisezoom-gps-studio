@@ -27405,7 +27405,7 @@ function mountAnimator(body, headerActions, opts) {
   }
   // Der Dialog „Aussehen auf alle übernehmen": Quelle wählen, Felder ankreuzen.
   function _stilAlleDialog(quelleSchluessel) {
-    const namen = [{ key: "haupt", name: _animEtappe1Name || (currentGpx || "Tour 1").split(/[\\/]/).pop().replace(/\.gpx$/i, "") }]
+    const namen = [{ key: "haupt", name: _animEtappe1Name || _tourAnzeigeName(currentGpx || "Tour 1", _globalerTourName(currentGpx)) }]
       .concat(_extraTours.map((tr, i) => ({ key: String(i), name: tr.name || _dateiName(tr.gpx_path) })));
     const felder = [["width", t("animator.field.line_width", "Track-Dicke"), true], ["line_style", t("animator.stil.stil_abstand", "Stil + Abstand"), true],
                     ["shadow", t("animator.field.shadow_strength", "Schatten"), true], ["glow", t("animator.field.glow_strength", "Glow"), true],
@@ -27737,8 +27737,10 @@ function mountAnimator(body, headerActions, opts) {
       kopf.className = "anim-tour-row anim-etappe-erste" + (_reise ? " ist-etappe" : "") + (_hauptEt() ? " ist-geplant" : "");
       // 09.09.2026 (Marc: „umbenennen in der Sidebar möglich machen") — ein
       // eigener Name gewinnt über den Dateinamen.
+      // 08.12.2026 — derselbe Name wie im Archiv, in der Tour-Auswahl und im Video (vorher: links der Dateiname,
+      // in der Auswahl der GPX-Titel — eine Tour, zwei Namen)
       const nm = _animEtappe1Name
-        || (currentGpx.split(/[\\/]/).pop() || "Tour 1").replace(/\.gpx$/i, "");
+        || _tourAnzeigeName(currentGpx, _globalerTourName(currentGpx)) || "Tour 1";
       // 08.09.2026 (Marc: „achte beim Multitrack, dass alles sauber lesbar
       // ist"): In einer Zeile mit Dauer-Feld und drei Knöpfen blieb vom Namen
       // „2024-02-10_66 Seen #1 Neus…" übrig — fünfzehn Etappen sahen alle gleich
@@ -28669,7 +28671,7 @@ function mountAnimator(body, headerActions, opts) {
    *     (Lücke = Übergang), solange eine Gruppe nicht von Hand gelegt (`fest`)
    *     wurde. Daraus baut `_reiseBauen` die Bahn.
    */
-  function _dateiName(pfad) { return String(pfad || "").split(/[\\/]/).pop().replace(/\.[^.]+$/i, ""); }
+  function _dateiName(pfad) { return String(pfad || "").split(/[\\/]/).pop().replace(/\.[^.]+$/i, "").replace(/\.gpx$/i, ""); }
   // 26.09.2026 (Eigentest RE-04) — Etappenname im Video: der Name der Tour (GPX-Titel), nicht der
   // Dateiname („2026-02-22_Cruz del Carmen … -2794475846“). Ein selbst vergebener Name gewinnt.
   function _globalerTourName(pfad) {   // Name der global geladenen Tour, wenn es dieselbe Datei ist
@@ -28683,6 +28685,17 @@ function mountAnimator(body, headerActions, opts) {
     const datei = _dateiName(pfad);
     if (gesetzt && gesetzt !== datei) return gesetzt;
     const n = String(resName || "").trim();
+    // 08.12.2026 (Nutzer-Meldung, Tagesnummern T001 …) — gleiche Regel wie das Archiv (core/library.name_aus_datei):
+    // erweitert der Dateiname den GPX-Titel („T 004 - 2026 10 01 - 1 p“ ⊃ „2026 10 01 - 1 p“), gilt der Dateiname.
+    if (n && datei) {
+      // Nur vorne oder hinten ergänzt und mit Buchstaben — Datum davor + Nummer dahinter (Komoot-Export) zählt nicht.
+      const k = (x) => String(x).replace(/\s+/g, " ").toLowerCase();
+      const d = k(datei), t = k(n);
+      if (d.length > t.length) {
+        const rest = d.startsWith(t) ? d.slice(t.length) : (d.endsWith(t) ? d.slice(0, d.length - t.length) : null);
+        if (rest !== null && /\p{L}/u.test(rest)) return datei;
+      }
+    }
     return n || gesetzt || datei;
   }
   /** 18.10.2026 — Reihe der ersten Tour, index-gleich zu _reiseBasis (sonst null). */

@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.873"
+APP_VERSION = "0.9.874"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -9087,6 +9087,27 @@ class Api:
                 return self._tour_ganz_wegwerfen(path, mit_projekten)
         except (OSError, ValueError):
             pass
+        # 08.12.2026 (Nutzer-Meldung: drei importierte Touren weggeworfen → Sammlung zählte weiter, Neu-Import „schon
+        # geladen“, nach dem Neustart waren sie wieder da) — war das die LETZTE Datei der Tour, blieben Kopie und
+        # Register-Eintrag in der Bibliothek stehen; ein leeres Archiv nimmt beim Start alle Kopien wieder auf. Dann
+        # heißt „In den Papierkorb“ jetzt: die ganze Tour weg. Gibt es noch eine zweite Datei derselben Strecke (z. B.
+        # „Doppelte finden“), fliegt weiter nur diese eine Datei — die Tour lebt in der anderen weiter.
+        try:
+            if BIB_BEREIT:
+                conn = self._lib()
+                z = conn.execute("SELECT geo_hash FROM tracks WHERE path = ?", (path,)).fetchone()
+                gh = (z["geo_hash"] if z else "") or ""
+                if gh:
+                    andere = conn.execute(
+                        "SELECT COUNT(*) FROM tracks WHERE geo_hash = ? AND path != ? AND COALESCE(speicher,0) = 0 "
+                        "AND error = '' AND COALESCE(missing_since,'') = ''", (gh, path)).fetchone()[0]
+                    if not andere:
+                        with _projekte.LOCK:
+                            im_register = gh in (_projekte.laden(DATEN_ORT).get("touren") or {})
+                        if im_register or cbib.version_datei(BIB, gh).is_file():
+                            return self._tour_ganz_wegwerfen(path, mit_projekten)
+        except (OSError, ValueError, sqlite3.Error):
+            log.warning("library_trash: Prüfung auf letzte Datei der Tour fehlgeschlagen", exc_info=True)
         try:
             info = self.tour_projekte(path)
             halter = info.get("projekte") or []

@@ -1986,6 +1986,12 @@ inicio A–Z» empezaría con una pantalla de celdas vacías. Lo mismo vale en l
 estadística para la tabla «Actividades comparadas».
 **Ancho de columnas.** En el borde derecho de cada encabezado hay un tirador estrecho: arrastra para ajustar el ancho, doble clic para restablecer todas las columnas. Los anchos se recuerdan.
 
+**¿Qué nombre recibe un recorrido?** El nombre guardado en el fichero (en GPX, el título de la ruta). Si renombraste el
+fichero y solo ampliaste el título —por ejemplo «T 004 - 2026 10 01 - 1 p.gpx» con «2026 10 01 - 1 p» dentro—, vale el
+nombre del fichero (desde v0.9.874). Así se mantiene tu propio orden, como los días de un viaje, en el archivo, en el
+animador y en el vídeo. Los nombres de fichero sin sentido como «Activity_123.gpx» no cambian el nombre legible, ni tampoco una fecha o un número alrededor del título, como en las exportaciones de Komoot. Para
+dar al recorrido un nombre propio, usa **Renombrar** en la columna de detalle.
+
 **Ocultar, quitar del archivo, papelera: ¿cuál es la diferencia?** Los tres
 botones al final de la columna de detalle se parecen, pero hacen cosas muy
 distintas. Junto a cada uno hay un **«?»** que lo explica; para consultarlo:
@@ -2001,6 +2007,9 @@ distintas. Junto a cada uno hay un **«?»** que lo explica; para consultarlo:
   Si editaste el recorrido o lo creaste a partir de fotos, el archivo muestra su versión más reciente de la biblioteca;
   entonces GPS Studio pregunta «¿Mover este recorrido con todas sus versiones a la papelera?» y retira el recorrido
   entero: tu propio fichero y todas las versiones (desde v0.9.845).
+  Si era el último fichero del recorrido, por ejemplo un recorrido importado, GPS Studio retira también su copia en la
+  biblioteca: el recorrido no vuelve en el siguiente inicio y después puedes importar el fichero de nuevo. Si la misma
+  ruta sigue existiendo como segundo fichero, solo va a la papelera ese fichero (desde v0.9.874).
 
 **¿Cuándo desaparece un archivo del todo?** Solo cuando vacías la papelera. GPS
 Studio nunca borra nada de forma definitiva por su cuenta; hasta entonces puedes

@@ -1947,6 +1947,12 @@ begin with a screenful of empty cells. The same applies to the “Activities com
 table in the statistics.
 **Column widths.** A thin grip at the right edge of every column heading: drag to set the width, double-click to reset all columns. The widths are remembered.
 
+**Which name does a tour get?** The name stored in the file (for GPX, the route's title). If you renamed the file and
+only added to the title — say “T 004 - 2026 10 01 - 1 p.gpx” with “2026 10 01 - 1 p” inside — the file name wins (since
+v0.9.874). That keeps your own order, such as days of a trip, in the library, in the animator and in the video.
+Meaningless file names like “Activity_123.gpx” leave the readable name alone, and so does a date or number around the title, as in Komoot exports. To give a tour a name of your own, use
+**Rename** in the detail column.
+
 **Hide, remove from library, trash — what is the difference?** The three buttons
 at the bottom of the detail column look similar but do very different things.
 Next to each is a **“?”** that explains it; for reference:
@@ -1961,6 +1967,9 @@ Next to each is a **“?”** that explains it; for reference:
   If you edited the tour or made it from photos, the archive shows its newest version from the library; then GPS
   Studio asks “Move this tour with all its versions to the trash?” and removes the whole tour — your own file and all
   versions (since v0.9.845).
+  If it was the tour's last file, an imported tour for example, GPS Studio also removes its copy in the library: the
+  tour does not come back at the next start, and you can import the file again afterwards. If the same route is still
+  there as a second file, only this one file goes to the trash (since v0.9.874).
 
 **When is a file gone for good?** Only once you empty your trash. GPS Studio
 never permanently deletes anything by itself; until then you can restore the file
