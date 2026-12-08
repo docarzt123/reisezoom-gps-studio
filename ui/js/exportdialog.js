@@ -111,8 +111,11 @@
    *  19.10.2026 (Audit) — lange Namen an einer Wortgrenze auf 50 Zeichen, ohne Trenner am Ende (vorher endete
    *  „Reise Tag 1 (…) + Reise Tag 2 (…) + Reise Tag 3 (…) · Schnell-Video“ nach 80 Zeichen auf „ ·“). */
   function stammSauber(roh) {
-    let s = String(roh || "Tour").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
-      .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim();
+    // 07.12.2026 — auch Flaggen (🇩🇪 = Regional-Indikatoren), die Tastenkappe (U+20E3), Hautton-Zusätze, Steuerzeichen;
+    // und kein Punkt am Anfang (die Datei wäre im Finder unsichtbar).
+    let s = String(roh || "Tour").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u{FE0F}\u{200D}\u{20E3}]/gu, "")
+      .replace(/[\u0000-\u001F\u007F]+/g, "")
+      .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim().replace(/^[.\s]+/, "");
     if (s.length > 50) { const k = s.slice(0, 50); const w = k.lastIndexOf(" "); s = w > 25 ? k.slice(0, w) : k; }
     return s.replace(/[\s·+\-–—_,;.(]+$/u, "").trim() || "Tour";
   }

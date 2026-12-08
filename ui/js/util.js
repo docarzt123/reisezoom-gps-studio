@@ -2767,7 +2767,7 @@ function _notifySessionChanged() {
 /** Speichert einen Patch im aktiven Projekt (debounced, 200 ms).
  *  `module` = "animator" | "tourmap" | "geotagger".
  *  Cache wird sofort aktualisiert. */
-function saveProjectSettings(module, patch) {
+function saveProjectSettings(module, patch, opt) {
   if (!_activeSession || !_activeProject) {
     // Kein Projekt aktiv → fallback auf globale settings.json
     // (z.B. ganz frische App ohne GPX)
@@ -2781,21 +2781,31 @@ function saveProjectSettings(module, patch) {
 
   // 11.09.2026 — nach einer Änderung das Vorschaubild des Projekts nachziehen.
   try { rzProjektVorschauPlanen(); } catch (_) {}
-  // Pending-Patch akkumulieren (analog saveSettings)
-  if (!_projectPendingPatch) _projectPendingPatch = {};
-  if (!_projectPendingPatch[module]) _projectPendingPatch[module] = {};
-  _mergePatchInto(_projectPendingPatch[module], patch);
-
   // Ziel JETZT festhalten, nicht erst beim Feuern (Audit 30.08.2026).
   // Vorher las der Timer `_activeSession`/`_activeProject` erst nach 200 ms —
   // wer in dieser Zeit das Projekt wechselte, ein neues anlegte oder „✕"
   // drückte, schrieb seine Änderung in das FALSCHE Projekt oder verlor sie
   // kommentarlos (`if (!session || !project) return;`).
+  // 07.12.2026 — das Ziel wird geprüft, BEVOR der neue Patch zum offenen dazukommt. Vorher lag er schon im offenen
+  // Patch, wenn dieser „erst weggeschrieben“ wurde — die erste Änderung am neuen Projekt landete so auch im alten.
   const ziel = { hash: _activeSession.track_hash, id: _activeProject.id };
   if (_projectPendingZiel && (_projectPendingZiel.hash !== ziel.hash
                               || _projectPendingZiel.id !== ziel.id)) {
     _projectFlushNow();          // anderes Ziel: Offenes erst wegschreiben
-    if (!_projectPendingPatch) _projectPendingPatch = {};
+  }
+  // Pending-Patch akkumulieren (analog saveSettings)
+  if (!_projectPendingPatch) _projectPendingPatch = {};
+  if (opt && opt.exakt) {
+    // 07.12.2026 — ganzer Block (Rückgängig, Assistent abbrechen, Vorlage): der offene Patch dieses Moduls ist damit
+    // überholt. `__exakt`/`__weg` reisen im Patch mit (core/projekte.update_settings): Werte genau so setzen (auch
+    // verschachtelte, ohne Mischen) und die genannten Schlüssel entfernen. Schon vorgemerkte Löschungen bleiben.
+    const vor = _projectPendingPatch[module];
+    const vorWeg = (vor && vor.__exakt && Array.isArray(vor.__weg)) ? vor.__weg : [];
+    const neu = JSON.parse(JSON.stringify(patch));
+    neu.__exakt = true;
+    neu.__weg = Array.from(new Set(vorWeg.concat(opt.weg || []))).filter(k => !(k in patch));
+    _projectPendingPatch[module] = neu;
+  } else {
     if (!_projectPendingPatch[module]) _projectPendingPatch[module] = {};
     _mergePatchInto(_projectPendingPatch[module], patch);
   }
@@ -3162,10 +3172,44 @@ function bindSetting(elementId, section, key, opts = {}) {
   // Live-Vorschau pro Animation-Frame gebündelt, Persistenz trailing-debounced.
   const isColor = (el.type === "color");
   let _colorRaf = 0, _colorSaveTimer = 0;
-  el.addEventListener(evName, () => {
+  // 07.12.2026 (Kreuztest: Höhe 99999999 getippt → Vorschau 33 Mio. px hoch, Oberfläche eingefroren, Projekt bleibt so) —
+  // Zahlenfelder mit `min`/`max`: was der Nutzer TIPPT, wird auf den Bereich begrenzt gespeichert und beim Verlassen
+  // so ins Feld geschrieben. Ein leeres Pflichtfeld (`required`) speichert nichts und bekommt beim Verlassen den
+  // gespeicherten Wert zurück (vorher: `null` in der Projektdatei). Nur echte Eingaben (`isTrusted`) — Werte, die die
+  // App selbst setzt (Vorgaben, Tempo-Rechnung), bleiben unangetastet.
+  const _zahlFeld = (type === "number" && el.type === "number");
+  const _zahlKlemmen = (v) => {
+    if (!isFinite(v)) return v;
+    const mn = parseFloat(el.min), mx = parseFloat(el.max);
+    if (isFinite(mn) && v < mn) v = mn;
+    if (isFinite(mx) && v > mx) v = mx;
+    return v;
+  };
+  if (_zahlFeld) {
+    el.addEventListener("change", (e) => {
+      if (!e || !e.isTrusted) return;
+      const roh = parseNum(el.value, NaN);
+      if (!isFinite(roh)) {
+        if (!el.required) return;
+        let cur;
+        try { cur = (isProjectModule ? (window.rzReadModuleSettings(section) || {}) : ((_settingsCache && _settingsCache[section]) || {}))[key]; } catch (_) {}
+        el.value = (cur !== undefined && cur !== null && isFinite(+cur)) ? String(cur) : el.defaultValue;
+        return;
+      }
+      const k = _zahlKlemmen(roh);
+      if (k !== roh) el.value = String(k);
+    });
+  }
+  el.addEventListener(evName, (e) => {
     let val;
     if (type === "bool") val = el.checked;
-    else if (type === "number") val = parseNum(el.value, NaN);  // v0.9.459: Komma-Dezimal
+    else if (type === "number") {
+      val = parseNum(el.value, NaN);  // v0.9.459: Komma-Dezimal
+      if (_zahlFeld && e && e.isTrusted) {
+        if (!isFinite(val)) { if (el.required) return; }
+        else val = _zahlKlemmen(val);
+      }
+    }
     else val = el.value;
     if (isColor) {
       // Undo: ein Schritt pro Pick-Geste (Throttle, wie Slider).
@@ -3419,10 +3463,23 @@ window.rzSetModuleSettingsLocal = function (section, obj) {
   }
 };
 window.rzActiveModuleForUndo = function () { return _rzActiveModuleForUndo(); };
+/** 07.12.2026 (Klicktest: „1 Fotos geladen.“) — Einzahl für genau ein Foto. */
+window.rzFotosGeladenText = function (n) {
+  const tt = (k, d) => (typeof t === "function" ? t(k, d) : d);
+  return (+n === 1) ? tt("photos.toast_loaded_1", "1 Foto geladen.") : tt("photos.toast_loaded", "%n Fotos geladen.").replace("%n", n);
+};
+
 window.rzWriteModuleSettings = function (section, obj) {
   if (_rzIsProjectSection(section) && _activeSession && _activeProject) {
+    // 07.12.2026 (Klicktest: Assistent abgebrochen, Zeitleiste wieder 17 s — das Video kam mit den Zeitlupen des
+    // Assistenten und 19,5 s) — der Block wird GENAU so gespeichert. Vorher wurde er nur dazugemischt: Schlüssel, die es
+    // im zurückgeholten Stand nicht gibt (erste Tempo-Abschnitte, erste Wahl der Wohnmobil-Form …), waren im Fenster
+    // weg, standen aber weiter in der Projektdatei. Der Export liest die Datei, und nach dem nächsten Öffnen waren
+    // sie wieder da. Entfernt wird nur, was die Oberfläche selbst im Block kannte.
+    const alt = (_activeProject[section] && typeof _activeProject[section] === "object") ? _activeProject[section] : {};
+    const weg = Object.keys(alt).filter(k => !(k in obj));
     _activeProject[section] = JSON.parse(JSON.stringify(obj));
-    saveProjectSettings(section, obj);
+    saveProjectSettings(section, obj, { exakt: true, weg });
   } else {
     if (_settingsCache) _settingsCache[section] = JSON.parse(JSON.stringify(obj));
     saveSettings({ [section]: obj });

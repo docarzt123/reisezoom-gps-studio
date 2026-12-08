@@ -247,18 +247,18 @@ function mountAnimator(body, headerActions, opts) {
                    ERGEBNIS der Tempo-Kurve ist (und eine Reise aus fünfzehn
                    Etappen besteht), ist das zu eng: eine Raffung, die 90 s
                    ergibt, ließ sich nicht eintragen. -->
-              <input type="number" id="anim-dur" min="3" max="3600" value="12">
+              <input type="number" id="anim-dur" min="3" max="3600" value="12" required>
             </div>
           <details class="anim-mehr" id="anim-format-mehr"${_isStaticFrame ? " hidden" : ""}>
             <summary>${t("animator.mehr", "Mehr")}</summary>
           <div class="row-2">
             <div class="field">
               <label class="field-label">${t("animator.field.intro")}</label>
-              <input type="number" id="anim-intro" min="0" max="20" value="0">
+              <input type="number" id="anim-intro" min="0" max="20" value="0" required>
             </div>
             <div class="field">
               <label class="field-label">${t("animator.field.hold")}</label>
-              <input type="number" id="anim-hold" min="0" max="20" value="5">
+              <input type="number" id="anim-hold" min="0" max="20" value="5" required>
             </div>
           </div>
           <!-- v0.9.530 (Nutzer-Idee) — Animationsdauer wahlweise als
@@ -1656,8 +1656,8 @@ function mountAnimator(body, headerActions, opts) {
               <button class="res-btn" data-w="1080" data-h="1920" title="${t("tourmap.res.story_tip", "Story / Reel · 1080×1920 · 9:16")}">${t("tourmap.res.story", "Story 9:16")}</button>
             </div>` : ``}
             <div class="row-2 res-custom">
-              <input type="number" id="anim-w" min="640" max="7680" step="2" value="3840" placeholder="${t("animator.field.width")}">
-              <input type="number" id="anim-h" min="360" max="7680" step="2" value="2160" placeholder="${t("animator.field.height")}">
+              <input type="number" id="anim-w" min="640" max="7680" step="2" value="3840" required placeholder="${t("animator.field.width")}">
+              <input type="number" id="anim-h" min="360" max="7680" step="2" value="2160" required placeholder="${t("animator.field.height")}">
             </div>
           </div>
           <div class="row-2">
@@ -5178,8 +5178,12 @@ function mountAnimator(body, headerActions, opts) {
     if (!wrap || !section) return;
     const rwEl = document.getElementById("anim-w");
     const rhEl = document.getElementById("anim-h");
-    const rw = parseInt(rwEl?.value) || 1920;
-    const rh = parseInt(rhEl?.value) || 1080;
+    // 07.12.2026 — auf den Bereich der Felder begrenzt: ein Projekt mit Höhe 99999999 (getippt oder so gespeichert) gab
+    // eine Karte von 640 × 33 Mio. px, die Oberfläche fror ein, bei jedem Öffnen wieder.
+    // Nur nach oben begrenzt: kleinere gespeicherte Formate (z. B. 360 × 640) bleiben, wie sie sind — eine Untergrenze
+    // von 640 machte aus einem Hochformat-Projekt eine quadratische Vorschau.
+    const rw = Math.min(7680, Math.max(16, parseInt(rwEl?.value) || 1920));
+    const rh = Math.min(7680, Math.max(16, parseInt(rhEl?.value) || 1080));
     const targetAR = rw / rh;
     const margin = 20;
     // v0.9.7 — `.anim-canvas` hat padding-bottom (Platz für die Timeline-Bar).
@@ -16529,8 +16533,7 @@ function mountAnimator(body, headerActions, opts) {
                 .replace("%total", total)
                 .replace("%skipped", skipped + failed), "info", 4000);
         } else if (photos.length > 0) {
-          toast(t("photos.toast_loaded", "%n Fotos geladen.")
-                .replace("%n", photos.length), "ok", 2500);
+          toast(window.rzFotosGeladenText(photos.length), "ok", 2500);
         }
         if (window.rzStatus) {
           window.rzStatus.fertig(ladeId, t("photos.laden_fertig", "{n} Fotos bereit")
@@ -16579,8 +16582,7 @@ function mountAnimator(body, headerActions, opts) {
         _animPhotosSaveListToProject(merged);
         _animPhotosApplyToMapEnsured();
         _animPhotosRenderList();
-        toast(t("photos.toast_loaded", "%n Fotos geladen.")
-              .replace("%n", wahl.length), "ok", 2500);
+        toast(window.rzFotosGeladenText(wahl.length), "ok", 2500);
       } catch (e) {
         if (window.rzStatus) window.rzStatus.fehler(ladeId, String(e));
         applog("error", `[anim-photos] from-geotagger fehlgeschlagen: ${e}`);
@@ -19648,7 +19650,7 @@ function mountAnimator(body, headerActions, opts) {
             toast(t("photos.toast_loaded_teils", "{n} Fotos übernommen · {d} waren schon drin · {f} ließen sich nicht lesen.")
               .replace("{n}", added).replace("{d}", schonDa).replace("{f}", kaputt), kaputt ? "warn" : "ok", 6000);
           } else {
-            toast(t("photos.toast_loaded", "%n Fotos geladen.").replace("%n", added), "ok", 2500);
+            toast(window.rzFotosGeladenText(added), "ok", 2500);
           }
         }
         if (ohneGps.length) await _animSignsFotosOhneOrt(ohneGps);
@@ -19666,7 +19668,9 @@ function mountAnimator(body, headerActions, opts) {
       if (n < 2) { toast(t("signs.need_track", "Erst eine GPX-Route laden."), "warn"); return 0; }
       const _baseName = (p) => String(p || "").split(/[\\/]/).pop();
       const da = new Set(_animSignsList().map(s => _fotoSchluessel(s.imageSrc)).filter(Boolean));   // 02.12.2026 — voller Pfad
-      const neu = (pfade || []).filter(p => p && !da.has(_fotoSchluessel(p)));
+      // 07.12.2026 — auch innerhalb der neuen Liste jede Datei nur einmal (Ordner + Datei daraus hineingezogen, andere
+      // Schreibweise desselben Pfads): sonst entstanden zwei, drei Schilder für ein Foto und die Frage nannte zu viele.
+      const neu = (pfade || []).filter(p => { const k = p && _fotoSchluessel(p); if (!k || da.has(k)) return false; da.add(k); return true; });
       if (!neu.length) return 0;
       const ja = await window.rzConfirm(t("photos.ohne_ort_titel", "Fotos ohne Ort platzieren?"),
         t("photos.ohne_ort_text", "{n} Fotos haben keine GPS-Position. Soll ich sie auf die Strecke legen? Mit Aufnahmezeit an die passende Stelle, sonst gleichmäßig verteilt — danach kannst du jedes Foto in der Schilder-Spur verschieben.")
@@ -26682,6 +26686,9 @@ function mountAnimator(body, headerActions, opts) {
     if (window.__rzStepMode || window.__rzRenderMode) animated = false;
     // v0.9.412 — Tour-Map: Kamera aus dem Animator übernommen? Einmalig per jumpTo
     // anwenden (statt Auto-Fit) und als „freie Kamera" merken.
+    // 07.12.2026 — älter als 15 s: stammt von einem abgebrochenen Wechsel, nicht von diesem Öffnen → verwerfen
+    if (_isStaticFrame && window.__pendingCameraForTourMap && window.__pendingCameraForTourMap.ts
+        && Date.now() - window.__pendingCameraForTourMap.ts > 15000) window.__pendingCameraForTourMap = null;
     if (_isStaticFrame && window.__pendingCameraForTourMap) {
       const pc = window.__pendingCameraForTourMap;
       window.__pendingCameraForTourMap = null;
@@ -30337,6 +30344,10 @@ function mountAnimator(body, headerActions, opts) {
   // Karte auf alle Touren (primär + extra) einpassen.
   function _animFitAllTours() {
     if (!map) return;
+    // 07.12.2026 (Suite, TM-05) — Tour-Map mit aus dem Animator übernommenem Ausschnitt: nicht auf alle Touren
+    // einpassen. Laden die Touren langsam (volle Maschine), kam dieses Einpassen NACH der Übernahme und warf den
+    // Ausschnitt weg. Gleiche Regel wie in fitTrackPreview; „⤢ Auf Track" hebt die Übernahme auf.
+    if (_isStaticFrame && _tmCamActive) { if (_tmCamSoll) _tmCamAnwenden(); return; }
     let pts = [];
     if (Array.isArray(currentCoords)) pts = pts.concat(currentCoords);
     _extraTours.forEach(tr => { if (Array.isArray(tr.coords)) pts = pts.concat(tr.coords); });
@@ -32184,6 +32195,7 @@ function mountAnimator(body, headerActions, opts) {
         center: [c.lng, c.lat], zoom: map.getZoom(),
         bearing, pitch: map.getPitch(),
         w: (cv && cv.clientWidth) || 0, h: (cv && cv.clientHeight) || 0,
+        ts: Date.now(),   // 07.12.2026 — eine liegengebliebene Übergabe (Wechsel sofort abgebrochen) verfällt
       };
       // Vor dem Wechsel in den Tour-Map-Stand schreiben: so baut die Tour-Map ihre
       // Karte gleich im richtigen Stil (ein Stil-/Engine-Wechsel NACH dem Aufbau
@@ -32435,12 +32447,13 @@ function mountAnimator(body, headerActions, opts) {
           };
         } catch (_) { return {}; }
       })() : {}),
-      duration_s: parseInt(document.getElementById("anim-dur").value),
-      hold_s: parseInt(document.getElementById("anim-hold").value),
-      intro_s: parseInt(document.getElementById("anim-intro")?.value || "0"),  // v0.9.59
+      // 07.12.2026 — Dauer/Halten/Intro mit Nachkommastellen (parseInt machte aus 7,5 s im Auftrag 7); Größe nach oben begrenzt
+      duration_s: parseNum(document.getElementById("anim-dur").value, 12),
+      hold_s: parseNum(document.getElementById("anim-hold").value, 0),
+      intro_s: parseNum(document.getElementById("anim-intro")?.value || "0", 0),  // v0.9.59
       fps: parseInt(document.getElementById("anim-fps").value),
-      width: parseInt(document.getElementById("anim-w").value),
-      height: parseInt(document.getElementById("anim-h").value),
+      width: Math.min(7680, Math.max(16, parseInt(document.getElementById("anim-w").value) || 1920)),
+      height: Math.min(7680, Math.max(16, parseInt(document.getElementById("anim-h").value) || 1080)),
       pitch: snapshotPitch,
       rotation: parseFloat(document.getElementById("anim-rot").value),
       // 05.09.2026 — Handkamera ohne Keyframes: Neigung/Ausrichtung wie in der Vorschau, keine Drehung

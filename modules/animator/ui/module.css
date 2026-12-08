@@ -1571,7 +1571,10 @@ body.is-rendering .anim-transport { pointer-events: none; opacity: 0.4; }
 .tm-kopf .sign-editor-x { background: transparent; border: 0; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 6px; }
 .tm-kopf .sign-editor-x:hover { color: var(--text); background: var(--bg-3); }
 .tm-info { font-size: 11.5px; line-height: 1.45; }
-.tm-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; overflow: auto; min-height: 0; flex: 1 1 auto; align-content: start; }
+/* 07.12.2026 (Klicktest, 167 Medien) — `grid-auto-rows: max-content`: passt das Raster nicht in die Höhe, bleiben automatische
+   Zeilen sonst bei ihrer Mindesthöhe (bei Kacheln mit `aspect-ratio` + `overflow: hidden` fast 0) — die Bilder lagen als
+   12-px-Streifen übereinander. Mit wenigen Medien fiel es nie auf. */
+.tm-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); grid-auto-rows: max-content; gap: 6px; overflow: auto; min-height: 0; flex: 1 1 auto; align-content: start; }
 .tm-bild { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--bg-3); cursor: pointer; }
 .tm-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tm-bild:hover { border-color: var(--accent); }

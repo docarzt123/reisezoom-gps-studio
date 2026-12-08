@@ -4646,6 +4646,30 @@ Wächter: `tests/test_nie_zurueckschreiben.py`.
 `update_settings` ruft bei leerer Kennung `festschreiben()` — dort entsteht
 das Projekt, bei der ersten echten Änderung.
 
+**Einzelne Änderung oder ganzer Block (07.12.2026).** `saveProjectSettings(modul, patch)` mischt einen Patch dazu
+(Schlüssel setzen, verschachtelte Objekte eine Ebene tief zusammenführen) — in den Speicher der Oberfläche und, 200 ms
+gesammelt, über `session_update_project_settings` in die Projektdatei. `rzWriteModuleSettings(modul, block)` schreibt
+dagegen einen GANZEN Block zurück (Rückgängig/Wiederherstellen, „Abbrechen“ im Video-Assistenten über
+`ctrl.anwenden`, Vorlagen über `applyState`). Der Block gilt dann genau so: der offene Patch des Moduls ist überholt,
+und im Patch reisen zwei Merker mit, die `core/projekte.update_settings` auswertet und nie speichert —
+`__exakt: true` (jeden Wert genau so setzen, Verschachteltes nicht mischen) und `__weg: [Schlüssel]` (Schlüssel, die
+die Oberfläche im Block kannte und die es im zurückgeholten Stand nicht gibt). Vorher blieben solche Schlüssel in der
+Datei stehen: die Vorschau zeigte den zurückgeholten Stand, die Szene (liest die Datei) renderte den anderen.
+Spätere Einzeländerungen in derselben Sammelpause werden in den exakten Patch gemischt. Schlüssel, die nur die Platte
+kennt, bleiben unberührt. Wächter: `tests/test_undo_block_exakt.py`.
+
+**Zahlenfelder (07.12.2026).** `bindSetting(..., { type: "number" })` an einem `<input type="number">` mit `min`/`max`:
+was der Nutzer tippt (`isTrusted`), wird auf den Bereich begrenzt gespeichert und beim Verlassen des Feldes so
+hineingeschrieben; ein leeres Feld mit `required` speichert nichts und bekommt den gespeicherten Wert zurück. Werte, die
+die App selbst setzt und per Ereignis meldet (Vorgaben, Tempo-Rechnung), bleiben unangetastet — Tests, die so eine
+Eingabe prüfen, müssen wirklich tippen (`page.keyboard`), nicht `dispatchEvent`. `updateAnimatorViewport` und der
+Render-Auftrag begrenzen Breite/Höhe zusätzlich auf 640…7680 × 360…7680 (ein Projekt mit Höhe 99999999 fror die
+Oberfläche ein). Wächter: `tests/test_kreuz_eingaben.py`.
+
+**Export, erste Bilder.** `core/animator._frame_black_ratio` zählt nur wirklich schwarze Pixel (Helligkeit < 3) —
+dunkles Meer im Luftbild (5–10) galt sonst als ungemalt und ließ die ersten drei Bilder je sechsmal neu greifen.
+Wächter: `tests/test_schwarzbild_meer.py`.
+
 
 ## Cloud nach dem Umbau (02.09.2026)
 

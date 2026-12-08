@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 07 Dec 2026 16:02:52 +0000</lastBuildDate>
+<lastBuildDate>Mon, 07 Dec 2026 20:21:13 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.873</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-873</link>
+<guid isPermaLink="false">gps-studio-v0.9.873</guid>
+<pubDate>Mon, 07 Dec 2026 12:00:00 +0000</pubDate>
+<description>Tour-Map behält den Ausschnitt aus dem Animator — „Als Tour-Map öffnen“ übernimmt den Ausschnitt aus dem Animator. Waren die Touren einer Reise auf einem langsamen oder ausgelasteten Rechner erst danach fertig geladen, hat sich die Tour-Map auf alle Touren eingepasst, und der Ausschnitt war weg. Jetzt bleibt er stehen; „⤢ Auf Track“ setzt ihn wie bisher zurück.
+
+Rückgängig, Assistent abbrechen und Vorlagen stimmen jetzt mit dem gespeicherten Projekt überein — Hast du einen ganzen Stand zurückgeholt (⌘Z, „Abbrechen“ im Video-Assistenten, Vorlage anwenden), blieben Einstellungen, die es vorher noch nicht gab, in der Projektdatei stehen, zum Beispiel die Zeitlupen-Abschnitte des Assistenten. Die Vorschau zeigte den alten Stand, das exportierte Video den neuen, und nach dem nächsten Öffnen waren die Einstellungen wieder da. Jetzt wird der zurückgeholte Stand genau so gespeichert.
+
+„Medien der Tour“ mit vielen Fotos — Ab etwa 20 Fotos oder Videos lagen die Vorschaubilder in der Leiste rechts als schmale Streifen übereinander. Jetzt behalten sie ihre Größe, und die Leiste rollt.
+
+Export wartet nicht mehr bei dunklem Meer — Bei Touren am Meer hielt die Prüfung auf schwarze Bilder das dunkle Wasser im Luftbild für ein leeres Bild und nahm die ersten drei Bilder mehrfach neu auf. Das kostete bei jedem Export rund elf Sekunden.</description>
+</item>
 <item>
 <title>v0.9.872</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-872</link>
@@ -219,13 +232,6 @@ Balken bleibt beim Bearbeiten ausgewählt — Ein Klick ins Schild-Fenster (zum 
 <description>Fotos endeten in der Schild-Spur zu früh — Ein Schild ohne festen Zeitpunkt zählt „Bleibt sichtbar“ erst nach einem Halt an seiner Stelle (etwa einem Fotostopp) — Vorschau und Video taten das, der Balken in der Schild-Spur nicht. So blieb ein Foto noch stehen, obwohl sein Balken schon zu Ende war. Jetzt rechnet der Balken genauso; ziehst du seinen rechten Rand, stellst du „Bleibt sichtbar“ ohne den Halt ein, verschiebst du ihn, bleibt seine Länge.
 
 Schild im Editor wirkte immer sichtbar — Das Schild, das du gerade bearbeitest, bleibt zum Arbeiten auf der Karte — außerhalb seiner Zeit erscheint es jetzt aber blass, mit dem Hinweis, dass es dort im Video nicht zu sehen ist. Vorher sah es so aus, als tauche es schon im Intro auf oder bleibe über späteren Fotos stehen.</description>
-</item>
-<item>
-<title>v0.9.853</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-853</link>
-<guid isPermaLink="false">gps-studio-v0.9.853</guid>
-<pubDate>Tue, 03 Nov 2026 12:00:00 +0000</pubDate>
-<description>MapTiler-Knopf im Hinweis wieder erreichbar — Seit 0.9.851 wird der Hinweis „nur grobes Satellitenbild“ nach 8 Sekunden zum gelben Warnzeichen neben den Zoom-Knöpfen — dabei verschwanden die Knöpfe „MapTiler-Satellit“ und „Kartenstil mit Namen“, und ein Klick aufs Zeichen tat nichts. Jetzt klappt ein Klick auf das Zeichen den Hinweis mit beiden Knöpfen wieder auf; er bleibt offen, bis du ihn mit ✕ schließt.</description>
 </item>
 </channel>
 </rss>

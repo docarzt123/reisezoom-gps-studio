@@ -608,11 +608,22 @@ def update_settings(daten: dict, kontext: str, project_id: str,
     if not p or p.get("kontext") != kontext:
         return False
     ziel = p if not module else p.setdefault(module, {})
-    for k, v in (patch or {}).items():
-        if isinstance(v, dict) and isinstance(ziel.get(k), dict):
+    # 07.12.2026 — ganzer Block (Rückgängig, Assistent abbrechen, Vorlage anwenden): `__exakt` setzt jeden Wert genau so,
+    # auch verschachtelte (ohne Mischen), `__weg` nennt die Schlüssel, die es im zurückgeholten Stand nicht gibt. Vorher
+    # blieben sie in der Datei stehen — die Vorschau zeigte den alten Stand, der Export (liest die Datei) den neuen.
+    # Die beiden Merker selbst werden nie gespeichert.
+    patch = dict(patch or {})
+    exakt = bool(patch.pop("__exakt", False))
+    weg = patch.pop("__weg", None)
+    for k, v in patch.items():
+        if not exakt and isinstance(v, dict) and isinstance(ziel.get(k), dict):
             ziel[k] = {**ziel[k], **v}
         else:
             ziel[k] = v
+    if module and isinstance(weg, list):
+        for k in weg:
+            if isinstance(k, str) and k not in patch:
+                ziel.pop(k, None)
     # Q22: „Öffnen" im Projekte-Bereich springt ins zuletzt benutzte Modul.
     # 15.09.2026 (Marc: „öffnet im Archiv oder im Animator, obwohl ich im Inspektor war"):
     # Vorher setzte JEDE Speicherung des Abschnitts X `letztes_modul = X` — auch Speicherungen

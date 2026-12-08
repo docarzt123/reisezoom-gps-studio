@@ -4989,7 +4989,7 @@ function mountGpxInspect(body, headerActions) {
           _lbPois = r.pois || [];
           if (r.im_logbuch > 0) { await logbuchLaden(false, { auswahl: _lbSel, ohneNetz: true }); if (lauf !== _lbNetzLauf) return; }
           _lbPoisRender();
-          if (!r.netz) toast(t("logbuch.netz.kein_netz", "Ohne Internet: Sehenswürdigkeiten werden später nachgetragen."), "info", 4000);
+          if (!r.netz) toast(t("logbuch.netz.kein_netz", "Sehenswürdigkeiten sind gerade nicht abrufbar (kein Internet oder der Kartendienst antwortet nicht). Sie werden später nachgetragen."), "info", 6500);
         }
       }
       // 24.10.2026 — Wegklasse unter dem Track (Autobahn, Fährlinie, Radweg); ändert sie eine Art, neu lesen

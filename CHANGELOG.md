@@ -14,6 +14,40 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.873] – 2026-12-07
+
+### Fixed
+- **Tour map keeps the view taken over from the animator.** “Open as tour map” hands over the animator's view. When
+  the tours of a trip or swarm finished loading only afterwards (slow or busy computer), the tour map fitted itself to
+  all tours and the handed-over view was lost. Now the view stays; “⤢ Fit to track” still resets it.
+- **Undo, cancelling the video assistant and applying a template now match the saved project.** When a whole state
+  was written back, settings that did not exist in the restored state (first tempo sections, a first choice of the
+  camper shape, …) disappeared from the window but stayed in the project file. The export reads the file, so the
+  video could differ from the preview (seen: assistant cancelled, timeline back at 17 s, video came out with the
+  assistant's slow-motion sections and 19.5 s), and after reopening the project the settings were back. The restored
+  state is now saved exactly, including nested settings.
+- **First change after switching projects no longer lands in the previous project.** A change made within the short
+  save delay after a project switch was also written to the project that had been open before.
+- **“Media of the tour” with many photos.** With more than about 20 photos or videos the thumbnails in the side panel
+  were squeezed into thin overlapping strips. The grid now keeps its row height and scrolls.
+- **Export: no waiting on dark sea.** The check for unpainted (black) frames took dark sea in aerial imagery for a
+  black frame and re-grabbed the first three frames six times each, about 11 s per export of a coastal tour.
+- **Logbook: clearer message when sights cannot be fetched.** The message said “Without internet” even when only the
+  map service did not answer.
+- **Typed numbers stay within the allowed range.** Duration, intro, hold, width and height accepted any typed value:
+  an empty field saved “nothing”, −5 or 99999999 were stored as typed. A height of 99999999 made the preview 33 million
+  pixels tall and froze the app, again on every opening of that project. Typed values are now limited to the range of
+  the field, an empty field keeps the saved value, and the preview limits the format even for projects already saved
+  with such a value.
+- **Export keeps decimals of the duration.** A duration of 7.5 s was passed to the export as 7.
+- **Photos without a location were added twice.** Dragging a folder together with a file from it (or the same file
+  twice) created two or three signs for one photo, and the question named too many photos.
+- **Export file names.** A project name starting with a dot no longer gives a hidden file; flag emoji and keycap
+  remnants are removed like other emoji.
+- **“1 photo loaded.”** instead of “1 photos loaded.”
+- **Tour map: an aborted hand-over no longer applies later.** A view handed over from the animator expires if the
+  switch was aborted, instead of being applied the next time the tour map opens.
+
 ## [0.9.872] – 2026-12-07
 
 ### Added

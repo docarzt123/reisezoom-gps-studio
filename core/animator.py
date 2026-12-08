@@ -4215,7 +4215,10 @@ def _frame_black_ratio(img_bytes: bytes) -> float:
         data = list(im.getdata())
         if not data:
             return 0.0
-        return sum(1 for v in data if v < 12) / len(data)
+        # 07.12.2026 (Klicktest, Teneriffa-Küste) — Schwelle 12 → 3: dunkles Meer im Luftbild liegt bei Helligkeit 5–10 und
+        # zählte als „schwarz“ (21 % des Bildes) — die ersten drei Bilder wurden je sechsmal neu gegriffen (~11 s je
+        # Export, bei jeder Tour am Meer). Ungemalte Fläche ist wirklich 0 (JPEG: 0–2), das trennt sauber.
+        return sum(1 for v in data if v < 3) / len(data)
     except Exception:
         return 0.0
 

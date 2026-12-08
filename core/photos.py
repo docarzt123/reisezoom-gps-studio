@@ -655,7 +655,17 @@ def expand_paths(paths_or_folder) -> list[str]:
                     out.append(str(child))
         elif ap.is_file() and cexif.is_photo(str(ap)):
             out.append(str(ap))
-    return out
+    # 07.12.2026 — jede Datei nur einmal (Ordner + eine Datei daraus, dieselbe Datei zweimal, andere Schreibweise auf
+    # einem Dateisystem ohne Groß/Klein): sonst wurden „Fotos ohne Ort“ doppelt als Schild angelegt.
+    gesehen: set[str] = set()
+    einmal: list[str] = []
+    for f in out:
+        k = os.path.normcase(os.path.normpath(f)).lower()
+        if k in gesehen:
+            continue
+        gesehen.add(k)
+        einmal.append(f)
+    return einmal
 
 
 def load_photos_with_gps(paths_or_folder,
