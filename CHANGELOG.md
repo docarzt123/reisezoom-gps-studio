@@ -14,6 +14,18 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.876] – 2026-12-14
+
+### Fixed
+- **No antivirus false alarm on Windows.** To read the computer's ID and to open the log file, GPS Studio on Windows
+  started two small system programs (`reg` and Notepad). One antivirus product treated that as suspicious and deleted
+  the app. GPS Studio now reads the ID directly and opens the log file like a double-click would; no other program is
+  started any more. The ID stays the same, so nothing changes for existing archives.
+- **The logbook no longer jumps while place names arrive.** Place names are looked up one by one after a tour opens.
+  Each time the list was redrawn it kept its pixel position, so whenever a loading line or a name appeared above, the
+  view moved by that height; a click on a day button could land slightly too low. The entry at the top now stays in
+  place, and a jump to a day ends on that day.
+
 ## [0.9.875] – 2026-12-14
 
 ### Added

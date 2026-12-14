@@ -10001,3 +10001,21 @@ der Ladereihenfolge ab.
 - Bei offenem Schild-Editor (`#se-close`) oder gedrückter Maustaste (`pointerdown` bis `pointerup`) wartet
   `_hlNachKurve`, höchstens 2 min in 500-ms-Schritten.
 - Im Render-Modus und während ⌘Z wird nicht abgeglichen.
+
+## Windows ohne fremde Programme; Logbuch hält die Stelle (14.12.2026, v0.9.876)
+
+**Keine Fremdprozesse unter Windows.** Ein verhaltensbasierter Virenscanner (Norton „IDP.Generic“) löschte die
+unsignierte exe, weil sie `reg.exe` (MachineGuid lesen) und `notepad` (Logdatei öffnen) startete.
+- `core/bibliothek.py` `_rechner_id`: MachineGuid per `winreg` (`HKLM\SOFTWARE\Microsoft\Cryptography`, 64-Bit-Sicht
+  über `KEY_WOW64_64KEY`) — derselbe Wert wie vorher `reg query`, bestehende Sperren/Kennungen bleiben gültig.
+- `app.py` `open_log`: `os.startfile(pfad)` (Standardprogramm wie Doppelklick); scheitert das, `explorer /select,`.
+- Übrig bleiben unter Windows nur `explorer /select,` (Datei zeigen) und `taskkill` im MCP-Server. Neue
+  `subprocess`-Aufrufe unter Windows vermeiden; Wächter `tests/test_windows_ohne_fremdprogramme.py` (lokal) sucht
+  nach `reg`/`notepad`/`cmd`/`powershell`/`wmic`.
+
+**Logbuch: Anker statt Pixel beim Neuzeichnen** (`ui/js/logbuch_ansicht.js` `render`). Ortsnamen kommen schubweise
+(`logbuch_orte`, je Aufruf höchstens 25 Photon-Abfragen); jedes Mal wird die Liste neu gezeichnet. Vorher blieb nur
+`scrollTop` erhalten — die Nachlade-Zeile und länger gewordene Einträge darüber verschoben die Ansicht (z. B. 30 px nach
+einem Tag-Sprung). Jetzt merkt sich `render` den obersten sichtbaren Eintrag (`data-lba-id`, sonst den Tagesblock) samt
+Abstand und stellt ihn wieder her. Läuft gerade ein Sprung (`zumTag` → `Z.sprung`, 900 ms), landet die Ansicht nach dem
+Neuzeichnen direkt auf dem Zieltag. Gilt für Tourseite und GPX-Inspektor (gemeinsame Datei).

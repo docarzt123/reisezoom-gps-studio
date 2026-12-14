@@ -502,11 +502,13 @@ def _rechner_id() -> str:
                 except OSError:
                     pass
         elif sys.platform.startswith("win"):
-            aus = subprocess.run(["reg", "query", r"HKLM\SOFTWARE\Microsoft\Cryptography",
-                                  "/v", "MachineGuid"], capture_output=True, text=True, timeout=5).stdout
-            m = re.search(r"MachineGuid\s+REG_SZ\s+(\S+)", aus)
-            if m:
-                kennung = m.group(1)
+            # 14.12.2026 — direkt über winreg statt `reg query`: ein Fremdprogramm (reg.exe) zu starten, das die
+            # MachineGuid liest, hielt ein Virenscanner für verdächtiges Verhalten und löschte die App.
+            # Gleicher Wert wie vorher (bestehende Sperren gelten weiter), kein zusätzlicher Prozess.
+            import winreg  # type: ignore[import-not-found]
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)) as schl:
+                kennung = str(winreg.QueryValueEx(schl, "MachineGuid")[0] or "").strip()
     except Exception:  # noqa: BLE001
         kennung = ""
     if not kennung:

@@ -5,8 +5,17 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 14 Dec 2026 14:23:10 +0000</lastBuildDate>
+<lastBuildDate>Mon, 14 Dec 2026 17:03:12 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.876</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-876</link>
+<guid isPermaLink="false">gps-studio-v0.9.876</guid>
+<pubDate>Mon, 14 Dec 2026 12:00:00 +0000</pubDate>
+<description>Kein Fehlalarm mehr vom Virenscanner (Windows) — Unter Windows startete GPS Studio zwei kleine Windows-Programme, um die Kennung des Rechners zu lesen und die Logdatei zu öffnen. Ein Virenscanner hielt das für verdächtig und löschte die App. Jetzt liest GPS Studio die Kennung selbst und öffnet die Logdatei wie ein Doppelklick. Für dein Archiv ändert sich nichts.
+
+Das Logbuch springt nicht mehr — Nach dem Öffnen einer Tour kommen die Ortsnamen nach und nach. Dabei rutschte die Liste jedes Mal ein Stück, und ein Klick auf einen Tag landete manchmal knapp daneben. Jetzt bleibt stehen, was du gerade liest.</description>
+</item>
 <item>
 <title>v0.9.875</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-875</link>
@@ -229,13 +238,6 @@ Laufpunkt als 3D-Modell — Der neue Fahrzeug-Look „3D-Modell“ macht aus dem
 Nachglühen auch für die flache Linie — Das leuchtende Stück hinter dem Laufpunkt folgt jetzt genau dem Track und wird in Sekunden gemessen, statt in Prozent der Strecke. Projekte mit dem alten Schweif behalten ihn, bis du das Nachglühen einschaltest.
 
 Web-Karte: Tracks mit eigenem Link — Jeder Track der Web-Karte bekommt ein Feld für einen Link. In der exportierten Karte zeigt das Überfahren den Namen und hebt den Track hervor, ein Klick öffnet deine Seite — im selben Fenster oder in einem neuen Tab.</description>
-</item>
-<item>
-<title>v0.9.856</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-856</link>
-<guid isPermaLink="false">gps-studio-v0.9.856</guid>
-<pubDate>Thu, 05 Nov 2026 12:00:00 +0000</pubDate>
-<description>GPS Studio startet unter Windows wieder, auch wenn der Bilder-Ordner woanders liegt — Lag der Windows-Ordner „Bilder“ nicht an seinem gewohnten Platz (zum Beispiel weil OneDrive ihn sichert oder er auf eine andere Platte verschoben wurde), brach der Start mit einer Fehlermeldung zu „Reisezoom Tour Maps“ ab. Jetzt fragt GPS Studio Windows nach dem richtigen Bilder-Ordner; klappt das nicht, landen die Tour-Karten im App-Ordner und die App startet ganz normal.</description>
 </item>
 </channel>
 </rss>

@@ -4156,6 +4156,13 @@ remembers your answer, so the question won't come back.
 ### "Windows Defender protected your PC" (Windows)
 The same problem on Windows. **"More info" → "Run anyway"**.
 
+### An antivirus deletes GPS Studio or reports "IDP.Generic" (Windows)
+This is a false alarm. Detections like "IDP.Generic" (Norton) are not a known piece of malware but a guess based on the
+behaviour of an unknown, unsigned program. Older versions of GPS Studio on Windows started two small Windows programs
+(for the computer ID and to open the log file); the current version no longer starts any other program. Fix: **restore**
+GPS Studio from the antivirus **quarantine** and add it as an **exception**, or download the current version again. You
+can find the log file without the app in Explorer at `%APPDATA%\Reisezoom GPS Studio\logs\app.log`.
+
 ### Windows blocks GPS Studio: "Smart App Control"
 This happens because the Windows version of GPS Studio is not signed (yet). If **Smart App Control** is switched on in
 Windows 11, it blocks such programs without a "Run anyway" option — often only after a while, because it first just

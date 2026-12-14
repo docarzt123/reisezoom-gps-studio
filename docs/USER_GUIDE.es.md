@@ -4229,6 +4229,14 @@ pregunta no vuelve.
 ### «El equipo ha sido protegido por Windows Defender» (Windows)
 El mismo problema en Windows. **«Más información» → «Ejecutar de todas formas»**.
 
+### Un antivirus borra GPS Studio o avisa de «IDP.Generic» (Windows)
+Es una falsa alarma. Avisos como «IDP.Generic» (Norton) no son un programa malicioso concreto, sino una sospecha basada
+en el comportamiento de un programa desconocido y sin firma. Las versiones anteriores de GPS Studio iniciaban en Windows
+dos pequeños programas del sistema (para el identificador del equipo y para abrir el archivo de registro); la versión
+actual ya no inicia ningún otro programa. Solución: **restaura** GPS Studio desde la **cuarentena** del antivirus y
+añádelo como **excepción**, o vuelve a descargar la versión actual. El archivo de registro lo encuentras también sin la
+app en el Explorador, en `%APPDATA%\Reisezoom GPS Studio\logs\app.log`.
+
 ### Windows bloquea GPS Studio: «Control inteligente de aplicaciones» (Smart App Control)
 Ocurre porque la versión de Windows de GPS Studio (todavía) no está firmada. Si en Windows 11 está activado el **Control
 inteligente de aplicaciones**, bloquea estos programas sin la opción «Ejecutar de todas formas», a menudo solo después de

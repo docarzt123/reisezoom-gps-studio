@@ -377,6 +377,20 @@
       const mehr = d.mehrtaegig && (d.tage || []).length > 1;
       const liste = mehr ? alleEintraege() : tagEintraege();
       const oben = box.scrollTop;   // neu gezeichnet wird auch nach Ortsnamen und Änderungen — die Stelle bleibt
+      // 14.12.2026 — „die Stelle“ ist der Eintrag oben, nicht die Pixelzahl: Ortsnamen kommen nach und nach, dabei
+      // erscheint/verschwindet die Nachlade-Zeile und Einträge darüber werden höher — die Ansicht sprang um diese Höhe.
+      const anker = (() => {
+        if (oben <= 0) return null;
+        const bt = box.getBoundingClientRect().top;
+        for (const [q, s] of [[".lba-eintrag[data-lba-id]", (el) => `[data-lba-id="${CSS.escape(el.dataset.lbaId)}"]`],
+                              ["[data-lba-tagblock]", (el) => `[data-lba-tagblock="${el.dataset.lbaTagblock}"]`]]) {
+          for (const el of box.querySelectorAll(q)) {
+            const r = el.getBoundingClientRect();
+            if (r.bottom > bt + 1) return { sel: s(el), dy: r.top - bt };
+          }
+        }
+        return null;
+      })();
       const rueck = Z.rueck ? `<div class="lba-rueck">${esc(Z.rueck.text)} <button type="button" class="btn btn-sm" data-lba-rueck="1">${I("rotate-ccw", 13)} ${esc(T("logbuch.rueckgaengig", "Rückgängig"))}</button></div>` : "";
       box.innerHTML = `<div class="lba">
           <div class="lba-titel">${I("book-open", 18)} <b>${esc(T("logbuch.titel", "Logbuch"))}</b><span class="lba-luft"></span>
@@ -391,6 +405,11 @@
           <div class="lba-fuss muted">${esc(T("logbuch.fuss_art", "Hier: Namen und Art ändern, Notizen ergänzen, Einträge verbinden. Track-Reparaturen bleiben im GPX-Inspektor."))}</div>
         </div>`;
       box.scrollTop = oben;
+      // Läuft gerade ein Sprung zu einem Tag, landet er trotz Neuzeichnen dort; sonst bleibt der obere Eintrag stehen.
+      const sp = Z.sprung && performance.now() < Z.sprung.bis ? Z.sprung : null;
+      const ziel = sp ? { sel: `[data-lba-tagblock="${sp.nr}"]`, dy: 0 } : anker;
+      const zielEl = ziel && box.querySelector(ziel.sel);
+      if (zielEl) box.scrollTop += zielEl.getBoundingClientRect().top - box.getBoundingClientRect().top - ziel.dy;
       binden();
     }
     // Welcher Tag steht oben? Der Abschnitt, der die obere Kante der Spalte (plus etwas Luft) überdeckt.
@@ -420,6 +439,7 @@
       const b = box.querySelector(`[data-lba-tagblock="${nr}"]`);
       if (!b) { tagSetzen(nr, true); return; }
       _springBis = performance.now() + 900;   // während der Fahrt nicht über die Tage dazwischen melden
+      Z.sprung = { nr, bis: _springBis };     // render() hält das Ziel, falls währenddessen Ortsnamen kommen
       box.scrollTo({ top: b.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, behavior: "smooth" });
       tagSetzen(nr, true);
     }

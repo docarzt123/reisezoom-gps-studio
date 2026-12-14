@@ -4448,6 +4448,14 @@ Video-Decoder ein. macOS merkt sich die Antwort, die Frage kommt nicht wieder.
 ### „Der Computer wurde durch Windows Defender geschützt" (Windows)
 Selbes Problem auf Windows. **„Weitere Informationen" → „Trotzdem ausführen"**.
 
+### Ein Virenscanner löscht GPS Studio oder meldet „IDP.Generic“ (Windows)
+Das ist ein Fehlalarm. Solche Meldungen (etwa „IDP.Generic“ bei Norton) sind keine bestimmte Schadsoftware, sondern
+eine Vermutung aus dem Verhalten eines unbekannten, nicht signierten Programms. Ältere Versionen von GPS Studio
+starteten unter Windows zwei kleine Windows-Programme (für die Rechner-Kennung und zum Öffnen der Logdatei); die
+aktuelle Version startet keine fremden Programme mehr. Abhilfe: GPS Studio im Virenscanner aus der **Quarantäne wiederherstellen**
+und als **Ausnahme** eintragen, oder die aktuelle Version neu herunterladen. Die Logdatei findest du auch ohne App im
+Explorer unter `%APPDATA%\Reisezoom GPS Studio\logs\app.log`.
+
 ### Windows blockiert GPS Studio: „Intelligente App-Steuerung“ (Smart App Control)
 Das liegt daran, dass die Windows-Version von GPS Studio (noch) nicht signiert ist. Ist unter Windows 11 die
 **Intelligente App-Steuerung** eingeschaltet, blockiert sie solche Programme ohne die Möglichkeit „Trotzdem ausführen“ —

@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.875"
+APP_VERSION = "0.9.876"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -12418,7 +12418,12 @@ class Api:
             if sys.platform == "darwin":
                 subprocess.run(["open", str(p)], check=False)
             elif sys.platform == "win32":
-                subprocess.run(["notepad", str(p)], check=False)
+                # 14.12.2026 — wie ein Doppelklick (Standardprogramm für .log) statt Notepad selbst zu starten: ein
+                # Virenscanner wertete das Starten fremder Programme als verdächtig und löschte die App.
+                try:
+                    os.startfile(str(p))  # type: ignore[attr-defined]  # noqa: S606
+                except OSError:
+                    subprocess.run(["explorer", "/select,", str(p)], check=False)
             else:
                 subprocess.run(["xdg-open", str(p)], check=False)
             log.info("open_log: %s", p)
