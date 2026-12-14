@@ -6609,6 +6609,23 @@ function mountAnimator(body, headerActions, opts) {
     } catch (_) {}
   }
 
+  /** 14.12.2026 — Abgleich der automatischen Schilder nach einer neuen Tempo-Kurve (siehe paceMapLaden). */
+  //  Nur die Zeiten, an ihrem Listenplatz (opt.nurZeiten); nicht bei offenem Schild-Editor und nicht, solange eine
+  //  Maustaste gedrückt ist (Ziehen in der Zeitleiste) — dann alle 500 ms neu versuchen, höchstens 2 min.
+  //  Nur nach der ERSTEN Kurve einer frisch geladenen Tour (_hlBeimLaden setzt den Merker): bei jeder Kurve abgeglichen
+  //  (auch beim Ziehen eines Fotostopps) zeichnete der Abgleich die Schilder während der Bearbeitung neu — ein zum
+  //  Verschieben gegriffenes Foto war kurz weg. Spätere Änderungen gleichen die üblichen Wege ab.
+  var _hlNachErsterKurve = false;   // var: paceMapLaden kann schon beim Aufbau laufen
+  let _hlZeigerUnten = false;
+  try {
+    window.addEventListener("pointerdown", () => { _hlZeigerUnten = true; }, true);
+    for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, () => { _hlZeigerUnten = false; }, true);
+  } catch (_) {}
+  function _hlNachKurve(n) {
+    if (window.__rzUndoApplying || window.__rzRenderMode) return;
+    if (_hlZeigerUnten || document.getElementById("se-close")) { if (n < 240) setTimeout(() => _hlNachKurve(n + 1), 500); return; }
+    try { _hlSchilderAbgleichen(true, { nurZeiten: true }); } catch (e) { applog("warn", "[hl] nach Tempo-Kurve: " + e); }
+  }
   async function paceMapLaden() {
     const lauf = ++_paceMapLauf;
     if (!currentGpx) { _paceMap = null; _tempoInfo = null; vorschauNeuZeichnen(); return; }
@@ -6681,6 +6698,11 @@ function mountAnimator(body, headerActions, opts) {
         try { _sgSpurAktualisieren(); } catch (_) {}
         // 13.10.2026 (F-19) — die Schild-Zeitpunkte hängen jetzt an der Tempo-Kurve: mit der neuen Kurve neu berechnen
         try { window.__rzAnimSigns && window.__rzAnimSigns.attach && window.__rzAnimSigns.attach(); } catch (_) {}
+        // 14.12.2026 — auch die automatischen Schilder (Highlights, Etappen-Orte) neu abgleichen: wie lange zwei dicht
+        // aufeinanderfolgende Schilder stehen, hängt an ihrer Stelle in der Tempo-Kurve. Kam die Kurve erst nach dem
+        // Abgleich, blieben die alten Zeiten stehen — je nach Reihenfolge stand ein Ortsschild 1,6 s oder 1,15 s.
+        // Leise (kein ⌘Z-Schritt); ändert sich nichts, speichert der Abgleich auch nichts (Einzelheiten: _hlNachKurve).
+        if (_hlNachErsterKurve) { _hlNachErsterKurve = false; _hlNachKurve(0); }
       } else { _paceMap = null; _tempoInfo = null; }
     } catch (_) { _paceMap = null; _tempoInfo = null; }
     // Tester-Befund (ein Beta-Tester, 29.08.2026: „keine Veränderung spürbar"): auf
@@ -9901,7 +9923,7 @@ function mountAnimator(body, headerActions, opts) {
   const DROHNEN_FORMEN = { drohne: "Faltdrohne", drohne_mini: "Mini mit Schutzkäfig", drohne_fpv: "FPV mit Ringen", drohne_race: "FPV-Racer",
                            drohne_360: "360°-Drohne", drohne_profi: "Profi-Kameradrohne" };
   // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — zwei Wohnmobil-Bauformen
-  const WOHNMOBIL_FORMEN = { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen" };
+  const WOHNMOBIL_FORMEN = { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen", wohnmobil_t3: "Bus im T3-Stil" };   // T3: 09.12.2026 (Nutzerwunsch)
   /** Laufpunkt-Formen mit wählbarer 3D-Bauform: Liste, verstecktes Feld, Zeilentitel, Präfix der Übersetzungen */
   const MODELL_FORMEN = {
     auto:   { formen: AUTO_FORMEN, feld: "anim-dot-modell-auto", titel: ["animator.dot.auto_form", "Auto-Form"], i18n: "animator.dot.auto_" },
@@ -23623,6 +23645,31 @@ function mountAnimator(body, headerActions, opts) {
     const gleich = (a, b) => a.length === b.length && a.every((x, i) => x.auto === b[i].auto && _hlSig(x) === _hlSig(b[i]));
     const altAuto = alt.filter(s => s && s.auto && s.auto_sig === _hlSig(s));
     if (!_hlRepariert && gleich(altAuto, neu)) return 0;
+    // 14.12.2026 — `opt.nurZeiten` (nach einer neuen Tempo-Kurve): nur Ein-/Ausblendzeiten der bestehenden automatischen
+    // Schilder an ihrem Listenplatz ändern. Der volle Abgleich hängt die automatischen Schilder hinten an — Editor,
+    // „↔ Verschieben“ und die Balken der Schilder-Spur halten aber Listenplätze (beim Ziehen eines Fotostopps verschwand
+    // der gegriffene Balken). Ist der Satz ein anderer (neue/weggefallene Schilder), bleibt das dem vollen Abgleich.
+    if (opt && opt.nurZeiten) {
+      const nachKey = new Map(neu.map(x => [x.auto, x]));
+      if (altAuto.length !== neu.length || !altAuto.every(x => nachKey.has(x.auto))) return 0;
+      let n = 0;
+      const liste = alt.map(x => {
+        if (!x || !x.auto || x.auto_sig !== _hlSig(x)) return x;
+        const z = nachKey.get(x.auto);
+        if (!z || ((+z.before || 0) === (+x.before || 0) && (+z.after || 0) === (+x.after || 0))) return x;
+        n++;
+        const c = Object.assign({}, x, { before: z.before, after: z.after });
+        c.auto_sig = _hlSig(c);
+        return c;
+      });
+      if (!n) return 0;
+      const warU = window.__rzUndoApplying;
+      window.__rzUndoApplying = true;
+      try { sg.speichern(liste, undefined); } finally { window.__rzUndoApplying = warU; }
+      try { sg.neuZeichnen(); } catch (e) { applog("warn", "[hl] Schilder neu zeichnen: " + e); }
+      try { applog("info", `[hl] Schild-Zeiten nach Tempo-Kurve: ${n} angepasst`); } catch (_) {}
+      return n;
+    }
     const warUndo = window.__rzUndoApplying;
     if (leise) window.__rzUndoApplying = true;
     try { sg.speichern(bleiben.concat(neu), leise ? undefined : t("animator.hl.undo", "Highlights")); }
@@ -23713,6 +23760,7 @@ function mountAnimator(body, headerActions, opts) {
   var _hlLadeLauf = 0;   // var: _spurNeu kann schon beim Aufbau laufen (Totzone)
   function _hlBeimLaden() {
     const lauf = ++_hlLadeLauf;
+    _hlNachErsterKurve = true;   // 14.12.2026 — die erste Tempo-Kurve dieser Tour gleicht die Schild-Zeiten noch einmal ab
     let n = 0;
     const versuch = () => {
       if (lauf !== _hlLadeLauf) return;

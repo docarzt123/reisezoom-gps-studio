@@ -9845,9 +9845,20 @@ Stand gearbeitet, der nicht der gespeicherte war.
   5 rot), `tests/test_webkarte_archivname_pfeile.py` (alter Code: Kürzel-Namen, keine Pfeile).
 - Offen: der Speicherstau selbst — jede kleine Änderung schreibt die ganze Projektdatei neu.
 
+## Papierkorb des Dateischutzes je Test, schnelles Aufräumen (14.12.2026, v0.9.875)
+
+- `core/dateischutz.papierkorb_setzen(pfad)`: Papierkorb abweichend vom App-Ordner. `app.py` setzt ihn, wenn
+  `RZ_SETTINGS_DATEI` gesetzt ist (Testsuite), neben die Einstellungs-Kopie des Tests; `app_ordner_setzen()` stellt
+  wieder auf `<App-Ordner>/_papierkorb` um. Vorher sammelten alle Tests ihre Sicherungen im Repo-Papierkorb
+  (22.110 Ordner, 1,5 GB; der alte Stand liegt als `_papierkorb-alt-<Zeit>/`, gitignored, vom Nachtlauf ausgelassen).
+- `_sichern_gedrosselt`: Aufräumen „letzte SICHERUNGEN_JE_DATEI Stände je Datei“ liest nur noch Ordner mit
+  `-<aktion>-` im Namen statt jede `HERKUNFT.txt` (vorher > 10 s je Speichern → Warte-Anzeige über der App, Wackeltests).
+- `scripts/nachtlauf.py`: läuft nicht, wenn der Fingerabdruck dem letzten Lauf gleicht — auch nach Rot (vorher nur
+  nach Grün übersprungen); `AUSLASSEN` versteht Muster (`fnmatch`). Test: `test_papierkorb_je_test`.
+
 ## Kastenwagen + Foto-Schilder ohne Namens-Dubletten (02.12.2026, v0.9.872)
 
-- `ui/js/rz-modelle.js`: `M.wohnmobil_kasten`, `VARIANTEN.wohnmobil = ["wohnmobil", "wohnmobil_kasten"]`. Im Animator
+- `ui/js/rz-modelle.js`: `M.wohnmobil_kasten`, seit 09.12.2026 (v0.9.875) auch `M.wohnmobil_t3` (kantiger Bus im T3-Stil, ~4,6 m, Aufstelldach, unten `farbe`, oben `weiss`, Dach `farbe2`, keine Markenzeichen), `VARIANTEN.wohnmobil = ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"]`; Name in `WOHNMOBIL_FORMEN` (module.js) und `animator.dot.wohnmobil_wohnmobil_t3` (i18n). Die Web-Kopie der Datei (Prototyp) kennt die Wohnmobil-Varianten noch nicht. `vorschau(art, px, p)` (Auswahlkacheln) rastert seit 09.12.2026 mit Tiefenspeicher in doppelter Auflösung und verkleinert dann (vorher Maler-Verfahren nach Dreiecksmitte → große Flächen überdeckten kleine davor, z. B. den hinteren Scheinwerfer); 36 Kacheln à 96 px ≈ 65 ms. Im Animator
   `WOHNMOBIL_FORMEN` in `MODELL_FORMEN` (verstecktes Feld `anim-dot-modell-wohnmobil`, Projektfeld
   `marker_dot_modell_wohnmobil`) — dieselbe Zeile wie Auto-/Drohnen-Form, kein Python-Teil.
 - `_fotoSchluessel(pfad)` (module.js): Dubletten der Foto-Schilder über den vollen Pfad (klein, `/`), nur `_drops/<id>/`
@@ -9969,3 +9980,24 @@ bzw. „Fassung mit Ton liegt daneben“ an die Schlussmeldung.
 
 ### Zeitleiste
 Rechtsklick auf Keyframe- und Cluster-Marker öffnet `_menueZeigen` mit „Löschen“ statt sofort `cb.onDelete` zu rufen.
+
+## Automatische Schilder nach neuer Tempo-Kurve abgleichen (14.12.2026, v0.9.875)
+
+`_hlZeitlichTrennen` teilt die Zeit zweier dicht aufeinanderfolgender automatischer Schilder (Highlights,
+Etappen-Orte). Es rechnet mit dem Anker aus der Tempo-Kurve (`_ankerAusBahn`). Kam `paceMapLaden` erst nach dem
+Abgleich, blieben die Zeiten aus der vorläufigen Kurve stehen. Ob ein Schild 1,6 s oder 1,15 s stand, hing also von
+der Ladereihenfolge ab.
+
+- Nach der **ersten** Kurve einer frisch geladenen Tour (`_hlBeimLaden` setzt `_hlNachErsterKurve`) ruft
+  `paceMapLaden` `_hlNachKurve(0)` auf. Bei jeder Kurve abgeglichen, also auch beim Ziehen eines Fotostopps, zeichnete
+  der Abgleich die Schilder mitten in der Bearbeitung neu, und ein zum Verschieben gegriffenes Foto war kurz weg.
+  Spätere Änderungen gleichen die üblichen Wege ab. Das ist ein leiser
+  `_hlSchilderAbgleichen(true, { nurZeiten: true })` ohne ⌘Z-Schritt. Ändert sich nichts, speichert er nichts.
+- `nurZeiten` ändert nur `before`/`after` (und `auto_sig`) der bestehenden automatischen Schilder **an ihrem
+  Listenplatz**. Der volle Abgleich hängt die automatischen Schilder hinten an. Editor, „↔ Verschieben“
+  (`_animSignMoveArmed`) und die Balken der Schilder-Spur (`data-id=s<i>`) halten aber Listenplätze: Beim Ziehen eines
+  Fotostopps verschwand sonst der gegriffene Balken. Ist der Satz ein anderer (neue oder weggefallene Schilder), tut
+  `nurZeiten` nichts, das bleibt dem vollen Abgleich.
+- Bei offenem Schild-Editor (`#se-close`) oder gedrückter Maustaste (`pointerdown` bis `pointerup`) wartet
+  `_hlNachKurve`, höchstens 2 min in 500-ms-Schritten.
+- Im Render-Modus und während ⌘Z wird nicht abgeglichen.

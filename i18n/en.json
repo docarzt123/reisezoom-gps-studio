@@ -7637,6 +7637,7 @@
   "animator.dot.wohnmobil_form": "Camper shape",
   "animator.dot.wohnmobil_wohnmobil": "Coachbuilt (over-cab)",
   "animator.dot.wohnmobil_wohnmobil_kasten": "Camper van",
+  "animator.dot.wohnmobil_wohnmobil_t3": "T3-style camper bus",
   "photos.toast_loaded_teils": "{n} photos added · {d} were already in · {f} could not be read.",
   "photos.wahl_ok_n": "Add {n} of {m}",
   "schnell.fotos_pflicht_laenger": "all {p} photos you picked go in, the video gets {s} s longer",

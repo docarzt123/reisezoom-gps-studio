@@ -59,6 +59,9 @@ _bereiche: dict[str, dict] = {}        # name → {"pfad": Path, "nur_eigene": b
 _nutzer_ziele: dict[str, float] = {}   # aufgelöster Pfad → Ablaufzeit
 _temp_ordner: set[str] = set()
 _app_ordner: Optional[Path] = None
+# 14.12.2026 — eigener Papierkorb je Test (app.py mit RZ_SETTINGS_DATEI): sonst sammelten sich alle Test-Sicherungen im
+# Papierkorb des Repos (22.110 Ordner, 1,5 GB) und das Aufräumen je Speichern dauerte > 10 s.
+_papierkorb_eigen: Optional[Path] = None
 _letzte_sicherung: dict[str, float] = {}
 
 
@@ -91,9 +94,10 @@ def _ziel(p) -> Path:
 
 def app_ordner_setzen(pfad) -> None:
     """Der App-Ordner (settings, Caches, Renders, Papierkorb). Ist zugleich ein Bereich."""
-    global _app_ordner
+    global _app_ordner, _papierkorb_eigen
     with _LOCK:
         _app_ordner = _norm(pfad)
+        _papierkorb_eigen = None   # neuer App-Ordner → dessen Papierkorb
         _bereiche["app"] = {"pfad": _app_ordner, "nur_eigene": False}
     testrechner_laden()
 
@@ -272,7 +276,16 @@ def erlaubt(pfad, aktion: str = "pruefen") -> bool:
 
 # ── Sicherung ────────────────────────────────────────────────────────────────
 
+def papierkorb_setzen(pfad) -> None:
+    """Papierkorb abweichend vom App-Ordner (nur Testsuite: je Test im eigenen Temp-Ordner, 14.12.2026)."""
+    global _papierkorb_eigen
+    with _LOCK:
+        _papierkorb_eigen = _norm(pfad)
+
+
 def papierkorb_ordner() -> Path:
+    if _papierkorb_eigen is not None:
+        return _papierkorb_eigen
     basis = _app_ordner or Path(tempfile.gettempdir()) / "Reisezoom GPS Studio"
     return basis / PAPIERKORB_NAME
 
@@ -328,7 +341,10 @@ def _sichern_gedrosselt(p: Path, aktion: str) -> None:
     try:   # ältere Stände derselben Datei (gleiche HERKUNFT) über die Grenze hinaus entfernen
         pk = papierkorb_ordner()
         eigene = []
+        merkmal = f"-{aktion}-"   # 14.12.2026: nur Ordner derselben Aktion lesen (Name „<Zeit>-<aktion>-<id>“), nicht alle
         for d in pk.iterdir():
+            if merkmal not in d.name:
+                continue
             h = d / "HERKUNFT.txt"
             if d.is_dir() and h.is_file() and h.read_text(encoding="utf-8") == str(p):
                 eigene.append(d)

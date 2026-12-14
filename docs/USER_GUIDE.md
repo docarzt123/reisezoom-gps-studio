@@ -455,7 +455,7 @@ und darunter ihre Bedienung:
   SUV, Sportwagen, Cabrio (mit Fahrer), Pick-up, Kleinbus, Geländewagen. Bei der **Drohne** (seit 10.11.2026) heißt dieselbe
   Zeile **„Drohnen-Form“** mit sechs Bauformen: Faltdrohne (Klapparme), Mini mit Schutzkäfig, FPV mit Ringen um die
   Rotoren, FPV-Racer, 360°-Drohne (je eine Linse oben und unten) und Profi-Kameradrohne. Beim **Wohnmobil** (seit v0.9.872)
-  heißt sie **„Wohnmobil-Form“**: Alkoven oder Kastenwagen mit Hochdach. Gefärbt
+  heißt sie **„Wohnmobil-Form“**: Alkoven, Kastenwagen mit Hochdach oder (seit v0.9.875) ein kantiger Bus im T3-Stil mit Aufstelldach. Gefärbt
   werden sie wie die Symbole (Linienfarbe oder feste Farben). Auch in der Luft und auf der 3D-Röhre (Kopf „Wie der
   Laufpunkt“). Braucht die freien Karten — mit Mapbox und bei weiteren Touren steht das Symbol. Darunter wählst du die
   **Farbe der Symbole** (gilt für alle): **Linienfarbe** färbt das Symbol in der Farbe der Tour mit passendem Akzent,

@@ -230,7 +230,7 @@
   /** Dauer eines Bewegungszyklus in Sekunden Fahrt (in der App: Videosekunden, in denen sich der Laufpunkt bewegt). Fehlt = keine Bewegung. */
   const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, kajak: 1.5, sup: 2.2,
                    motorrad: 0.4, auto: 0.45, auto_klein: 0.45, auto_limousine: 0.45, auto_suv: 0.45, auto_sport: 0.45, auto_cabrio: 0.45, auto_pickup: 0.45, auto_van: 0.45, auto_gelaende: 0.45,
-                   wohnmobil: 0.6, wohnmobil_kasten: 0.55, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
+                   wohnmobil: 0.6, wohnmobil_kasten: 0.55, wohnmobil_t3: 0.5, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
   M.flugzeug = (t) => {   // Mittelstreckenjet ~ 37 m, Spannweite 34 m
     const sw = (w) => Math.sin(w);
     t.rumpf([
@@ -424,6 +424,35 @@
     t.kasten(-1.0, 1.0, -3.1, -3.0, 0.42, 0.6, "dunkel");                                             // Stoßstange hinten
     t.kasten(-0.4, 0.4, -1.7, -0.9, 2.6, 2.74, "farbe2");                                             // Dachluke
     t.kasten(-0.6, 0.6, -0.5, 1.1, 2.6, 2.65, "dunkel");                                              // Solarmodul
+  };
+
+  // 09.12.2026 (Nutzer: „Erlaube mir bitte einen Wunsch nach einem VW T3“) — Kastenbus im T3-Stil ~ 4,6 m mit Aufstelldach:
+  // kantig, flache Front ohne Motorhaube (Motor hinten), unten Farbe, oben weiß, Dach Farbe 2, Kühlergrillband mit
+  // Scheinwerfern, schwarze Stoßstangen; Räder drehen. Keine Markenzeichen.
+  M.wohnmobil_t3 = (t, p) => {
+    const dr = -p * 2 * PI;
+    for (const sx of [1, -1]) for (const y of [-1.25, 1.21]) t.rad(0.8 * sx, y, 0.33, 0.33, 0.2, "grau", dr);
+    t.kasten(-0.92, 0.92, -2.28, 2.28, 0.4, 1.08, "farbe");                                            // unten, Front senkrecht
+    const yf = (z) => 2.28 - 0.38 * (z - 1.08);                                                        // schräge Front oben
+    t.quader([[-0.92, -2.28, 1.08], [0.92, -2.28, 1.08], [0.92, 2.28, 1.08], [-0.92, 2.28, 1.08],
+              [-0.92, -2.26, 1.95], [0.92, -2.26, 1.95], [0.92, yf(1.95), 1.95], [-0.92, yf(1.95), 1.95]], "weiss");   // oben
+    t.quader([[-0.84, yf(1.2) - 0.01, 1.2], [0.84, yf(1.2) - 0.01, 1.2], [0.84, yf(1.2) + 0.022, 1.2], [-0.84, yf(1.2) + 0.022, 1.2],
+              [-0.84, yf(1.86) - 0.01, 1.86], [0.84, yf(1.86) - 0.01, 1.86], [0.84, yf(1.86) + 0.022, 1.86], [-0.84, yf(1.86) + 0.022, 1.86]],
+             "glas");                                                                                   // Frontscheibe
+    t.kasten(-0.88, 0.88, 2.28, 2.3, 0.8, 0.98, "dunkel");                                            // Grillband
+    for (const sx of [1, -1]) {
+      t.kasten(sx * 0.56, sx * 0.8, 2.29, 2.33, 0.83, 0.95, "licht");                                // Scheinwerfer
+      t.kasten(sx * 0.92, sx * 0.935, 1.35, 1.92, 1.25, 1.8, "glas");                                 // Fenster Fahrerhaus
+      t.kasten(sx * 0.92, sx * 0.935, -0.2, 1.15, 1.25, 1.8, "glas");                                 // Fenster Mitte
+      t.kasten(sx * 0.92, sx * 0.935, -1.95, -0.4, 1.25, 1.8, "glas");                                // Fenster hinten
+      t.kasten(sx * 0.92, sx * 1.06, 1.85, 1.92, 1.2, 1.38, "dunkel");                                // Spiegel
+      t.kasten(sx * 0.66, sx * 0.86, -2.295, -2.28, 0.72, 1.0, "rot");                                // Rückleuchte
+      t.kasten(sx * 0.92, sx * 0.935, -2.0, 2.0, 0.36, 0.4, "dunkel");                                // Schweller
+    }
+    t.kasten(-0.72, 0.72, -2.295, -2.28, 1.25, 1.8, "glas");                                           // Heckscheibe
+    t.kasten(-0.95, 0.95, 2.28, 2.42, 0.42, 0.58, "dunkel");                                          // Stoßstange vorn
+    t.kasten(-0.95, 0.95, -2.42, -2.28, 0.42, 0.58, "dunkel");                                        // Stoßstange hinten
+    t.kasten(-0.86, 0.86, -1.7, 1.25, 1.95, 2.1, "farbe2");                                           // Aufstelldach (zu)
   };
 
   M.bus = (t, p) => {   // Reisebus ~ 12 m; Räder drehen
@@ -834,10 +863,10 @@
     return FEST[rolle] || [0.8, 0.8, 0.8];
   }
   const ARTEN = ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende",
-                 "motorrad", "wohnmobil", "wohnmobil_kasten", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter", "ski",
+                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter", "ski",
                  "zug", "boot", "segelboot", "faehre", "kajak", "sup", "flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"];
   const NAMEN = { auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV",
-                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß",
+                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß",
                   laeufer: "Laufen", reiter: "Reiten", ski: "Ski", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
                   sup: "SUP", flugzeug: "Flugzeug", hubschrauber: "Hubschrauber", drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen",
                   drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°", drohne_profi: "Drohne · Profi-Kamera", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
@@ -845,7 +874,7 @@
   /** Varianten je Verkehrsart (für eine spätere Auswahl im Studio: Art „auto“ → eine dieser Formen) */
   const VARIANTEN = { auto: ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende"],
                       drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"],
-                      wohnmobil: ["wohnmobil", "wohnmobil_kasten"] };   // 02.12.2026
+                      wohnmobil: ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"] };   // 02.12.2026, T3 09.12.2026
   /** Vorschau als Bild (Auswahlkacheln): Ansicht schräg von vorn rechts oben, Maler-Verfahren (hinten zuerst), Licht wie
    *  im Studio. `p` = { farbe, farbe2, phase, ruhe }. Ergebnis: Canvas `px` × `px`, durchsichtiger Grund. */
   const _vorschauCache = new Map();
@@ -858,19 +887,43 @@
     const sicht = (x, y, z) => { const x1 = x * cg + y * sg, y1 = -x * sg + y * cg; return [x1, y1 * sk + z * ck, y1 * ck - z * sk]; };   // rechts, oben, Tiefe
     const P = [], lo = [1e9, 1e9], hi = [-1e9, -1e9];
     for (let i = 0; i < n; i++) { const q = sicht(t.pos[3 * i], t.pos[3 * i + 1], t.pos[3 * i + 2]); P.push(q); lo[0] = Math.min(lo[0], q[0]); lo[1] = Math.min(lo[1], q[1]); hi[0] = Math.max(hi[0], q[0]); hi[1] = Math.max(hi[1], q[1]); }
-    const s = 0.86 * px / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-6), mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2;
-    const c = document.createElement("canvas"); c.width = c.height = px;
-    const g2 = c.getContext("2d"), F = {}, D = [];
-    for (let i = 0; i < n; i += 3) D.push([i, (P[i][2] + P[i + 1][2] + P[i + 2][2]) / 3]);
-    D.sort((a, b) => b[1] - a[1]);
-    for (const [i] of D) {
+    // 09.12.2026 (Marc: „warum haben die nur ein Licht?“) — mit Tiefenspeicher statt Maler-Verfahren: nach der Mitte
+    // sortiert malte das große Grillband über den hinteren Scheinwerfer. Jetzt je Bildpunkt das vorderste Dreieck,
+    // doppelt so fein gerechnet und verkleinert (glatte Kanten).
+    const SS = 2, W = px * SS;
+    const s = 0.86 * W / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-6), mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2;
+    const gross = document.createElement("canvas"); gross.width = gross.height = W;
+    const gg = gross.getContext("2d"), bild = gg.createImageData(W, W), pix = bild.data, tief = new Float32Array(W * W).fill(Infinity);
+    const F = {};
+    for (let i = 0; i < n; i += 3) {
       const r = t.rolle[i], f = F[r] || (F[r] = farbe(r, p));
       const d = Math.max(0, t.nor[3 * i] * LICHT[0] + t.nor[3 * i + 1] * LICHT[1] + t.nor[3 * i + 2] * LICHT[2]);
-      const h = 0.42 + 0.62 * d + (r === "licht" ? 0.4 : 0), col = "rgb(" + f.map((v) => Math.round(255 * Math.min(1, v * h))).join(",") + ")";
-      g2.fillStyle = g2.strokeStyle = col; g2.lineWidth = 0.6; g2.beginPath();
-      for (let k = 0; k < 3; k++) { const q = P[i + k], X = px / 2 + (q[0] - mx) * s, Y = px / 2 - (q[1] - my) * s; if (k) g2.lineTo(X, Y); else g2.moveTo(X, Y); }
-      g2.closePath(); g2.fill(); g2.stroke();
+      const h = 0.42 + 0.62 * d + (r === "licht" ? 0.4 : 0);
+      const R = Math.round(255 * Math.min(1, f[0] * h)), G = Math.round(255 * Math.min(1, f[1] * h)), B = Math.round(255 * Math.min(1, f[2] * h));
+      const X = [], Y = [], Z = [];
+      for (let k = 0; k < 3; k++) { const q = P[i + k]; X.push(W / 2 + (q[0] - mx) * s); Y.push(W / 2 - (q[1] - my) * s); Z.push(q[2]); }
+      const fl = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+      if (Math.abs(fl) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(X[0], X[1], X[2]))), x1 = Math.min(W - 1, Math.ceil(Math.max(X[0], X[1], X[2])));
+      const y0 = Math.max(0, Math.floor(Math.min(Y[0], Y[1], Y[2]))), y1 = Math.min(W - 1, Math.ceil(Math.max(Y[0], Y[1], Y[2])));
+      for (let y = y0; y <= y1; y++) {
+        const py = y + 0.5;
+        for (let x = x0; x <= x1; x++) {
+          const pxm = x + 0.5;
+          const w0 = ((X[1] - pxm) * (Y[2] - py) - (X[2] - pxm) * (Y[1] - py)) / fl;
+          const w1 = ((X[2] - pxm) * (Y[0] - py) - (X[0] - pxm) * (Y[2] - py)) / fl;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+          const z = w0 * Z[0] + w1 * Z[1] + w2 * Z[2], o = y * W + x;
+          if (z >= tief[o]) continue;
+          tief[o] = z; pix[4 * o] = R; pix[4 * o + 1] = G; pix[4 * o + 2] = B; pix[4 * o + 3] = 255;
+        }
+      }
     }
+    gg.putImageData(bild, 0, 0);
+    const c = document.createElement("canvas"); c.width = c.height = px;
+    const g2 = c.getContext("2d"); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = "high";
+    g2.drawImage(gross, 0, 0, px, px);
     if (_vorschauCache.size > 120) _vorschauCache.clear();
     _vorschauCache.set(key, c);
     return c;

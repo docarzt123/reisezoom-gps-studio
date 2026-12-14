@@ -467,7 +467,7 @@ tamaño en **Tamaño**. Para el coche, **«Forma del coche»** ofrece nueve: fam
 descapotable (con conductor), pick-up, minibús, todoterreno. Para el **dron** (desde el 10.11.2026) la misma fila se llama
 **«Tipo de dron»** con seis formas: dron de viaje (brazos plegables), mini con protectores, FPV con aros alrededor de los
 rotores, FPV de carreras, dron 360° (una lente arriba y otra abajo) y dron de cámara profesional. Para la **autocaravana**
-(desde v0.9.872) es **«Forma de autocaravana»**: capuchina o furgoneta camper de techo alto.
+(desde v0.9.872) es **«Forma de autocaravana»**: capuchina, furgoneta camper de techo alto o (desde v0.9.875) una furgoneta cuadrada estilo T3 con techo elevable.
 Se colorean como los símbolos (color de la línea o colores fijos). También en el aire y sobre el tubo 3D (cabeza «Como el
 punto móvil»). Necesita los mapas libres — con Mapbox y en los demás recorridos se ve el símbolo. Debajo eliges el **color de los símbolos**
 (para todos): **Color de la línea** usa el color del recorrido con un acento a juego, **Colores fijos** dos colores a tu

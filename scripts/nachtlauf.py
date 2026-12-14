@@ -9,7 +9,7 @@ Ablauf (gestartet von launchd um 3:00 — siehe `--einrichten`):
   1. Schon in dieser Nacht gelaufen? → Ende.
   2. Wird gerade gebaut (Datei jünger als RUHE_MIN, Build/Test läuft)? → bis BUILD_WARTEN_MIN warten, sonst fällt
      die Nacht aus (Mitteilung). Claude hört nachts gegen 2:00 auf (Marc, 05.10.2026).
-  3. Fingerabdruck über Code + Tests gleich wie beim letzten Lauf → nichts zu tun.
+  3. Fingerabdruck über Code + Tests gleich wie beim letzten Lauf (grün oder rot) → nichts zu tun.
   4. Projekt in einen eigenen Ordner spiegeln (rsync) und dort `scripts/run_tests.py` laufen lassen — der
      Arbeitsordner bleibt frei.
   5. Ergebnis (Zusammenfassung + Log) nach ZIEL, macOS-Mitteilung.
@@ -23,6 +23,7 @@ Aufrufe:
 from __future__ import annotations
 
 import datetime as dt
+import fnmatch
 import hashlib
 import json
 import os
@@ -49,7 +50,7 @@ BUILD_WARTEN_MIN = 60      # so lange auf Ruhe / einen laufenden Build warten, d
 # Was in den Fingerabdruck und in die Kopie gehört — Code, Tests, Sprachen, Doku fürs Handbuch
 CODE_ENDUNGEN = {".py", ".js", ".css", ".html", ".json", ".spec", ".sh", ".md", ".txt", ".plist"}
 AUSLASSEN = {".git", ".venv", "node_modules", "__pycache__", "dist", "build", "_backups", "logs", "pw-browsers",
-             "_renders", "_papierkorb", "photo_thumb_cache", "library_thumbs", "tests/_out", "tests/output"}
+             "_renders", "_papierkorb", "_papierkorb-alt-*", "photo_thumb_cache", "library_thumbs", "tests/_out", "tests/output"}
 
 
 def _temp_leeren() -> None:
@@ -99,8 +100,9 @@ def _zustand_merken(z: dict) -> None:
 def _dateien():
     for wurzel, ordner, namen in os.walk(REPO):
         rel = Path(wurzel).relative_to(REPO).as_posix()
-        ordner[:] = [o for o in ordner if o not in AUSLASSEN and f"{rel}/{o}".lstrip("./") not in AUSLASSEN
-                     and not o.startswith(".")]
+        # 14.12.2026 — Muster wie „_papierkorb-alt-*“ (rsync versteht sie ohnehin)
+        ordner[:] = [o for o in ordner if not any(fnmatch.fnmatch(o, a) or fnmatch.fnmatch(f"{rel}/{o}".lstrip("./"), a)
+                                                  for a in AUSLASSEN) and not o.startswith(".")]
         for n in namen:
             p = Path(wurzel) / n
             if p.suffix.lower() in CODE_ENDUNGEN and not n.startswith("."):
@@ -230,8 +232,10 @@ def lauf(jetzt: bool = False) -> int:
             mitteilen("GPS Studio · Nacht-Suite", f"heute ausgefallen — {grund}")
             return 0
     fp, _ = fingerabdruck()
-    if not jetzt and fp == z.get("fingerabdruck") and z.get("ergebnis") == "grün":
-        _log("nichts geändert seit dem letzten grünen Lauf — Ende")
+    # 14.12.2026 (Marc: „wenn es keine Änderungen gibt, muss die Suite auch nicht laufen“) — auch nach einem roten Lauf:
+    # derselbe Stand bringt nur dasselbe Ergebnis (oder dieselben Wackler). Vorher lief sie nach Rot jede Nacht neu.
+    if not jetzt and fp == z.get("fingerabdruck"):
+        _log(f"nichts geändert seit dem letzten Lauf ({z.get('ergebnis') or '?'}) — Ende")
         z["nacht"] = heute
         _zustand_merken(z)
         return 0

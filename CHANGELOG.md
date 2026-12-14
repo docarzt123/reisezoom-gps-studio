@@ -14,6 +14,23 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.875] – 2026-12-14
+
+### Added
+- **T3-style camper bus.** "Camper shape" offers a third 3D form: a boxy bus in the style of the VW T3 with pop-up roof,
+  flat front, two-tone paint (lower part in the line colour) and turning wheels.
+
+### Fixed
+- **Both headlights on the shape tiles.** The small preview tiles of the 3D vehicles hid parts behind larger ones (one
+  headlight, odd stripes on roofs). They are now drawn with proper depth, like the 3D view itself.
+- **Saving stays quick with a full safety trash.** Before overwriting a file, GPS Studio keeps a copy in its own trash
+  and tidies older copies of the same file. That tidying read every entry of the trash; with thousands of entries each
+  save took seconds. It now only looks at copies of the same kind.
+- **Place and highlight signs always stay up equally long.** When two automatic signs (highlights, stops of a planned
+  leg) come shortly after each other, they share the time between them. Whether that happened depended on whether the
+  speed curve was ready before or after the signs were set up, so a place sign could stand 1.6 s in one video and
+  1.15 s in the next. The signs are now matched again once the speed curve of a newly opened tour is ready.
+
 ## [0.9.874] – 2026-12-08
 
 ### Fixed

@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.874"
+APP_VERSION = "0.9.875"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -358,6 +358,8 @@ _APP_SUPPORT_START = APP_SUPPORT
 if (os.environ.get("RZ_SETTINGS_DATEI") or "").strip() and not APP_ORDNER_UEBERSCHRIEBEN:
     SETTINGS_FILE = _EINSTELLUNGEN_KOPIE = Path(os.environ["RZ_SETTINGS_DATEI"].strip()).expanduser().resolve()
     _ds.temp_ordner_merken(SETTINGS_FILE.parent)
+    # 14.12.2026 — auch der Papierkorb des Dateischutzes je Test dort (vorher: alle Tests im Repo-Papierkorb, 22.110 Ordner)
+    _ds.papierkorb_setzen(SETTINGS_FILE.parent / _ds.PAPIERKORB_NAME)
 LADEFLAGGE_FILE = APP_SUPPORT / "ladevorgang.json"   # 13.09.2026 — siehe Api.ladeflagge_setzen
 # 21.10.2026 — mit eigener Einstellungs-Kopie je Test auch eine eigene Ladeflagge: sonst ließ ein abgestürzter Test
 # „lädt“ stehen, und parallele Tests sahen einen hängengebliebenen Start (Nachfrage-Dialog im Weg, kein Fortsetzen).

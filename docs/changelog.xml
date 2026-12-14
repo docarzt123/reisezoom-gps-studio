@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Tue, 08 Dec 2026 19:04:56 +0000</lastBuildDate>
+<lastBuildDate>Mon, 14 Dec 2026 14:23:10 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.875</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-875</link>
+<guid isPermaLink="false">gps-studio-v0.9.875</guid>
+<pubDate>Mon, 14 Dec 2026 12:00:00 +0000</pubDate>
+<description>Bus im T3-Stil — Bei der „Wohnmobil-Form“ gibt es jetzt eine dritte Bauform: einen kantigen Bus im Stil des VW T3, mit Aufstelldach, flacher Front und zweifarbigem Lack. Unten trägt er die Linienfarbe, die Räder drehen sich mit.
+
+Beide Scheinwerfer auf den Formkacheln — Die kleinen Vorschaubilder der 3D-Fahrzeuge zeigten manchmal nur einen Scheinwerfer und schräge Streifen auf dem Dach. Jetzt sehen sie aus wie das 3D-Modell selbst.
+
+Speichern bleibt schnell — Bevor GPS Studio eine Datei überschreibt, legt es eine Kopie in seinen Sicherungs-Papierkorb und räumt ältere Kopien auf. Bei vielen tausend Einträgen dauerte das Aufräumen bei jedem Speichern Sekunden. Jetzt nicht mehr.
+
+Orts- und Highlight-Schilder stehen immer gleich lang — Kommen zwei automatische Schilder kurz hintereinander, etwa zwei Orte einer geplanten Etappe, teilen sie sich die Zeit dazwischen. Ob das passierte, hing bisher davon ab, was beim Öffnen zuerst fertig war. Ein Ortsschild stand dann mal 1,6 und mal 1,15 Sekunden. Jetzt ist es jedes Mal gleich.</description>
+</item>
 <item>
 <title>v0.9.874</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-874</link>
@@ -223,17 +236,6 @@ Web-Karte: Tracks mit eigenem Link — Jeder Track der Web-Karte bekommt ein Fel
 <guid isPermaLink="false">gps-studio-v0.9.856</guid>
 <pubDate>Thu, 05 Nov 2026 12:00:00 +0000</pubDate>
 <description>GPS Studio startet unter Windows wieder, auch wenn der Bilder-Ordner woanders liegt — Lag der Windows-Ordner „Bilder“ nicht an seinem gewohnten Platz (zum Beispiel weil OneDrive ihn sichert oder er auf eine andere Platte verschoben wurde), brach der Start mit einer Fehlermeldung zu „Reisezoom Tour Maps“ ab. Jetzt fragt GPS Studio Windows nach dem richtigen Bilder-Ordner; klappt das nicht, landen die Tour-Karten im App-Ordner und die App startet ganz normal.</description>
-</item>
-<item>
-<title>v0.9.855</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-855</link>
-<guid isPermaLink="false">gps-studio-v0.9.855</guid>
-<pubDate>Thu, 05 Nov 2026 12:00:00 +0000</pubDate>
-<description>Fotos lassen sich im Editor zuverlässig auf der Karte ziehen — Bei der Form „Sofortbild“ lag die unsichtbare Eingabe für die Bildunterschrift über dem ganzen Foto — nach dem ersten Griff verschob man die Karte statt des Fotos, und mit ausgewähltem Keyframe übernahm der die Karte. Jetzt sitzt die Eingabe nur auf dem weißen Streifen unter dem Bild; das Foto selbst ziehst du jedes Mal.
-
-Rechter Rand am Videoende greifbar — Reicht ein Foto-Balken bis zum Videoende, saß genau auf seinem Rand der weiße Ausblend-Punkt, obwohl dort nichts ausgeblendet wird — der Rand sprang beim Ziehen zurück. Der Punkt ist dort weg, der Rand lässt sich ziehen.
-
-Balken bleibt beim Bearbeiten ausgewählt — Ein Klick ins Schild-Fenster (zum Beispiel auf „Bleibt sichtbar“) hob die Auswahl des Balkens auf. Jetzt bleibt er markiert; die Entfernen-Taste löscht dabei nichts.</description>
 </item>
 </channel>
 </rss>

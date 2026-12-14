@@ -461,8 +461,7 @@ the base pace. Two colours of your own come from **"Vehicle colours" → Fixed c
 **Size**. For the car, **"Car shape"** offers nine: estate, small car, saloon, SUV, sports car, convertible (with driver),
 pick-up, minibus, off-roader. For the **drone** (since 2026-11-10) the same row is called **"Drone type"** with six
 shapes: travel drone (folding arms), mini with prop guards, FPV with ducted props, FPV racer, 360° drone (one lens on top,
-one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab) or high-roof
-camper van. They are coloured like the symbols (line colour or fixed colours). Also in
+one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab), high-roof camper van or (since v0.9.875) a boxy T3-style camper bus with pop-up roof. They are coloured like the symbols (line colour or fixed colours). Also in
 the air and on the 3D tube (head “Like the moving dot”). Needs the free maps — with Mapbox and for further tours the
 symbol is shown. Below you choose the **symbol colours** (for all of them): **Line colour**
 uses the tour's colour with a matching accent, **Fixed colours** two colours of your choice (body and accent, “Default”

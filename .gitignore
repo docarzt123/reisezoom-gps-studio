@@ -146,6 +146,7 @@ ladevorgang.tmp
 fotos_letzter_stand.json
 fotos_letzter_stand.json.tmp
 _papierkorb/
+_papierkorb-alt-*/
 
 # 02.10.2026 — Videoclip-Cache (Standbilder, Einzelbilder)
 clip_cache/
