@@ -4285,6 +4285,13 @@ Eso era un tema conocido hasta v0.9.286 y ya está corregido (fundido de teselas
 
 La intensidad la controlas con el regulador **«Suavizar mapa»** en los **ajustes de vídeo** (Animator). Por defecto hay un valor discreto que quita el parpadeo sin volver embarrado el mapa. Si el mapa te queda demasiado suave → baja el regulador (0 = desactivado, mapa más nítido). Si aún hay parpadeo → sube el regulador. Actúa solo en los renders de 4K; las estadísticas, los números y la línea del track quedan siempre nítidos.
 
+### Mi vídeo se ve más suave o más pálido que la vista previa: ¿qué hago?
+Respuesta corta: usa la versión actual, compara al 100 % y exporta en SDR si no tienes un proyecto HDR.
+- **Versión actual (desde v0.9.877):** Con algunos tamaños de ventana, por ejemplo en portátiles con mucho escalado de Windows, el mapa del vídeo se dibujaba un píxel más estrecho y se estiraba borroso; los rótulos superpuestos seguían nítidos. Y «Máxima calidad» hacía la mitad de grandes los textos de los mapas ráster (OpenStreetMap y otros). Ambas cosas están corregidas.
+- **Textos del mapa (desde v0.9.877):** La vista previa del animador y del mapa de ruta carga los mapas ráster (OpenStreetMap, imagen aérea …) en el mismo nivel que el vídeo. Los nombres de lugares y calles se ven allí tan grandes como en el vídeo final, también en pantallas sin escalado. Excepción: con la calidad de vista previa «ágil» o «rápida» el mapa se ve más tosco, con textos más grandes.
+- **Compara al 100 %:** A pantalla completa, los reproductores suelen estirar un vídeo 1080p al ancho de la pantalla, 1,5 veces o más en una pantalla grande o de alta resolución. Así cualquier vídeo parece más suave que la vista previa. Lo justo es comparar a tamaño original, o exportar en 4K.
+- **Pálido o gris:** Si en espacio de color está elegido **HDR · HLG** o **HDR · PQ**, el vídeo se ve apagado en reproductores sin HDR. Para vídeos normales elige **SDR (estándar)**; HDR solo merece la pena en una línea de tiempo HDR.
+
 ### ¿Puedo usar la línea de comandos con una biblioteca en un NAS?
 Sí. La línea de comandos solo lee la biblioteca y no escribe nada en ella: la copia de la ruta, el proyecto y los
 archivos intermedios se quedan en una carpeta temporal de tu ordenador (desde v0.9.849). Para trabajos automáticos, pon

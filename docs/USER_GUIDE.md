@@ -4504,6 +4504,13 @@ Das war ein bekanntes Thema bis v0.9.286 und ist jetzt behoben (Kachel-Überblen
 
 Die Stärke steuerst du über den Regler **„Karte glätten"** in den **Video-Einstellungen** (Animator). Standard ist ein dezenter Wert, der das Flimmern nimmt, ohne die Karte matschig zu machen. Wenn dir die Karte zu weich ist → Regler runter (0 = aus, schärfste Karte). Wenn noch Flimmern da ist → Regler hoch. Wirkt nur bei 4K-Renders; Statistik, Zahlen und die Track-Linie bleiben immer scharf.
 
+### Mein Video wirkt weicher oder blasser als die Vorschau – was tun?
+Die Antwort zuerst: Nimm die aktuelle Version, vergleiche bei 100 %, und exportiere in SDR, wenn du kein HDR-Projekt hast.
+- **Aktuelle Version (seit v0.9.877):** Bei manchen Fenstergrößen, etwa auf Laptops mit starker Windows-Vergrößerung, wurde die Karte im Video einen Pixel zu schmal gezeichnet und weich hochgezogen; die Einblendungen blieben scharf. Und „Höchste Qualität“ machte die Schrift auf Rasterkarten (OpenStreetMap u. a.) halb so groß. Beides ist behoben.
+- **Kartenschrift (seit v0.9.877):** Die Vorschau im Animator und in der Tour-Karte holt Rasterkarten (OpenStreetMap, Luftbild …) in derselben Stufe wie das Video. Orts- und Straßennamen stehen dort so groß wie im fertigen Video, auch auf Bildschirmen ohne Vergrößerung. Ausnahme: Mit Vorschau-Qualität «flott» oder «schnell» zeigt die Vorschau die Karte gröber, mit größerer Schrift.
+- **Bei 100 % vergleichen:** Videoplayer ziehen ein 1080p-Video im Vollbild oft auf die Bildschirmbreite hoch, auf einem großen oder hochauflösenden Bildschirm um das 1,5-Fache und mehr. Dann wirkt jedes Video weicher als die Vorschau. Fair ist der Vergleich bei Originalgröße oder ein 4K-Export.
+- **Blass oder grau:** Ist unter Farbraum **HDR · HLG** oder **HDR · PQ** gewählt, wirkt das Video in Playern ohne HDR-Anzeige flau. Für normale Videos **SDR (Standard)** wählen; HDR lohnt sich nur in einer HDR-Timeline.
+
 ### Kann ich die Kommandozeile mit einer Bibliothek auf dem NAS nutzen?
 Ja. Die Kommandozeile liest die Bibliothek nur und schreibt nichts hinein: Kopie der Tour, Projekt und Zwischendateien
 liegen in einem Temp-Ordner auf deinem Rechner (seit v0.9.849). Für automatische Aufträge die Ausgabe mit `--out` auf

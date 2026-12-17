@@ -218,7 +218,7 @@
           <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("animator.field.fps", "Bildrate"))}</span>
             ${sel("rz-exp-fps", [[24, "24 (Kino)"], [25, "25 (PAL)"], [30, "30"], [50, "50 (PAL HFR)"], [60, "60"]], s.fps)}</label>
           <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("animator.farbraum", "Farbraum"))}</span>
-            ${sel("rz-exp-farbraum", [["sdr", T("animator.farbraum.sdr", "SDR (Standard)")], ["hlg", T("animator.farbraum.hlg", "HDR · HLG (empfohlen)")], ["pq", T("animator.farbraum.pq", "HDR · PQ (HDR10)")]], s.farbraum)}</label>
+            ${sel("rz-exp-farbraum", [["sdr", T("animator.farbraum.sdr", "SDR (Standard)")], ["hlg", T("animator.farbraum.hlg", "HDR · HLG")], ["pq", T("animator.farbraum.pq", "HDR · PQ (HDR10)")]], s.farbraum)}</label>
         </div>
         <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("exportdlg.qualitaet", "Qualität"))}</span>
           ${sel("rz-exp-codec", [["h264", T("settings.render.codec_h264", "H.264")], ["h265", T("settings.render.codec_h265", "H.265")], ["prores422", T("settings.render.codec_prores422", "ProRes 422 HQ")], ["prores", T("settings.render.codec_prores", "ProRes 4444")]], s.codec)}</label>

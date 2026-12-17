@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.876"
+APP_VERSION = "0.9.877"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -11290,7 +11290,8 @@ class Api:
         elif cfg.hintergrund_farbe:
             rlog.info("  Modus:      Ohne Karte, einfarbig %s (zum Ausstanzen)   Codec: %s   CRF: %s", cfg.hintergrund_farbe, cfg.codec, cfg.crf)
         else:
-            rlog.info("  Style:      %s   Codec: %s   CRF: %s", cfg.map_style, cfg.codec, cfg.crf)
+            rlog.info("  Style:      %s   Codec: %s   CRF: %s   Farbraum: %s   Höchste Qualität: %s", cfg.map_style, cfg.codec, cfg.crf,
+                      getattr(cfg, "farbraum", "sdr"), "an" if getattr(cfg, "hohe_qualitaet", False) else "aus")   # 16.12.2026 — Nutzer-Logs
         rlog.info("  Auflösung:  %dx%d @ %d fps   Track-Punkte: %s",
                   cfg.width, cfg.height, cfg.fps, cfg.point_count or "alle")
         rlog.info("  Dauer:      %ds intro + %ds anim + %ds hold", cfg.intro_s, cfg.duration_s, cfg.hold_s)

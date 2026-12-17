@@ -14,6 +14,27 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.877] – 2026-12-16
+
+### Fixed
+- **Sharp map in the video at any preview size.** The video is rendered at the size of the preview and enlarged by
+  video width ÷ preview width. With an uneven preview size (for example 796 px on a laptop at 250 % scaling) the
+  browser kept that factor slightly too small, the map was drawn one pixel too narrow and the whole map was stretched
+  soft onto the frame, while overlays stayed sharp. The render size is now rounded to an even size (796×448 → 800×450,
+  exactly 1920×1080), the map is drawn at exactly the video size, and the log notes it if it ever is not.
+- **“Highest quality” no longer shrinks the map lettering.** The internal double resolution also counted when choosing
+  how fine the map tiles are, so street and place names baked into raster maps (OpenStreetMap and others) came out at
+  half size and blurred. It now only smooths edges; the lettering stays the size it has without it.
+
+### Changed
+- **The preview shows map lettering at the size it will have in the video.** Raster maps (OpenStreetMap, aerial
+  images and others) come in steps with the names baked in; the preview picked the step from the screen, the video
+  from video size ÷ preview size. On screens without scaling the names in the preview were twice as large as in the
+  finished video. The animator and tour map preview now use the video's step and switch when the window or the
+  export size changes. On Retina screens nothing changes; on plain screens the preview may load a bit more map data.
+- **HDR · HLG is no longer marked “recommended”** in the colour space choice. It is only the better of the two HDR
+  options; for normal videos SDR stays the right choice, and HDR looks pale in players without HDR display.
+
 ## [0.9.876] – 2026-12-14
 
 ### Fixed

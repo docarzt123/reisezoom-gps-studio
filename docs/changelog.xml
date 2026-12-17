@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 14 Dec 2026 17:03:12 +0000</lastBuildDate>
+<lastBuildDate>Wed, 16 Dec 2026 15:48:58 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.877</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-877</link>
+<guid isPermaLink="false">gps-studio-v0.9.877</guid>
+<pubDate>Wed, 16 Dec 2026 12:00:00 +0000</pubDate>
+<description>Scharfe Karte im Video, egal wie groß die Vorschau ist — Das Video entsteht aus der Vorschau, vergrößert auf Videogröße. Bei manchen Fenstergrößen, etwa auf Laptops mit starker Windows-Vergrößerung, wurde die Karte dabei einen Pixel zu schmal gezeichnet und weich auf das Bild gezogen, während die Einblendungen scharf blieben. Jetzt rechnet GPS Studio mit einer glatten Größe, und die Karte passt genau.
+
+„Höchste Qualität“ macht die Kartenschrift nicht mehr kleiner — Mit dieser Einstellung wurden Orts- und Straßennamen auf OpenStreetMap und anderen Rasterkarten nur halb so groß und verschwammen. Jetzt glättet sie nur noch die Kanten, die Schrift bleibt so groß wie ohne.
+
+Die Vorschau zeigt die Kartenschrift so groß wie im Video — Auf Bildschirmen ohne Vergrößerung standen Orts- und Straßennamen auf OpenStreetMap und Luftbildern in der Vorschau doppelt so groß wie später im Video. Jetzt holt die Vorschau im Animator und in der Tour-Karte die Karte in derselben Stufe wie das Video. Auf Retina-Bildschirmen ändert sich nichts.
+
+„HDR · HLG“ ist nicht mehr als „empfohlen“ markiert — Für normale Videos ist SDR die richtige Wahl. HDR lohnt sich nur in einer HDR-Timeline und wirkt in Playern ohne HDR-Anzeige blass.</description>
+</item>
 <item>
 <title>v0.9.876</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-876</link>
@@ -225,19 +238,6 @@ Drohnenflüge werden erkannt — DJI-Untertiteldateien (.srt neben dem Drohnenvi
 Logbuch: Art „Flug“ — In einer Drohnen-Tour heißen die bewegten Abschnitte jetzt Flug statt Fahrt oder Wanderung, mit der Flugzeit in der Kurzfassung. Du kannst die Art auch von Hand unter „Art ändern“ setzen.
 
 Videos mit Bild statt nur Ton — Unter Windows liefen manche Videos in der Großansicht nur mit Ton, zum Beispiel 4K-HEVC von DJI-Kameras. GPS Studio merkt das jetzt, wandelt das Video einmal in eine abspielbare Kopie um und zeigt die. Dein Original bleibt unverändert. Das hilft auch bei anderen Formaten, die der eingebaute Player nicht zeigt.</description>
-</item>
-<item>
-<title>v0.9.857</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-857</link>
-<guid isPermaLink="false">gps-studio-v0.9.857</guid>
-<pubDate>Tue, 10 Nov 2026 12:00:00 +0000</pubDate>
-<description>Track als 3D-Röhre mit Kometenkopf und Nachglühen — Unter „Darstellung“ im Aussehen des Tracks (Stift neben der Tour) wechselst du zwischen flacher Linie und einer 3D-Röhre, die knapp über dem Gelände schwebt. Vorne läuft ein leuchtender Komet oder ein Kometenpfeil, aus dem die Röhre kommt; dahinter glüht die frisch gefahrene Strecke nach und kühlt in der eingestellten Zeit („Nachglühen“, Standard 1,5 Sekunden) zur Linienfarbe ab. Glanz, Dicke und Höhe über dem Boden stellst du selbst ein, die Glutfarben kommen aus der Linienfarbe oder aus vier Looks. Vorschau und Video sehen gleich aus. Neue Projekte starten mit der Röhre, bestehende bleiben flach. Die Röhre braucht die freien Karten, mit Mapbox bleibt die Linie flach.
-
-Laufpunkt als 3D-Modell — Der neue Fahrzeug-Look „3D-Modell“ macht aus dem Laufpunkt ein echtes 3D-Fahrzeug — für alle 20 Fortbewegungsarten, vom Auto (neun Formen, vom Kombi bis zum Geländewagen) über Wanderer und Fahrrad bis zu Kajak, Flugzeug und Heißluftballon. Es steht auf der Karte, dreht sich mit der Fahrtrichtung, neigt sich am Hang und bewegt Beine, Pedale, Paddel und Räder mit; bei einem Halt gleitet es in eine Ruhepose. Die Formen des Laufpunkts sind dafür auf die Reiter 2D und 3D verteilt.
-
-Nachglühen auch für die flache Linie — Das leuchtende Stück hinter dem Laufpunkt folgt jetzt genau dem Track und wird in Sekunden gemessen, statt in Prozent der Strecke. Projekte mit dem alten Schweif behalten ihn, bis du das Nachglühen einschaltest.
-
-Web-Karte: Tracks mit eigenem Link — Jeder Track der Web-Karte bekommt ein Feld für einen Link. In der exportierten Karte zeigt das Überfahren den Namen und hebt den Track hervor, ein Klick öffnet deine Seite — im selben Fenster oder in einem neuen Tab.</description>
 </item>
 </channel>
 </rss>

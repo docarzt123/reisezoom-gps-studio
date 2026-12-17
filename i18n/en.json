@@ -5267,7 +5267,7 @@
   "signs.clips_geladen": "%n video clips added as stops.",
   "animator.farbraum": "Colour space",
   "animator.farbraum.sdr": "SDR (standard)",
-  "animator.farbraum.hlg": "HDR · HLG (recommended)",
+  "animator.farbraum.hlg": "HDR · HLG",
   "animator.farbraum.pq": "HDR · PQ (HDR10)",
   "animator.farbraum.hilfe": "HDR matches the video to HDR footage in an HDR timeline (Final Cut, DaVinci, YouTube) — a normal video looks grey there. The map is converted to the HDR colour space (BT.2020), white at 203 nits, 10 bit. HLG also looks good on normal screens; PQ (HDR10) is for pure HDR projects. The video is HEVC (or ProRes if ProRes is set). With an alpha background there is no HDR.",
   "map_config.chip.gebaeude": "🏠 3D buildings",

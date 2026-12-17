@@ -5267,7 +5267,7 @@
   "signs.clips_geladen": "%n Videoclips als Stopps angelegt.",
   "animator.farbraum": "Farbraum",
   "animator.farbraum.sdr": "SDR (Standard)",
-  "animator.farbraum.hlg": "HDR · HLG (empfohlen)",
+  "animator.farbraum.hlg": "HDR · HLG",
   "animator.farbraum.pq": "HDR · PQ (HDR10)",
   "animator.farbraum.hilfe": "HDR passt das Video zu HDR-Aufnahmen in einer HDR-Timeline (Final Cut, DaVinci, YouTube) — ein normales Video wirkt dort grau. Die Karte wird dafür in den HDR-Farbraum (BT.2020) umgerechnet, Weiß auf 203 nits, 10 Bit. HLG läuft auch auf normalen Bildschirmen gut; PQ (HDR10) ist für reine HDR-Projekte. Das Video wird HEVC (oder ProRes, wenn ProRes eingestellt ist). Mit Alpha-Hintergrund gibt es kein HDR.",
   "map_config.chip.gebaeude": "🏠 3D-Häuser",

@@ -5058,6 +5058,13 @@ Der Baustein arbeitet auf `#module-body` (Raster `Seitenleiste | Fläche [| Deta
   in CSS-px gleich. Ausnahme `SZENE_MIN_BREITE` (640): schmalere Vorschau → die Vorschau-Karte zeichnet selbst in 640 px
   und wird per `transform: scale` verkleinert (`updateAnimatorViewport`, Klasse `rz-karte-skaliert`); der Export meldet
   `szene_vorschau_w/h` = Kartengröße (`#map-canvas.offsetWidth`). Leinwand-Prüfung und Fit-Rand rechnen mit der Karte.
+- **Glatte Größe (16.12.2026, Nutzer-Meldung Windows 250 %, Vorschau 796×448):** krumme Vorschaugrößen ergaben ein
+  Pixelmaß wie 2,41206…, das Chromium als float führt (2,4120605) → MapLibre-Zeichenfläche `floor(796 × 2,4120605)` =
+  1919 statt 1920 px, Bild 1081 hoch, die ganze Karte weich hochgezogen (Einblendungen als DOM scharf). Jetzt in
+  `_seite_vorbereiten`: `glatte_breite()` rundet die Viewport-Breite auf ein Vielfaches von Breite ÷ ggT (16:9 → 16,
+  Hochformat 9, 4:5 4; krumme Formate bleiben), der Versatz läuft über `zoomShift`; `pixelmass_aufgerundet()` gibt
+  Chromium den kleinsten float32-Wert ≥ exakt. Nach dem Laden loggt die Szene „Karten-Zeichenfläche B×H (Soll …)“,
+  Abweichung als Warnung. Wächter: `tests/test_export_glatte_groesse.py`.
 - **Zoom folgt der Kartengröße:** jede Größenänderung (auch ohne ResizeObserver der Fläche, z. B. Detail-Spalte zu)
   stößt den entprellten Refit an (`window.__rzAnimRefitBald`, beim Abbau entfernt).
 - **Nach `setStyle`** (Look/Kartenstil): Schilder und Foto-Pins neu anhängen (`style.load` in `applyStyle`).
@@ -5869,7 +5876,17 @@ Import: „ 2“, „ 3“ … hinter die gekürzte Basis (max. 60 Zeichen).
 - Warum so: Tile-Proxy (`fetch_tile`) und Playwright-Route (`_install_tile_cache`) laden und speichern eine Kachel
   auch dann fertig, wenn die Karte die Anfrage abbricht — der Vorläufer muss nur Anfragen auslösen.
 - Kacheldichte im Render (`__rzRenderMode.kachelStufen` ← `params.kachel_stufen` / `RZ_KACHEL_STUFEN`, liest
-  `rzApplyPreviewQuality`): 0 = keine Verfeinerung nach Pixelmaßstab. Standard aus (−20 % Zeit, sichtbar weicher).
+  `rzApplyPreviewQuality`): 0 = keine Verfeinerung nach Pixelmaßstab. Seit 16.12.2026 ohne Vorgabe
+  `kachel_stufen(dsf)` = round(log2(Video ÷ Viewport)), 0…2 — **ohne Supersampling**: „Höchste Qualität“ (SS 2) holte
+  vorher eine Stufe feiner, die eingebrannte Rasterschrift wurde halb so groß. Spiegel im klassischen Pfad:
+  `mapstyles.raster_style(dpr=_render_dsf)` ohne `_render_ss`.
+- **Vorschau = Kachelstufe des Videos (16.12.2026, Marc: „Weg 1“):** `updateAnimatorViewport` setzt
+  `window.__rzKachelStufeVorschau = round(log2(Exportbreite ÷ Kartenbreite))` (0…2, Spiegel von `szene.kachel_stufen`);
+  `rzTileSize` nimmt sie statt `round(log2(devicePixelRatio))`, aber nur in `animator`/`tourmap`/`reiseroute` und nicht im
+  Render. Die Stufe, mit der der Stil gebaut ist, steht in `__rzKachelStufeImStil` (vor `createMap`/`applyMapStyle` geleert,
+  nur Stile mit Rasterquellen setzen sie); weicht sie ab (Fenster, Exportgröße), setzt der Animator den Stil nach 600 ms neu
+  (nicht während des Abspielens), Log `[kacheln] Stufe a → b`. Vorher stand die eingebrannte Schrift auf 100-%-Bildschirmen
+  in der Vorschau doppelt so groß wie im Video. Wächter: `tests/test_vorschau_kachelstufe_video.py`.
 - Wächter: `tests/test_vorlaeufer.py` (langsam), `tests/test_vorwaermen.py` (Rückfallweg ohne Vorläufer).
 
 ## Kartendienst-Ausfall und Zeit je Bild (30.09.2026, v0.9.745)

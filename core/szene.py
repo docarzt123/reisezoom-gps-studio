@@ -64,6 +64,40 @@ _log = logging.getLogger("animator.szene")
 # 25.09.2026 — kleinste Render-Breite in CSS-px (Marc: „Mindestgröße von 640 px Breite").
 SZENE_MIN_BREITE = 640
 
+
+def glatte_breite(pw: int, width: int, height: int) -> int:
+    """Viewport-Breite auf das nächste Vielfache der Seitenverhältnis-Einheit (Breite ÷ ggT; 16:9 → 16, 9:16 → 9,
+    4:5 → 4). Dann ist die Höhe ganzzahlig und Breite/Höhe × Pixelmaß genau die Videogröße (16.12.2026).
+    Bei krummen Formaten mit großer Einheit bleibt die Breite (Rundung würde den Ausschnitt zu stark verschieben)."""
+    if pw <= 0 or width <= 0 or height <= 0:
+        return pw
+    einheit = width // math.gcd(int(width), int(height))
+    if einheit > max(32, pw // 16):
+        return pw
+    n = max(1, int(round(pw / einheit)))
+    if n * einheit < SZENE_MIN_BREITE <= width:
+        n = -(-SZENE_MIN_BREITE // einheit)
+    return n * einheit
+
+
+def pixelmass_aufgerundet(exakt: float) -> float:
+    """Kleinster float32-Wert ≥ `exakt`. Chromium speichert device_scale_factor als float; liegt der unter dem
+    exakten Wert, rundet MapLibre die Zeichenfläche (floor(css × Pixelmaß)) einen Pixel zu klein (16.12.2026)."""
+    import struct
+    f = struct.unpack("<f", struct.pack("<f", exakt))[0]
+    if f < exakt:
+        bits = struct.unpack("<I", struct.pack("<f", f))[0]
+        f = struct.unpack("<f", struct.pack("<I", bits + 1))[0]
+    return f
+
+
+def kachel_stufen(dsf: float, vorgabe=None) -> int:
+    """Kachelstufen fürs Video (Deckel für rzTileSize): Vorgabe, sonst round(log2(Video ÷ Viewport)), 0…2 —
+    ohne Supersampling (16.12.2026)."""
+    if vorgabe not in (None, ""):
+        return int(vorgabe)
+    return max(0, min(2, int(round(math.log2(max(1.0, float(dsf) or 1.0))))))
+
 ROOT = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parent.parent)
 UI_INDEX = ROOT / "ui" / "index.html"
 
@@ -700,13 +734,21 @@ async def _seite_vorbereiten(p, cfg, api, projekt_id: str, is_cancelled, emit, p
     if pw < SZENE_MIN_BREITE <= cfg.width:
         pw = SZENE_MIN_BREITE
         _log.info("Szene: Vorschau nur %d px breit — rendere mit %d px (Zoom +%.2f)", vorschau_w, pw, math.log2(pw / vorschau_w))
+    # 16.12.2026 (Nutzer-Meldung: Video weicher als die Vorschau, Vorschau 796×448 auf 250 %-Laptop) — glatte
+    # Größe: Breite auf ein Vielfaches der kleinsten ganzzahligen Seitenverhältnis-Einheit (16:9 → 16), dann ist
+    # die Höhe ganzzahlig und Breite × Pixelmaß genau die Videogröße. Der kleine Ausschnitt-Versatz läuft über zoomShift.
+    pw = glatte_breite(pw, cfg.width, cfg.height)
     zoom_shift = math.log2(pw / vorschau_w) if vorschau_w > 0 else 0.0
     # Seitenverhältnis exakt wie das Video (Letterbox-Rundung der Vorschau ausgleichen)
     ph = max(1, int(round(pw * cfg.height / cfg.width)))
     dsf = cfg.width / pw
     vp_w, vp_h = pw, ph
-    _log.info("Szene: Viewport %dx%d CSS (= Vorschau) · DSF %.3f · SSAA %.2f · Ausgabe %dx%d", vp_w, vp_h, dsf, ss, cfg.width, cfg.height)
-    page = await browser.new_page(viewport={"width": vp_w, "height": vp_h}, device_scale_factor=dsf * ss)
+    # Chromium führt das Pixelmaß in einfacher Genauigkeit; abgerundet ergab 796 × 2,41206 = 1919,99997 → Karten-
+    # Zeichenfläche 1919 px, und die ganze Karte wurde weich auf 1920 gezogen. Deshalb den nächsten float32-Wert ≥ exakt.
+    dsf_chromium = pixelmass_aufgerundet(cfg.width * ss / pw)
+    _log.info("Szene: Viewport %dx%d CSS (Vorschau %dx%d) · DSF %.3f · SSAA %.2f · Ausgabe %dx%d", vp_w, vp_h, vorschau_w,
+              int((params or {}).get("szene_vorschau_h") or 0), dsf, ss, cfg.width, cfg.height)
+    page = await browser.new_page(viewport={"width": vp_w, "height": vp_h}, device_scale_factor=dsf_chromium)
     fehler: list[str] = []
     page.on("pageerror", lambda e: fehler.append(str(e)[:300]))
     page.on("console", lambda m: _log.info("Szene page.console [%s] %s", m.type, m.text[:300]) if m.type in ("error", "warning") and "GPU stall" not in m.text and "Fog" not in m.text else None)
@@ -720,7 +762,9 @@ async def _seite_vorbereiten(p, cfg, api, projekt_id: str, is_cancelled, emit, p
     mode = {"w": vp_w, "h": vp_h, "fps": cfg.fps, "width": cfg.width, "height": cfg.height, "blur": round(blur_css, 3),
             "zoomShift": round(zoom_shift, 4),
             # 30.09.2026 — Kacheldichte (params.kachel_stufen oder RZ_KACHEL_STUFEN; None = Standard)
-            "kachelStufen": (lambda v: None if v in (None, "") else int(v))((params or {}).get("kachel_stufen", os.environ.get("RZ_KACHEL_STUFEN"))),   # Viewport = Vorschau → 0; bei Mindestbreite log2(breiter/Vorschau)
+            # 16.12.2026 — ohne Vorgabe aus dem Pixelmaß Video ÷ Viewport OHNE Supersampling: „Höchste Qualität“ glättet
+            # nur, sonst holte sie eine Kachelstufe feiner und die eingebrannte Kartenschrift wurde halb so groß.
+            "kachelStufen": kachel_stufen(dsf, (params or {}).get("kachel_stufen", os.environ.get("RZ_KACHEL_STUFEN"))),
             # 07.09.2026 — Paint-Übergangsdauer im Render-Modus. 0 ms wäre 2× schneller, ließ aber auf
             # Gelände-Stilen (Fuji OSM, Teide Satellit) die Rasterkacheln beim Zoomen in ganzen
             # Abschnitten ungezeichnet (WYS mean_diff 22/17 statt 3/5; 60 ms genauso); 300 ms = MapLibre-
@@ -791,6 +835,16 @@ async def _seite_vorbereiten(p, cfg, api, projekt_id: str, is_cancelled, emit, p
     _log.info("Szene: Viewport im Fenster %s", json.dumps(vp))
     if not vp or abs(vp["w"] - vp_w) > 2 or abs(vp["h"] - vp_h) > 2 or abs(vp["x"]) > 1 or abs(vp["y"]) > 1:
         raise RuntimeError(f"Szene: Viewport nicht bildfüllend ({json.dumps(vp)}, erwartet {vp_w}x{vp_h} bei 0,0)")
+    # 16.12.2026 — Karten-Zeichenfläche muss genau Video × SSAA sein; ein Pixel weniger zieht die ganze Karte weich
+    try:
+        zf = await page.evaluate(_ZEICHENFLAECHE_JS)
+        if zf:
+            soll_w, soll_h = int(round(cfg.width * ss)), int(round(cfg.height * ss))
+            passt = (zf[0], zf[1]) == (soll_w, soll_h)
+            (_log.info if passt else _log.warning)("Szene: Karten-Zeichenfläche %dx%d (Soll %dx%d, Pixelmaß %s)%s", zf[0], zf[1],
+                                                   soll_w, soll_h, zf[2], "" if passt else " — weicht ab, Karte wird umgerechnet")
+    except Exception:      # noqa: BLE001
+        pass
     if fehler:
         _log.warning("Szene: JS-Fehler beim Laden: %s", fehler[:3])
     return browser, page, dsf, ss

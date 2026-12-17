@@ -336,9 +336,19 @@ window.rzOrthoSchatten = rzOrthoSchatten; window.RZ_SCHATTEN_MAX = RZ_SCHATTEN_M
 // Kopflos gemessen (Masca): globe 40 Rücksprünge, dieser Ausdruck 3. Spiegel: core/mapstyles.PROJECTION.
 const RZ_PROJECTION = { type: ["interpolate", ["linear"], ["zoom"], 7, "vertical-perspective", 9, "mercator"] };
 const RZ_TILE_DENSITY_MAX_STEPS = 2;
+// 16.12.2026 (Marc: „Weg 1“) — Vorschau zeigt die Kachelstufe des VIDEOS: Animator/Tour-Map setzen
+// window.__rzKachelStufeVorschau = round(log2(Videobreite ÷ Kartenbreite)) (updateAnimatorViewport, Spiegel von
+// core/szene.kachel_stufen). Sonst stand die eingebrannte Kartenschrift auf 100-%-Bildschirmen doppelt so groß in der
+// Vorschau wie im Video. Andere Module (Inspektor, Web-Karte …) bleiben beim Bildschirm-Pixelmaß.
+const RZ_KACHELSTUFE_MODULE = new Set(["animator", "tourmap", "reiseroute"]);
 function rzTileSize(base) {
   const d = Math.max(1, Number(window.devicePixelRatio) || 1);
   let k = Math.round(Math.log2(d));
+  let _mod = null; try { _mod = (typeof activeMod !== "undefined") ? activeMod : null; } catch (_) {}
+  if (!window.__rzRenderMode && typeof window.__rzKachelStufeVorschau === "number" && RZ_KACHELSTUFE_MODULE.has(_mod)) {
+    k = window.__rzKachelStufeVorschau;
+  }
+  if (RZ_KACHELSTUFE_MODULE.has(_mod)) window.__rzKachelStufeImStil = k;   // womit der aktuelle Stil gebaut ist
   // 07.09.2026 — Vorschau-Qualität (window.__rzTileDensityMax, s. app.js rzPreviewQuality): 0 = alte Dichte
   const maxK = (typeof window.__rzTileDensityMax === "number") ? window.__rzTileDensityMax : RZ_TILE_DENSITY_MAX_STEPS;
   k = Math.max(0, Math.min(maxK, k));

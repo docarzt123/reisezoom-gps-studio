@@ -4209,6 +4209,13 @@ This was a known issue up to v0.9.286 and is now fixed (tile cross-fading turned
 
 You control the strength via the **"Smooth map"** slider in the **video settings** (Animator). The default is a subtle value that removes the shimmer without making the map mushy. If the map is too soft for you → slider down (0 = off, sharpest map). If there's still shimmer → slider up. Takes effect only on 4K renders; statistics, numbers and the track line always stay sharp.
 
+### My video looks softer or paler than the preview – what can I do?
+Short answer: use the current version, compare at 100 %, and export in SDR unless you have an HDR project.
+- **Current version (since v0.9.877):** At some window sizes, for example on laptops with strong Windows scaling, the map in the video was drawn one pixel too narrow and stretched soft; the overlays stayed sharp. And "Highest quality" made the lettering on raster maps (OpenStreetMap and others) half as large. Both are fixed.
+- **Map lettering (since v0.9.877):** The animator and tour map preview load raster maps (OpenStreetMap, aerial images …) at the same step as the video. Place and street names there are as large as in the finished video, also on screens without scaling. Exception: with preview quality "brisk" or "fast" the preview shows the map coarser, with larger lettering.
+- **Compare at 100 %:** In full screen, video players often stretch a 1080p video to the screen width, 1.5 times and more on a large or high-resolution screen. Any video then looks softer than the preview. A fair comparison is at original size, or a 4K export.
+- **Pale or grey:** If **HDR · HLG** or **HDR · PQ** is chosen under colour space, the video looks flat in players without HDR display. For normal videos choose **SDR (standard)**; HDR only pays off in an HDR timeline.
+
 ### Can I use the command line with a library on a NAS?
 Yes. The command line only reads the library and writes nothing into it: the copy of the tour, the project and
 intermediate files stay in a temp folder on your computer (since v0.9.849). For automated jobs, point `--out` at a local

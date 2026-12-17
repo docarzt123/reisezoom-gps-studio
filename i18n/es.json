@@ -5267,7 +5267,7 @@
   "signs.clips_geladen": "%n clips de vídeo añadidos como paradas.",
   "animator.farbraum": "Espacio de color",
   "animator.farbraum.sdr": "SDR (estándar)",
-  "animator.farbraum.hlg": "HDR · HLG (recomendado)",
+  "animator.farbraum.hlg": "HDR · HLG",
   "animator.farbraum.pq": "HDR · PQ (HDR10)",
   "animator.farbraum.hilfe": "HDR adapta el vídeo a grabaciones HDR en una línea de tiempo HDR (Final Cut, DaVinci, YouTube): un vídeo normal se ve gris allí. El mapa se convierte al espacio HDR (BT.2020), blanco a 203 nits, 10 bits. HLG también se ve bien en pantallas normales; PQ (HDR10) es para proyectos solo HDR. El vídeo será HEVC (o ProRes si está ajustado). Con fondo alfa no hay HDR.",
   "map_config.chip.gebaeude": "🏠 Edificios 3D",

@@ -1680,7 +1680,7 @@ function mountAnimator(body, headerActions, opts) {
             </label>
             <select id="anim-farbraum" class="select">
               <option value="sdr">${t("animator.farbraum.sdr", "SDR (Standard)")}</option>
-              <option value="hlg">${t("animator.farbraum.hlg", "HDR · HLG (empfohlen)")}</option>
+              <option value="hlg">${t("animator.farbraum.hlg", "HDR · HLG")}</option>
               <option value="pq">${t("animator.farbraum.pq", "HDR · PQ (HDR10)")}</option>
             </select>
             <div class="muted field-help-content" data-help-content="farbraum" hidden style="font-size:11px; margin-top:6px; line-height:1.45;">${t("animator.farbraum.hilfe", "HDR passt das Video zu HDR-Aufnahmen in einer HDR-Timeline (Final Cut, DaVinci, YouTube) — ein normales Video wirkt dort grau. Die Karte wird dafür in den HDR-Farbraum (BT.2020) umgerechnet, Weiß auf 203 nits, 10 Bit. HLG läuft auch auf normalen Bildschirmen gut; PQ (HDR10) ist für reine HDR-Projekte. Das Video wird HEVC (oder ProRes, wenn ProRes eingestellt ist). Mit Alpha-Hintergrund gibt es kein HDR.")}</div>
@@ -5249,6 +5249,25 @@ function mountAnimator(body, headerActions, opts) {
     }
     // Kartengröße geändert (nicht über den ResizeObserver der Fläche)? → Gesamtsicht neu einpassen (entprellt)
     updateAnimatorViewport._groesse = Math.round(mapW) + "x" + Math.round(mapH);
+    // 16.12.2026 (Marc: „Weg 1“) — Kachelstufe wie im Video (core/szene.kachel_stufen: round(log2(Video ÷ Karte)), 0…2):
+    // die in Rasterkarten eingebrannte Schrift steht in der Vorschau so groß wie im Video, auch auf 100-%-Bildschirmen.
+    // rzTileSize liest den Wert beim Stilaufbau; ändert er sich (Fenster, Exportgröße), den Stil neu setzen.
+    if (!_renderVp && mapW > 0 && rw > 0) {
+      const _kv = Math.max(0, Math.min(2, Math.round(Math.log2(Math.max(1, rw / mapW)))));
+      window.__rzKachelStufeVorschau = _kv;
+      if (map && typeof window.__rzKachelStufeImStil === "number" && window.__rzKachelStufeImStil !== _kv) {
+        clearTimeout(updateAnimatorViewport._kvT);
+        const _neu = () => {
+          try {
+            if (!map || window.__rzKachelStufeImStil === window.__rzKachelStufeVorschau || typeof window.__rzKachelStufeImStil !== "number") return;
+            if (_previewRaf || !_currentStyleKey) { updateAnimatorViewport._kvT = setTimeout(_neu, 1000); return; }   // nicht mitten im Abspielen
+            applog("info", `[kacheln] Stufe ${window.__rzKachelStufeImStil} → ${window.__rzKachelStufeVorschau} (Video ${rw} px ÷ Karte ${Math.round(mapW)} px) — Stil neu`);
+            applyStyle(_currentStyleKey);
+          } catch (_) {}
+        };
+        updateAnimatorViewport._kvT = setTimeout(_neu, 600);
+      }
+    }
     if (!_renderVp && _kartenGroesseVorher && _kartenGroesseVorher !== updateAnimatorViewport._groesse && window.__rzAnimRefitBald) {
       try { window.__rzAnimRefitBald(); } catch (_) {}
     }
@@ -15671,6 +15690,7 @@ function mountAnimator(body, headerActions, opts) {
     _updateStyleHints(styleKey);
     // Alpha ist kein Kartenstil: Karte bleibt, wie sie ist (die Vorschau deckt sie ab).
     const key = (styleKey === "alpha") ? (map.__rzStyleKey || mapDefaultStyle()) : styleKey;
+    window.__rzKachelStufeImStil = undefined;   // 16.12.2026 — rzTileSize trägt die Stufe ein, falls der Stil Rasterkacheln hat
     const r = applyMapStyle(map, key, currentBbox || null, { terrain: false, labels: _labelsFromConfig(), ortho: _currentOrtho(), look: _currentKartenlook() });
     if (r.needsRemount) {
       // Engine-Wechsel (Mapbox GL ↔ MapLibre GL): Karte neu bauen. Der Stil ist
@@ -15774,6 +15794,7 @@ function mountAnimator(body, headerActions, opts) {
       if (window.__rzRenderMode || window.__rzStepMode) return true;
       try { return localStorage.getItem("rz-vorschau-msaa") === "1"; } catch (_) { return false; }
     }
+    window.__rzKachelStufeImStil = undefined;   // 16.12.2026 — s. applyStyle
     const made = createMap({
       container: "map-canvas",
       quellenleiste: false,   // Quellenzeile gehört hier zum Video (Render-Einstellungen), nicht zur App

@@ -1984,7 +1984,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             "style": _mapstyles.raster_style(_tiles, maxzoom=int(getattr(cfg, "osm_max_zoom", 19) or 19),
                                              attribution=str(getattr(cfg, "osm_attribution", None)
                                                              or "&copy; OpenStreetMap contributors"),
-                                             dpr=_render_dsf(cfg.width, cfg.height) * _render_ss(cfg.width, cfg.height)),
+                                             dpr=_render_dsf(cfg.width, cfg.height)),   # 16.12.2026: ohne SSAA (Spiegel szene.kachel_stufen)
             "terrain": (_mapstyles.terrain_source("aws") if cfg.enable_terrain else None),
             "attribution": (_mapstyles.TERRAIN["aws"]["attribution"] if _zoff_on(cfg) else ""),
             "region": None, "notes": [], "badge": "free", "video_ok": True, "provider": "osm",
@@ -2006,8 +2006,9 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
                    "relief": getattr(cfg, "ortho_relief", 0.0),   # 17.09.2026 — Relief-Ebene im Stapel
                    "grade": getattr(cfg, "ortho_grade", 0.0),     # 25.10.2026 — Farbkorrektur je Kachel
                    "schnee": getattr(cfg, "ortho_schnee", 0.0)},  # 28.11.2026 — Winter: Schnee ab Höhe je Kachel
-            # 07.09.2026: Kacheldichte am Pixelmaßstab des Renders (DSF × SSAA), s. mapstyles.tile_size_for
-            dpr=_render_dsf(cfg.width, cfg.height) * _render_ss(cfg.width, cfg.height))
+            # 07.09.2026: Kacheldichte am Pixelmaßstab des Renders, s. mapstyles.tile_size_for (16.12.2026: DSF ohne SSAA —
+            # „Höchste Qualität“ glättet nur, die eingebrannte Kartenschrift bleibt so groß wie ohne)
+            dpr=_render_dsf(cfg.width, cfg.height))   # 16.12.2026: ohne SSAA (Spiegel szene.kachel_stufen)
     cfg.map_engine = _spec["engine"]
     cfg.map_spec = _spec
     if not _spec["terrain"]:
