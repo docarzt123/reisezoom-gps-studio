@@ -2185,6 +2185,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   // Start kam. Fehlt eine der Zeilen, hängt es an genau diesem await (Beta-Tester-
   // Diagnose ohne Rätselraten). applog geht erst NACH whenApiReady zuverlässig durch.
   applog && applog("info", "[boot] api-ready");
+  // 18.12.2026 — Archiv-Einstellung „Tourname aus“ (gpx | datei) für Tourlisten, die den Namen selbst ableiten.
+  // Nicht abwarten: eine kleine Abfrage, die Listen fragen sie erst beim Laden einer Tour.
+  try {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.library_name_quelle) {
+      window.pywebview.api.library_name_quelle("").then(r => { if (r && r.ok) window.__rzNameQuelle = r.quelle; }).catch(() => {});   // warte-ok: Hintergrund
+    }
+  } catch (_) {}
   // 02.09.2026 — Die Bibliothek ist die Voraussetzung für alles Weitere.
   // Ist sie nicht offen (Erststart, Platte ab, belegt, defekt), legt sich
   // hier eine Erklärung mit Auswegen über das Fenster. Der restliche Start

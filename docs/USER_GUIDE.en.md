@@ -1952,6 +1952,12 @@ v0.9.874). That keeps your own order, such as days of a trip, in the library, in
 Meaningless file names like “Activity_123.gpx” leave the readable name alone, and so does a date or number around the title, as in Komoot exports. To give a tour a name of your own, use
 **Rename** in the detail column.
 
+**Name all tours after their file name (since v0.9.878).** If you rename your files with your own scheme, say
+“T 080 - 2026-12-17 - activity_123.gpx”, while the name from the watch is inside (“Cusco Trecker”), switch
+**Folders & scanning → Tour name from** to **the file name**. It applies right away to all tours already in the library;
+you do not need to import anything again. Switching back to **the name inside the GPX file** brings the old names
+back. Names you gave yourself with **Rename** stay either way.
+
 **Hide, remove from library, trash — what is the difference?** The three buttons
 at the bottom of the detail column look similar but do very different things.
 Next to each is a **“?”** that explains it; for reference:

@@ -555,7 +555,7 @@ function mountAnimator(body, headerActions, opts) {
             <div class="anim-3d-reihe" id="anim-schnee-zeile"><span class="anim-3d-was">${t("map_config.winter", "Winter")}</span><div class="chip-row">
               <label class="chip-toggle" title="${t("map_config.schnee_tip", "Legt Schnee auf das Luftbild — ab der eingestellten Höhe, mit weichem Übergang. Steile Felswände bleiben grau, Wald bleibt dunkel wie verschneiter Wald von oben, Relief und Schatten bleiben erhalten. Wirkt auf die Luftbild-Karten der App (Satellit kostenlos), nicht auf Mapbox oder gezeichnete Karten.")}"><input type="checkbox" id="anim-mc-schnee"><span>${t("map_config.chip.schnee", "Schnee")}</span></label>
               <span class="anim-schnee-regler" id="anim-schnee-regler" hidden>
-                <input type="range" id="anim-schnee-m" min="300" max="4000" step="50" value="1500" aria-label="${t("map_config.schnee_grenze", "Schneegrenze")}">
+                <input type="range" id="anim-schnee-m" min="0" max="4000" step="50" value="1500" aria-label="${t("map_config.schnee_grenze", "Schneegrenze")}">
                 <span class="muted" id="anim-schnee-m-v"></span>
               </span>
             </div></div>
@@ -15212,12 +15212,13 @@ function mountAnimator(body, headerActions, opts) {
   function _currentSchnee() {
     if (!document.getElementById("anim-mc-schnee")?.checked) return 0;
     const v = parseFloat(document.getElementById("anim-schnee-m")?.value);
-    return isFinite(v) ? Math.max(300, Math.min(4000, Math.round(v))) : 1500;
+    // 17.12.2026 — bis 0 m; „0 m“ geht als 1 an die Weiche (0 = aus), core/schnee._band rechnet den Übergang ab 0 m
+    return isFinite(v) ? Math.max(1, Math.min(4000, Math.round(v))) : 1500;
   }
   function _schneeZeile() {
     const an = !!document.getElementById("anim-mc-schnee")?.checked;
     const r = document.getElementById("anim-schnee-regler"); if (r) r.hidden = !an;
-    const v = parseFloat(document.getElementById("anim-schnee-m")?.value) || 1500;
+    const v0 = parseFloat(document.getElementById("anim-schnee-m")?.value), v = isFinite(v0) ? v0 : 1500;   // 0 m gilt
     const l = document.getElementById("anim-schnee-m-v"); if (l) l.textContent = t("map_config.schnee_ab", "ab {m} m").replace("{m}", String(Math.round(v)));
   }
   // Skitour → Schnee an, Grenze 200 m unter dem tiefsten Trackpunkt (das ganze Skigebiet weiß), einmal je Projekt
@@ -15232,7 +15233,7 @@ function mountAnimator(body, headerActions, opts) {
     const proj = (typeof getActiveProject === "function") ? getActiveProject() : null;
     if (!proj || (proj[_MODKEY] && proj[_MODKEY].schnee_auto)) return 0;
     const tief = parseFloat((_gpxStats || {}).ele_min);
-    const m = isFinite(tief) ? Math.max(300, Math.min(4000, Math.floor((tief - 200) / 50) * 50)) : 1200;
+    const m = isFinite(tief) ? Math.max(0, Math.min(4000, Math.floor((tief - 200) / 50) * 50)) : 1200;
     r.value = String(m); r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true }));
     c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));
     try { if (typeof saveProjectSettings === "function") saveProjectSettings(_MODKEY, { schnee_auto: true }); } catch (_) {}
@@ -28753,6 +28754,9 @@ function mountAnimator(body, headerActions, opts) {
   function _tourAnzeigeName(pfad, resName, gesetzt) {
     const datei = _dateiName(pfad);
     if (gesetzt && gesetzt !== datei) return gesetzt;
+    // 18.12.2026 (Nutzer-Wunsch) — Archiv-Einstellung „Tourname aus: Dateiname“ (core/library.name_aus_datei);
+    // unsere Speicher-Kopien heißen `<16 Hex>.gpx.gz` und behalten den Namen aus der Datei.
+    if (window.__rzNameQuelle === "datei" && datei && !/^[0-9a-f]{16}$/.test(datei)) return datei;
     const n = String(resName || "").trim();
     // 08.12.2026 (Nutzer-Meldung, Tagesnummern T001 …) — gleiche Regel wie das Archiv (core/library.name_aus_datei):
     // erweitert der Dateiname den GPX-Titel („T 004 - 2026 10 01 - 1 p“ ⊃ „2026 10 01 - 1 p“), gilt der Dateiname.

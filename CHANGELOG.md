@@ -14,6 +14,28 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.878] – 2026-12-18
+
+### Added
+- **Tour name from the file name.** New setting in the library under *Folders & scanning → Tour name from*: the name
+  inside the GPX file (as before) or the file name. Handy if you rename files with your own scheme, for example
+  “T 080 - 2026-12-17 - activity_123.gpx” while the watch wrote “Cusco Trecker” inside. Switching renames the tours
+  already in the library at once, without reading the files again; switching back restores the old names. Names given
+  with *Rename* stay. The animator's tour list follows the setting.
+
+### Changed
+- **Snow line down to 0 m.** In the winter mode the snow line slider now goes from 0 to 4000 m (before 300 to 4000 m).
+  Below 150 m the soft transition starts at sea level and stays at least 20 m wide, so at 0 m the land is white down to
+  the coast while the sea stays free.
+
+### Fixed
+- **Geotagger: “Write GPS to photos” no longer stays grey after removing photos.** With the “Outside track time”
+  filter on, removing its last photo hid the filter chip but left the filter active: the grid showed “No photos in
+  this category” and no photo counted as taggable, so the button stayed grey although photos inside the track were
+  left. A filter that no longer matches any photo (after removing photos or after a time offset moves them into the
+  track) is now switched off. The button is also checked again after removing a photo, toggling a tick or changing a
+  filter, and removing a photo now keeps the remaining hand placements saved.
+
 ## [0.9.877] – 2026-12-16
 
 ### Fixed

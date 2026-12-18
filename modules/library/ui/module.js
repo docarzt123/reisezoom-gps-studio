@@ -5333,9 +5333,14 @@ function mountLibrary(body, headerActions) {
 
   // ── Ordner + Einlesen ─────────────────────────────────────────────────
   let _foldersModal = null;
+  let _nameQuelle = "gpx";   // 18.12.2026 — „Tourname aus“ (gpx | datei)
 
   async function openFoldersModal() {
     await reloadFolders();
+    try {
+      const nq = await api().library_name_quelle("");   // warte-ok: nur eine Zeile aus der Datenbank
+      if (nq && nq.ok) _nameQuelle = window.__rzNameQuelle = nq.quelle;
+    } catch (_) {}
     _foldersModal = openModal({
       title: T("library.folders_btn", "Ordner & Einlesen"),
       body: foldersModalHtml(),
@@ -5381,6 +5386,15 @@ function mountLibrary(body, headerActions) {
         <div id="lib-scan-info" class="lib-scan-info"></div>
 
         <hr class="lib-hr">
+        <!-- 18.12.2026 (Nutzer-Wunsch) — Tourname aus GPX-Inhalt oder Dateiname -->
+        <label class="field-label" for="lib-name-quelle">${T("library.name_quelle", "Tourname aus")}</label>
+        <select id="lib-name-quelle" style="width:100%;">
+          <option value="gpx"${_nameQuelle === "datei" ? "" : " selected"}>${T("library.name_quelle_gpx", "dem Namen in der GPX-Datei")}</option>
+          <option value="datei"${_nameQuelle === "datei" ? " selected" : ""}>${T("library.name_quelle_datei", "dem Dateinamen")}</option>
+        </select>
+        <div class="lib-hint">${T("library.name_quelle_hint", "Für Touren, die du nach einem eigenen Schema umbenennst. Gilt sofort auch für Touren, die schon im Archiv sind. Namen, die du im Archiv selbst vergeben hast, bleiben.")}</div>
+
+        <hr class="lib-hr">
         <div class="field-label">${T("library.map_thumbs", "Vorschaubilder mit Karte")}</div>
         <div class="lib-hint">${T("library.map_thumbs_hint", "Statt der reinen Linie eine echte Karte hinter jeder Tour. Jedes Bild wird einmal aus Sentinel-2-Satellitenbildern (EOX, kein Token nötig) zusammengesetzt und liegt danach lokal.")}</div>
         <div class="lib-actions" style="margin-top:8px;">
@@ -5410,6 +5424,24 @@ function mountLibrary(body, headerActions) {
     });
     const add = $("lib-add-folder");
     if (add) add.onclick = addFolder;
+    // 18.12.2026 — „Tourname aus“: speichern + Bestand sofort umbenennen, dann Liste neu
+    const nq = $("lib-name-quelle");
+    if (nq) nq.onchange = async () => {
+      const wert = nq.value;
+      nq.disabled = true;
+      try {
+        const res = await rzWarten("library_name_quelle", () => api().library_name_quelle(wert)).catch((e) => ({ ok: false, error: String(e) }));
+        if (res && res.ok) {
+          _nameQuelle = res.quelle;
+          window.__rzNameQuelle = res.quelle;   // der Animator liest das für die Tourliste
+          toast(T("library.name_quelle_ok", "{n} Touren umbenannt").replace("{n}", res.umbenannt || 0), "success", 2500);
+          await reload();
+        } else {
+          nq.value = _nameQuelle;
+          toast((res && res.error) || T("library.name_quelle_fehler", "Einstellung konnte nicht gespeichert werden"), "error");
+        }
+      } finally { nq.disabled = false; }
+    };
     // 30.08.2026 (Marc-OK): einzelne Track-Dateien direkt ins Archiv.
     const imp = $("lib-import-file");
     if (imp) imp.onclick = () => importSingleFiles();

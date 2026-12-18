@@ -324,6 +324,10 @@ _TECH_COLS = [
     "check_json", "check_stufe", "check_ts",
     # 19.10.2026 — Tourtag in der Ortszeit (abgeleitet aus Startzeit + Startpunkt).
     "tag_lokal", "tz_minuten",
+    # 18.12.2026 — der Name aus der Datei-Innenseite, roh. `name` ist daraus
+    # abgeleitet (je nach Einstellung „Tourname aus“) und lässt sich so ohne
+    # erneutes Lesen der Dateien umstellen.
+    "name_innen",
 ]
 
 # Spalten, die eine ältere Datenbank noch nicht hat. Beim Öffnen nachgezogen —
@@ -388,6 +392,8 @@ _ADD_COLS = [
     # Abgeleitet, keine Nutzer-Eingabe — `_migrate_tag_lokal` füllt Altbestände.
     ("tag_lokal", "TEXT DEFAULT ''"),
     ("tz_minuten", "INTEGER DEFAULT NULL"),
+    # 18.12.2026 — roher Innen-Name (NULL = Zeile von vor dieser Spalte).
+    ("name_innen", "TEXT DEFAULT NULL"),
 ]
 
 
@@ -1319,15 +1325,23 @@ _STATUS_ANHANG = re.compile(r"\s*\((?:completed|planned|abgeschlossen|geplant|co
 _DATEI_ENDUNGEN = re.compile(r"(\.(gpx|kml|kmz|fit|tcx|gz|geojson|json|csv|nmea|igc|plt|srt))+$", re.I)
 
 
-def name_aus_datei(innen: str, path) -> str:
+NAME_QUELLEN = ("gpx", "datei")
+
+
+def name_aus_datei(innen: str, path, quelle: str = "gpx") -> str:
     """Tourname: der Name aus der Datei-Innenseite — außer der Dateiname erweitert ihn.
 
     08.12.2026 (Nutzer-Meldung, Reise mit Tagesnummern): Dateien auf „T 004 - 2026 10 01 - 1 p.gpx“ umbenannt, innen
     steht „2026 10 01 - 1 p“ → die Tour hieß wie innen, die Ordnung T001, T002 … ging verloren. Enthält der Dateiname
     den inneren Namen und ist länger, gilt der Dateiname. Sonst bleibt der innere Name — „Activity_123.gpx“ oder unsere
-    eigenen Kopien (`<hash>.gpx.gz`) behalten ihren lesbaren Namen."""
+    eigenen Kopien (`<hash>.gpx.gz`) behalten ihren lesbaren Namen.
+
+    18.12.2026 (Nutzer-Wunsch, Garmin-Export „activity_123.gpx“ umbenannt in „T 080 - Datum - activity_123.gpx“, innen
+    „Cusco Trecker“): `quelle="datei"` nimmt immer den Dateinamen — außer bei unseren Speicher-Kopien."""
     innen = str(innen or "").strip()
     stamm = _DATEI_ENDUNGEN.sub("", Path(str(path)).name).strip()
+    if quelle == "datei" and stamm and not version_kennung_aus_name(Path(str(path)).name):
+        return stamm
     if not innen:
         return stamm
     if not stamm or stamm == innen:
@@ -1479,7 +1493,8 @@ def _make_thumb(coords: list, out_path: Path) -> bool:
 
 
 def _row_from_file(path: Path, folder: str, thumbs_dir: Path, import_cache: Path,
-                   map_thumbs_dir: Optional[Path] = None, covers_dir: Optional[Path] = None) -> dict:
+                   map_thumbs_dir: Optional[Path] = None, covers_dir: Optional[Path] = None,
+                   name_quelle: str = "gpx") -> dict:
     """Liest eine Track-Datei und baut die Datenbank-Zeile."""
     st = path.stat()
     row = {
@@ -1529,7 +1544,9 @@ def _row_from_file(path: Path, folder: str, thumbs_dir: Path, import_cache: Path
     # KML ist Text (DJI-Mission `wpml:`); andere Fremdformate nicht extra öffnen (NAS: jede Öffnung ein Netz-Roundtrip)
     _kopf_fuer_drohne = text[:4096] if text is not None else (_kopf_lesen(path) if path.suffix.lower() == ".kml" else "")
     name = name_aus_datei(stats.name or "", path)
-    _rec, _rec_src = _recorded_guess(pts, stats, name)
+    _rec, _rec_src = _recorded_guess(pts, stats, name)   # Erkennung immer mit dem Standardnamen
+    if name_quelle == "datei":
+        name = name_aus_datei(stats.name or "", path, "datei")
     name = name_ohne_status(name)   # 19.10.2026 — erst nach der Erkennung gemacht/geplant, die den Anhang braucht
 
     _hashes = csessions.compute_track_hashes(coords, name=path.name)
@@ -1542,6 +1559,7 @@ def _row_from_file(path: Path, folder: str, thumbs_dir: Path, import_cache: Path
         "track_hash": _hashes[0],
         "geo_hash": _hashes[1],
         "name": name,
+        "name_innen": str(stats.name or "").strip(),
         "started_at": times[0] if times else "",
         "ended_at": times[-1] if times else "",
         "year": int(times[0][:4]) if times and times[0][:4].isdigit() else 0,
@@ -1647,6 +1665,8 @@ def scan(
     import_cache = Path(import_cache)
     watch = folders if folders is not None else [f["path"] for f in get_folders(conn)]
     rec = {f["path"]: f["recursive"] for f in get_folders(conn)}
+    with _DB_LOCK:
+        _quelle = get_name_quelle(conn)   # 18.12.2026 — „Tourname aus“
 
     files: list = []
     for folder in watch:
@@ -1721,7 +1741,7 @@ def scan(
                 skipped += 1
             else:
                 row = _row_from_file(p, folder, thumbs_dir, import_cache,
-                                     map_thumbs_dir, covers_dir)
+                                     map_thumbs_dir, covers_dir, name_quelle=_quelle)
                 with _DB_LOCK:
                     _upsert(conn, row)
                 if old:
@@ -2045,6 +2065,55 @@ def _tour_of(conn: sqlite3.Connection, path: str) -> str:
     return (r["tour_id"] if r and "tour_id" in r.keys() else "") or ""
 
 
+def get_name_quelle(conn: sqlite3.Connection) -> str:
+    """„Tourname aus“: "gpx" (Name in der Datei, Standard) oder "datei" (Dateiname)."""
+    r = conn.execute("SELECT value FROM meta WHERE key = 'name_quelle'").fetchone()
+    q = (r["value"] if r else "") or "gpx"
+    return q if q in NAME_QUELLEN else "gpx"
+
+
+def namen_anwenden(conn: sqlite3.Connection, quelle: Optional[str] = None, nur_tour: str = "") -> int:
+    """Leitet `name` aller Datei-Zeilen neu aus `name_innen` + Dateiname ab (18.12.2026).
+
+    Kein Lesen der Dateien: Zeilen von vor der Spalte `name_innen` bekommen einmal ihren bisherigen Namen als
+    Innen-Namen (der entstand mit der Standardregel, die Rückkehr zu „gpx“ ergibt also wieder genau ihn). Unsere
+    Speicher-Kopien (`<hash>.gpx.gz`) nehmen im Modus „datei“ den Dateinamen eines Fundorts derselben Tour. Selbst
+    vergebene Namen (`display_name`) bleiben unberührt — sie stehen in eigener Spalte und gewinnen in der Anzeige.
+    Gibt die Zahl geänderter Zeilen zurück."""
+    q = quelle if quelle in NAME_QUELLEN else get_name_quelle(conn)
+    conn.execute("UPDATE tracks SET name_innen = COALESCE(name, '') WHERE name_innen IS NULL")
+    wo, arg = ("AND tour_id = ?", [nur_tour]) if nur_tour else ("", [])
+    fund = {}
+    if q == "datei":
+        for r in conn.execute("SELECT tour_id, filename FROM tracks WHERE COALESCE(speicher,0) = 0 "
+                              f"AND COALESCE(tour_id,'') != '' AND COALESCE(error,'') = '' {wo} ORDER BY path", arg):
+            fund.setdefault(r["tour_id"], r["filename"])
+    neu = []
+    for r in conn.execute("SELECT path, name, name_innen, filename, speicher, tour_id FROM tracks "
+                          f"WHERE COALESCE(error,'') = '' {wo}", arg).fetchall():
+        datei = r["filename"] or Path(r["path"]).name
+        if r["speicher"] and q == "datei" and fund.get(r["tour_id"] or ""):
+            datei = fund[r["tour_id"]]
+        n = name_ohne_status(name_aus_datei(r["name_innen"] or "", datei, q))
+        if n and n != (r["name"] or ""):
+            neu.append((n, r["path"]))
+    if neu:
+        conn.executemany("UPDATE tracks SET name = ? WHERE path = ?", neu)
+    return len(neu)
+
+
+@_locked
+def set_name_quelle(conn: sqlite3.Connection, quelle: str) -> int:
+    """Einstellung „Tourname aus“ speichern und den Bestand sofort umbenennen. Gibt die Zahl geänderter Zeilen."""
+    if quelle not in NAME_QUELLEN:
+        raise ValueError(f"unbekannte Namensquelle: {quelle!r}")
+    conn.execute("INSERT INTO meta(key, value) VALUES('name_quelle', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (quelle,))
+    n = namen_anwenden(conn, quelle)
+    conn.commit()
+    return n
+
+
 def _upsert(conn: sqlite3.Connection, row: dict) -> None:
     cols = ["path"] + [c for c in _TECH_COLS if c in row]
     vals = [row.get(c) for c in cols]
@@ -2158,6 +2227,12 @@ def version_aufnehmen(conn: sqlite3.Connection, gpx_pfad: Path, thumbs_dir: Path
         if tour_id:
             conn.execute("UPDATE tracks SET tour_id = ? WHERE path = ?",
                          (tour_id, str(gpx_pfad)))
+            # 18.12.2026 — „Tourname aus: Dateiname“: die neue Fassung heißt wie der Fundort ihrer Tour
+            if get_name_quelle(conn) == "datei":
+                try:
+                    namen_anwenden(conn, "datei", nur_tour=tour_id)
+                except sqlite3.Error as e:
+                    log.info("version_aufnehmen: Name nach Dateiname nicht gesetzt (%s)", e)
         conn.commit()
     return {"ok": True, "geo_hash": row.get("geo_hash") or "", "row": row}
 

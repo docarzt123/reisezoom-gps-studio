@@ -1992,6 +1992,13 @@ nombre del fichero (desde v0.9.874). Así se mantiene tu propio orden, como los 
 animador y en el vídeo. Los nombres de fichero sin sentido como «Activity_123.gpx» no cambian el nombre legible, ni tampoco una fecha o un número alrededor del título, como en las exportaciones de Komoot. Para
 dar al recorrido un nombre propio, usa **Renombrar** en la columna de detalle.
 
+**Nombrar todos los recorridos por el nombre del fichero (desde v0.9.878).** Si renombras tus ficheros con tu propio
+esquema, por ejemplo «T 080 - 2026-12-17 - activity_123.gpx», mientras dentro está el nombre del reloj («Cusco
+Trecker»), cambia **Carpetas y lectura → Nombre de la ruta desde** a **el nombre del archivo**. Se aplica enseguida
+también a todos los recorridos que ya están en el archivo; no hace falta importar nada de nuevo. Volver a **el nombre
+dentro del archivo GPX** recupera los nombres anteriores. Los nombres que pusiste tú mismo con **Renombrar** se
+mantienen en ambos casos.
+
 **Ocultar, quitar del archivo, papelera: ¿cuál es la diferencia?** Los tres
 botones al final de la columna de detalle se parecen, pero hacen cosas muy
 distintas. Junto a cada uno hay un **«?»** que lo explica; para consultarlo:

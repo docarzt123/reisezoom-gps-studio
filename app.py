@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.877"
+APP_VERSION = "0.9.878"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -5665,6 +5665,21 @@ class Api:
                     "abgelehnt": abgelehnt, "kein_track": kein_track, "nicht_kopiert": nicht_kopiert}
         except Exception as e:
             log.exception("library_import_files")
+            return {"ok": False, "error": str(e)}
+
+    def library_name_quelle(self, quelle: str = "") -> dict:
+        """18.12.2026 (Nutzer-Wunsch) — Einstellung „Tourname aus“: "gpx" (Name in der Datei) oder "datei"
+        (Dateiname). Ohne `quelle` nur lesen; mit `quelle` speichern und den Bestand sofort umbenennen
+        (selbst vergebene Namen bleiben). Antwort: {ok, quelle, umbenannt}."""
+        try:
+            conn = self._lib()
+            if not quelle:
+                return {"ok": True, "quelle": clib.get_name_quelle(conn), "umbenannt": 0}
+            n = clib.set_name_quelle(conn, str(quelle))
+            log.info("[archiv] Tourname aus %s — %d Zeilen umbenannt", quelle, n)
+            return {"ok": True, "quelle": quelle, "umbenannt": n}
+        except Exception as e:
+            log.exception("library_name_quelle")
             return {"ok": False, "error": str(e)}
 
     @_nur_einmal("archiv_ordner")

@@ -7,7 +7,7 @@ Je Luftbild-Kachel in der Kachel-Weiche (wie die Farbkorrektur, core/farbkorrekt
 Kacheln, das Ergebnis liegt im Zwischenspeicher). Dazu die Geländehöhe derselben Kachel (AWS-Terrarium, ab z15 aus der
 Elternkachel geschnitten):
 
-- **Schneegrenze** mit weichem Übergang ±150 m (keine harte Kante).
+- **Schneegrenze** mit weichem Übergang ±150 m (keine harte Kante); darunter ab 0 m, Meer (≤ 0 m) bleibt frei (17.12.2026).
 - **Fels:** ab 38° Neigung weniger, ab 58° kein Schnee — Felswände bleiben grau.
 - **Wald wird nicht weiß:** dunkel UND körnig (Baumkronen) = Wald; Schnee im Schatten wäre glatt. Verschneiter Wald
   bleibt von oben dunkel — entsättigt, etwas heller, die Körnung bleibt.
@@ -75,10 +75,19 @@ def hoehen(z: int, x: int, y: int, groesse: int, cache_dir) -> np.ndarray | None
     return np.asarray(Image.fromarray(np.ascontiguousarray(h, dtype=np.float32)).resize((groesse, groesse), Image.BILINEAR), dtype=np.float32)
 
 
+def _band(grenze: float) -> tuple[float, float]:
+    """Übergang (unten, oben) in m. Ab 150 m ±150 m um die Grenze; darunter beginnt er bei 0 m und bleibt
+    mindestens 20 m breit (17.12.2026, Marc: „warum kann man die schneegrenze nicht auf 0 setzen?“). Gleich gerechnet
+    wie die iOS-App. Die App schickt „0 m“ als 1 an die Weiche (0 heißt dort „aus“)."""
+    lo = max(grenze - UEBERGANG_M, 0.0)
+    hi = max(grenze + UEBERGANG_M - 2.0 * (lo - (grenze - UEBERGANG_M)), lo + 20.0)
+    return lo, hi
+
+
 def rechnen(rgb: np.ndarray, h: np.ndarray, grenze: float, m_px: float) -> np.ndarray:
     """rgb float 0…1 (H×W×3), h Höhe in m (H×W) → rgb mit Schnee."""
     L = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
-    f_h = _glatt(grenze - UEBERGANG_M, grenze + UEBERGANG_M, h)
+    f_h = _glatt(*_band(grenze), h) * (h > 0)   # 17.12.2026 — Meer (Höhe ≤ 0) bleibt frei
     hp = np.pad(h, 1, mode="edge")
     gy, gx = np.gradient(hp, max(m_px, 0.01))
     neigung = np.degrees(np.arctan(np.hypot(gx[1:-1, 1:-1], gy[1:-1, 1:-1])))

@@ -2091,6 +2091,12 @@ gilt der Dateiname (seit v0.9.874). So bleibt eine eigene Ordnung wie Reisetage 
 im Video. Nichtssagende Dateinamen wie „Activity_123.gpx“ ändern am lesbaren Namen nichts, ebenso wenig ein Datum oder eine Nummer rund um den Titel, wie bei Komoot-Exporten. Einen ganz eigenen Namen
 gibst du der Tour in der Detailspalte mit **Umbenennen**.
 
+**Alle Touren nach dem Dateinamen benennen (seit v0.9.878).** Benennst du deine Dateien nach einem eigenen Schema um,
+etwa „T 080 - 2026-12-17 - activity_123.gpx“, während innen der Name aus der Uhr steht („Cusco Trecker“), stell unter
+**Ordner & Einlesen → Tourname aus** auf **dem Dateinamen** um. Das gilt sofort auch für alle Touren, die schon im
+Archiv sind; du musst nichts neu importieren. Zurückstellen auf **dem Namen in der GPX-Datei** holt die alten Namen
+zurück. Namen, die du mit **Umbenennen** selbst vergeben hast, bleiben in beiden Fällen.
+
 **Ausblenden, aus dem Archiv nehmen, Papierkorb — was ist der Unterschied?** Die
 drei Knöpfe unten in der Detailspalte sehen ähnlich aus, tun aber sehr
 Verschiedenes. Neben jedem steht ein **„?“**, das es erklärt; hier zum Nachlesen:
@@ -3033,8 +3039,8 @@ Funktioniert nur wenn kein Slider/Input gerade Fokus hat. Wenn du gerade einen S
 
 **Winter: Schnee auf dem Luftbild (seit v0.9.867).** Die Luftbilder sind im Sommer aufgenommen — für Skitage oder
 Winterwanderungen legt die App unter **Karte → Winter → Schnee** Schnee darauf. Mit dem Regler stellst du die
-**Schneegrenze** ein (z. B. „ab 1500 m“); darunter wird die Landschaft winterlich blass, darüber weiß, mit weichem
-Übergang. Steile Felswände bleiben grau, **Wald bleibt dunkel** wie verschneiter Wald von oben (die Bäume werden nicht
+**Schneegrenze** ein (z. B. „ab 1500 m“, seit v0.9.878 bis hinunter auf **0 m**); darunter wird die Landschaft
+winterlich blass, darüber weiß, mit weichem Übergang. Bei 0 m liegt Schnee bis ans Meer, das Meer selbst bleibt frei. Steile Felswände bleiben grau, **Wald bleibt dunkel** wie verschneiter Wald von oben (die Bäume werden nicht
 weiß), Relief und Schatten bleiben erhalten, im Schatten wirkt der Schnee leicht bläulich. Vorschau und Video sehen
 gleich aus. Das gilt für die Luftbild-Karten der App (Satellit kostenlos), nicht für Mapbox-Satellit oder die
 gezeichneten Karten. Dächer, Straßen und Seen bleiben, wie sie im Luftbild sind. Ist eine Tour als **Ski** eingeordnet,

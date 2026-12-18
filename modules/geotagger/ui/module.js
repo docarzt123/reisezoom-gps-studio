@@ -629,6 +629,7 @@ function mountGeotagger(body, headerActions) {
     matches = res.matches;
     _gtMergeManual();               // v0.9.166 — manuelle Platzierungen wieder reinmischen
     matches.forEach(_gtApplyManualDir);  // v0.9.337 — manuelle Kompass-Richtung gewinnt
+    if (_gtLeereFilterAufheben()) renderPhotoGrid();   // 18.12.2026 — Filter ohne Fotos aus
     redrawMarkers();
     updateSummary();
     updateBadges();
@@ -3536,7 +3537,36 @@ function mountGeotagger(body, headerActions) {
     });
   }
 
+  // 18.12.2026 — ein Filter, zu dem kein Foto mehr passt (z. B. alle Fotos
+  // „außerhalb der Trackzeit“ gelöscht oder per Zeitversatz in den Track
+  // geschoben), wird aufgehoben. Sonst verschwand sein Chip, der Filter blieb
+  // aber unsichtbar aktiv: leeres Raster, kein Foto taggbar, Schreib-Knopf grau.
+  // Gibt true zurück, wenn ein Filter aufgehoben wurde.
+  function _gtLeereFilterAufheben() {
+    let weg = false;
+    if (_gtFilter && photos.length) {
+      const passt = {
+        tagged:   m => m.lat != null && m.in_range,
+        unsicher: m => m.lat != null && m.in_range && !!m.unsicher,
+        oor:      m => m.lat != null && !m.in_range,
+        notime:   m => m.lat == null,
+        hasgps:   m => !!m.existing_gps,
+      }[_gtFilter];
+      if (passt && !matches.some(passt)) { _gtFilter = null; weg = true; }
+    }
+    if (_gtCamFilter && !photos.some(p => p && p.path && _gtPhotoCamera(p) === _gtCamFilter)) {
+      _gtCamFilter = null; weg = true;
+    }
+    if (weg) {
+      try { _gtSyncSliderToContext(); _gtSyncIgnoreGpsToContext(); _gtSyncSetTimeToContext(); } catch (_) {}
+    }
+    return weg;
+  }
+
   function updateSummary() {
+    // 18.12.2026 — Schreib-Knopf bei jeder Änderung neu prüfen (Foto entfernt,
+    // Häkchen, Filter, Zuordnung). Vorher blieb er nach dem Entfernen grau.
+    try { _gtRefreshWriteBtn(); } catch (_) {}
     const ok = matches.filter(m => m.lat != null && m.in_range).length;
     const oor = matches.filter(m => m.lat != null && !m.in_range).length;
     const skip = matches.filter(m => m.lat == null).length;
@@ -3718,9 +3748,11 @@ function mountGeotagger(body, headerActions) {
     photos = photos.filter(p => p.path !== path);
     matches = matches.filter(m => m.path !== path);
     _gtUnchecked.delete(path);
-    _gtManual.delete(path);            // v0.9.166 — manuelle Platzierung mit entfernen   _gtManualSichern();
+    _gtManual.delete(path);            // v0.9.166 — manuelle Platzierung mit entfernen
+    _gtManualSichern();
     if (selectedPath === path) { selectedPath = null; hidePhotoPopup(); }
     if (referencePath === path) referencePath = null;
+    _gtLeereFilterAufheben();          // letztes Foto eines Filters weg → Filter aus
     try { redrawMarkers(); } catch (_) {}
     renderPhotoGrid();
     updateSummary();
@@ -3742,7 +3774,8 @@ function mountGeotagger(body, headerActions) {
     _gtFilter = null;          // Übersicht-Filter
     _gtCamFilter = null;       // Kamera-Filter
     _gtUnchecked.clear();      // Tag-Auswahl
-    _gtManual.clear();         // manuelle Platzierungen   _gtManualSichern();
+    _gtManual.clear();         // manuelle Platzierungen
+    _gtManualSichern();
     _gtDir.clear();            // Blickrichtungen
     _gtAddr.clear();           // Adressen
     try { _gtGeoSeen.clear(); } catch (_) {}

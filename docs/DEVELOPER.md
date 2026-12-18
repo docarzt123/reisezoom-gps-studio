@@ -9227,6 +9227,17 @@ MapLibre-Pipeline. Animator und Tour-Map sind dasselbe Modul → automatisch ges
   „2026-02-17_<Titel>-2788827944“ (Titel in der Mitte) und reines Datum davor. Danach wie bisher `name_ohne_status`. Keine Migration: bestehende Zeilen behalten ihren Namen bis
   zum nächsten Einlesen der Datei. Spiegel im Animator/Tour-Map: `_tourAnzeigeName` (Etappenname, Touren-Liste,
   „Aussehen auf alle“) mit derselben Regel; die erste Tour links zeigt jetzt denselben Namen statt des Dateinamens.
+- **Einstellung „Tourname aus“ (18.12.2026, v0.9.878).** `meta.name_quelle` in der Archiv-DB: `"gpx"` (Standard,
+  Regel oben) oder `"datei"` (immer der Dateistamm, außer Speicher-Kopien `<16 Hex>.gpx.gz`). Neue technische Spalte
+  `tracks.name_innen` (roher Innen-Name; `NULL` = Zeile von vor der Spalte). `name_aus_datei(innen, path, quelle)`;
+  `scan()` liest die Quelle einmal und reicht sie an `_row_from_file(…, name_quelle=)`. `set_name_quelle(conn, q)`
+  speichert und ruft `namen_anwenden(conn, q)`: leitet `name` aller Zeilen ohne Datei-Lesen neu ab (Alt-Zeilen
+  bekommen zuerst `name_innen = name`, damit die Rückkehr zu „gpx“ den alten Namen ergibt; Speicher-Zeilen nehmen im
+  Modus „datei“ den Dateinamen eines Fundorts derselben `tour_id`). `version_aufnehmen` wendet es im Modus „datei“
+  auf die eigene Tour an. `display_name` (Umbenennen) bleibt unberührt und gewinnt weiter. Brücke
+  `library_name_quelle(quelle="")` (leer = lesen) → `{ok, quelle, umbenannt}`; UI: Auswahl `#lib-name-quelle` im
+  Fenster „Ordner & Einlesen“ (`modules/library/ui/module.js`), `window.__rzNameQuelle` (beim Start in `app.js`
+  geladen) steuert `_tourAnzeigeName` im Animator. Tests: `test_tourname_quelle`, `test_tourname_dateiname_ui` (C).
 - **Herkunft im Video (27.10.2026).** `core/videometa.py`: ©too „GPS Studio by Reisezoom.com — Desktop <Version>
   <System>“, ©cmt „Erstellt mit … · reisezoom.com/gps · Desktop <V> · <System Version> · B×H · fps“, ©nam = Tour-Titel
   (`titel_aus_animator`: Titelkarte, sonst erste Titel-Einblendung). Gemeinsames Schema mit Web (Mediabunny
