@@ -1764,7 +1764,8 @@ async def render_szene_frame(cfg, *, api, projekt_id: str, t_sek: float, params:
             # den vollständigen Höhen
             _dem: dict = {}
             for _k in range(2):
-                await page.evaluate(f"() => window.__rzPreviewStep.seek({float(t_sek):.6f})")
+                # 19.12.2026 — t_sek ist Leisten-Zeit (Scrubber); bei Videostart im Halt zählt seek() ab dort
+                await page.evaluate(f"() => window.__rzPreviewStep.seek({float(t_sek):.6f} - (window.__rzPreviewStep.abMs || 0) / 1000)")
                 await page.evaluate(_WARTE_BILD_JS)
                 _dem = await _gelaende_nachladen(page, 2)
                 await page.wait_for_timeout(300)

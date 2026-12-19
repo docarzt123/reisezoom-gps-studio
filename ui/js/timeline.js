@@ -622,6 +622,13 @@ function mountTimelineBar(opts) {
   // v0.9.41 — Trim-Range (0..1 über Gesamt-Track). Default = ganzer Track.
   let _trimStart = 0.0;
   let _trimEnd   = 1.0;
+  // 19.12.2026 (Marc: „wenn ich den Teil, den ich zeigen will, einfach in den Hold verlegen könnte“) — Start-Fähnchen im
+  // Halt: das Video beginnt dort (Strecke schon ganz gezeichnet, nur noch die Kamerabewegung). Anteil 0..0,95 des
+  // sichtbaren Halt-Bereichs (vom End-Fähnchen bis zum rechten Rand), null = aus.
+  let _videoAbHalt = null;
+  // … und das End-Fähnchen ebenso (Marc, 19.12.2026: „das Anfangsfähnchen kann ich ziehen, das Endfähnchen aber
+  // nicht“): im Halt = das Video endet dort. Anteil des sichtbaren Halts, null = Video läuft bis zum Ende des Halts.
+  let _videoBisHalt = null;
   const TRIM_MIN_SPAN = 0.02;  // Minimum 2 % zwischen Start- und End-Handle
 
   // Status-Label-Provider (Animator setzt das via opts.getPositionLabel).
@@ -2193,11 +2200,30 @@ function mountTimelineBar(opts) {
     if (trimRegionEl)      { trimRegionEl.style.left = sPct + "%"; trimRegionEl.style.width = Math.max(0, (parseFloat(ePct) - parseFloat(sPct))).toFixed(2) + "%"; }
     if (trimHandleStartEl) trimHandleStartEl.style.left = sPct + "%";
     if (trimHandleEndEl)   trimHandleEndEl.style.left   = ePct + "%";
+    // Start-Fähnchen im Halt: Fähnchen dort, davor abgedunkelt, Bereich bis zum rechten Rand
+    const abVis = _videoAbVis();
+    if (trimHandleStartEl) trimHandleStartEl.classList.toggle("is-im-halt", abVis != null);
+    if (abVis != null) {
+      const aPct = _anchorToPct(abVis);
+      if (trimHandleStartEl) { trimHandleStartEl.style.left = aPct + "%"; trimHandleStartEl.classList.remove("is-rand"); }
+      if (trimShadeLeftEl) trimShadeLeftEl.style.width = aPct + "%";
+      if (trimRegionEl) { trimRegionEl.style.left = aPct + "%"; trimRegionEl.style.width = Math.max(0, 100 - parseFloat(aPct)).toFixed(2) + "%"; }
+    }
+    // End-Fähnchen im Halt: Fähnchen dort, dahinter abgedunkelt, Bereich endet dort
+    const bisVis = _videoBisVis();
+    if (trimHandleEndEl) trimHandleEndEl.classList.toggle("is-im-halt", bisVis != null);
+    if (bisVis != null) {
+      const bPct = _anchorToPct(bisVis);
+      const lPct = abVis != null ? _anchorToPct(abVis) : sPct;
+      if (trimHandleEndEl) { trimHandleEndEl.style.left = bPct + "%"; trimHandleEndEl.classList.remove("is-rand"); }
+      if (trimShadeRightEl) { trimShadeRightEl.style.left = bPct + "%"; trimShadeRightEl.style.width = Math.max(0, 100 - parseFloat(bPct)).toFixed(2) + "%"; }
+      if (trimRegionEl) { trimRegionEl.style.left = lPct + "%"; trimRegionEl.style.width = Math.max(0, parseFloat(bPct) - parseFloat(lPct)).toFixed(2) + "%"; }
+    }
     // 05.09.2026 (Beta-Tester, Windows: „die Griffe liegen übereinander"): Am Rand
     // (Start = 0 %, Ende = 100 %) ist der Griff-Körper nur ein zweiter Strich neben
     // Intro-Linie und Scrubber — dann bleibt allein die Fahne unter der Leiste.
-    if (trimHandleStartEl) trimHandleStartEl.classList.toggle("is-rand", sPct <= 0.05);
-    if (trimHandleEndEl)   trimHandleEndEl.classList.toggle("is-rand", ePct >= 99.95);
+    if (trimHandleStartEl) trimHandleStartEl.classList.toggle("is-rand", sPct <= 0.05 && abVis == null);
+    if (trimHandleEndEl)   trimHandleEndEl.classList.toggle("is-rand", ePct >= 99.95 && bisVis == null);
     _applyTrimDimToMarkers();
     // Hold + Intro folgen den jeweiligen Trim-Handles.
     _renderHoldUi();
@@ -2217,6 +2243,30 @@ function mountTimelineBar(opts) {
   // Trim-Drag (Start- und End-Handle).
   // v0.9.48 (Marc-Spec): Hold-Trenner sitzt visuell am End-Trim; daher kein
   // separater Hold-Drag mehr. Trim-Position bestimmt alleine wo Hold beginnt.
+  /** Wo der Halt auf der Leiste beginnt (am End-Fähnchen, wie _renderHoldUi). */
+  function _haltStartVis() {
+    const tf = _trackFraction || 1.0, ti = _introFraction || 0.0;
+    return ti + _trimEnd * (tf - ti);
+  }
+  /** Leisten-Position des Videostarts im Halt, oder null. */
+  function _videoAbVis() {
+    if (_videoAbHalt == null || !_hasHold) return null;
+    const hs = _haltStartVis();
+    return hs + _videoAbHalt * (1 - hs);
+  }
+  function _videoBisVis() {
+    if (_videoBisHalt == null || !_hasHold) return null;
+    const hs = _haltStartVis();
+    return hs + _videoBisHalt * (1 - hs);
+  }
+  function setVideoBis(h) {
+    _videoBisHalt = (h == null || !(+h > 0)) ? null : Math.min(0.99, +h);
+    setTrimVisual(_trimStart, _trimEnd);
+  }
+  function setVideoAb(h) {
+    _videoAbHalt = (h == null || !(+h >= 0)) ? null : Math.min(0.95, +h);
+    setTrimVisual(_trimStart, _trimEnd);
+  }
   function _bindTrimHandle(handleEl, which) {
     if (!handleEl) return;
     handleEl.addEventListener("mousedown", (e) => {
@@ -2231,6 +2281,36 @@ function mountTimelineBar(opts) {
         const ti = _introFraction || 0.0;
         const span = Math.max(0.0001, tf - ti);
         let vp = anchorFromClientX(ev.clientX);
+        if (which === "start") {
+          // In den Halt gezogen → Videostart im Halt (die Strecke bleibt, wie sie ist)
+          const hs = _haltStartVis();
+          if (_hasHold && vp > hs + 0.002) {
+            const obergrenze = _videoBisHalt != null ? _videoBisHalt - 0.05 : 0.95;
+            _videoAbHalt = Math.max(0, Math.min(obergrenze, (vp - hs) / Math.max(0.0001, 1 - hs)));
+            setTrimVisual(_trimStart, _trimEnd);
+            if (cb.onVideoAbChange) cb.onVideoAbChange(_videoAbHalt, false);
+            return;
+          }
+          if (_videoAbHalt != null) {
+            _videoAbHalt = null;
+            if (cb.onVideoAbChange) cb.onVideoAbChange(null, false);
+          }
+        } else {
+          // End-Fähnchen über das Ende der Strecke hinaus → Videoende im Halt (die Strecke bleibt, wie sie ist)
+          const hs = _haltStartVis();
+          // liegt der Start im Halt, bleibt auch das Ende dort (mindestens kurz hinter dem Start)
+          if (_hasHold && (vp > tf + 0.002 || _videoAbHalt != null)) {
+            const untergrenze = (_videoAbHalt != null ? _videoAbHalt : 0) + 0.05;
+            _videoBisHalt = Math.min(0.99, Math.max(untergrenze, (vp - hs) / Math.max(0.0001, 1 - hs)));
+            setTrimVisual(_trimStart, _trimEnd);
+            if (cb.onVideoBisChange) cb.onVideoBisChange(_videoBisHalt, false);
+            return;
+          }
+          if (_videoBisHalt != null) {
+            _videoBisHalt = null;
+            if (cb.onVideoBisChange) cb.onVideoBisChange(null, false);
+          }
+        }
         vp = Math.max(ti, Math.min(tf, vp));
         let realA = (vp - ti) / span;
         if (which === "start") {
@@ -2242,9 +2322,12 @@ function mountTimelineBar(opts) {
         }
         if (cb.onTrimChange) cb.onTrimChange(_trimStart, _trimEnd, false);
       };
+      const abVorher = _videoAbHalt, bisVorher = _videoBisHalt;
       const onUp = () => {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
+        if (which === "start" && (abVorher != null || _videoAbHalt != null) && cb.onVideoAbChange) cb.onVideoAbChange(_videoAbHalt, true);
+        if (which === "end" && (bisVorher != null || _videoBisHalt != null) && cb.onVideoBisChange) cb.onVideoBisChange(_videoBisHalt, true);
         if (cb.onTrimChange) cb.onTrimChange(_trimStart, _trimEnd, true);
       };
       window.addEventListener("mousemove", onMove);
@@ -3080,6 +3163,10 @@ function mountTimelineBar(opts) {
     setShowKfPins,
     setTrim,
     getTrim: () => ({ start: _trimStart, end: _trimEnd }),
+    setVideoAb,
+    getVideoAb: () => _videoAbHalt,
+    setVideoBis,
+    getVideoBis: () => _videoBisHalt,
     isPlaying: () => _isPlaying,
     getScrubber: getScrubberTrack,
     getScrubberBar: () => _scrubAnchor,

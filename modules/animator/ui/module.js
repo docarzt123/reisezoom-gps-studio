@@ -258,7 +258,7 @@ function mountAnimator(body, headerActions, opts) {
             </div>
             <div class="field">
               <label class="field-label">${t("animator.field.hold")}</label>
-              <input type="number" id="anim-hold" min="0" max="20" value="5" required>
+              <input type="number" id="anim-hold" min="0" max="120" value="5" required>
             </div>
           </div>
           <!-- v0.9.530 (Nutzer-Idee) — Animationsdauer wahlweise als
@@ -2299,6 +2299,7 @@ function mountAnimator(body, headerActions, opts) {
       if (masterCb) masterCb.checked = !!snap.keyframes_enabled;
       try { if (_tlBar && _tlBar.setTrim) _tlBar.setTrim(snap.render_start_anchor ?? 0, snap.render_end_anchor ?? 1); } catch (_) {}
       try { applyTrimToTrackPreview(snap.render_start_anchor ?? 0, snap.render_end_anchor ?? 1); } catch (_) {}
+      try { _videoAbAnwenden(); } catch (_) {}
       try { applyKeyframesEnabled(); } catch (_) {}
       try { if (_tlBar) { _tlBar.refresh(); if (_tlBar.setTrackFraction) _tlBar.setTrackFraction(trackFraction(), introFraction()); } } catch (_) {}
       _selectedKfIdx = null;
@@ -6245,7 +6246,24 @@ function mountAnimator(body, headerActions, opts) {
     }
     return plan;
   }
-  window.__rzTonPlan = () => { try { return _tonPlan(); } catch (e) { applog("warn", "[ton] Plan: " + e); return null; } };
+  window.__rzTonPlan = () => { try { return _tonPlanFuerVideo(_tonPlan()); } catch (e) { applog("warn", "[ton] Plan: " + e); return null; } };
+  /** 19.12.2026 — Videostart im Halt: Tonplan auf die Videozeit verschieben (Musik beginnt mit dem Video). */
+  function _tonPlanFuerVideo(plan) {
+    const st = window.__rzPreviewStep;
+    const abMs = (st && +st.abMs) || 0;
+    if (!plan || !st || !(+st.totalMs > 0)) return plan;
+    const ab = abMs / 1000, G = +st.totalMs / 1000;
+    if (!(abMs > 0) && !(G < plan.G - 0.01)) return plan;   // weder Start noch Ende im Halt verschoben
+    plan.G = G;
+    plan.klicks = (plan.klicks || []).map(k => Object.assign({}, k, { t: k.t - ab })).filter(k => k.t >= 0 && k.t <= G);
+    plan.clips = (plan.clips || []).map(c => {
+      let t = c.t - ab, cab = +c.ab || 0, dauer = +c.dauer || 0;
+      if (t < 0) { cab += -t; dauer += t; t = 0; }   // Clip lief schon: Rest ab Videostart
+      dauer = Math.min(dauer, G - t);                // … und höchstens bis zum Videoende
+      return Object.assign({}, c, { t, ab: cab, dauer });
+    }).filter(c => c.dauer > 0.05);
+    return plan;
+  }
   // Lautstärke-Hülle der Musik zur Videozeit t (wie core/tonspur.py: quadratische Rampen, Ducken unter Clip-Ton)
   function _tonHuelle(plan, t) {
     const m = plan.musik; if (!m) return 0;
@@ -13588,7 +13606,14 @@ function mountAnimator(body, headerActions, opts) {
   /** Kopie der Events mit `zeit` — der Achse, auf der interpoliert wird.
    *  `anchor` bleibt, weil Track-folgen-Keyframes darüber ihren Punkt suchen. */
   function eventsMitZeit(events, ti, tf, trimA, trimB) {
-    return (events || []).map(e => e && typeof e === "object"
+    // 19.12.2026 — Kamera-Keyframes jenseits der Leistenränder zählen nicht. `ankerZuZeit` klemmt sie auf den Rand; dort
+    // verdrängten sie (dedup: der spätere gewinnt) einen sichtbaren Keyframe am Rand, und das Ende lief in eine Lage, die
+    // in keinem sichtbaren Keyframe steht. Entsteht z. B., wenn der Assistent einen Schluss-Flug über 7 s Halt anlegt und
+    // danach Dauer oder Halt gekürzt werden. Synchron zu `mit_zeit()` in core/timeline.py.
+    const anim = Math.max(1e-9, tf - ti), links = -(ti / anim), rechts = (1 - ti) / anim;
+    const draussen = (e) => ["center", "pitch", "zoom", "bearing", "position"].includes(e.kind)
+      && ((+e.anchor || 0) < links - 1e-6 || (+e.anchor || 0) > rechts + 1e-6);
+    return (events || []).filter(e => !(e && typeof e === "object" && draussen(e))).map(e => e && typeof e === "object"
       ? Object.assign({}, e, { zeit: ankerZuZeit(e.anchor || 0, ti, tf, trimA, trimB) })
       : e).filter(Boolean);
   }
@@ -13850,6 +13875,9 @@ function mountAnimator(body, headerActions, opts) {
     const holdMs = Math.max(0, holdSec * 1000);
     // v0.9.59: Total-Zeit = intro + anim + hold. Drei Phasen.
     const totalMs = introMs + animMs + holdMs;
+    // 19.12.2026 — Videoende im Halt: der Probelauf hört dort auf (wie das Video)
+    const _bisS = _videoBisS();
+    const _laufEndeMs = _bisS == null ? totalMs : Math.max(1, Math.min(totalMs, introMs + animMs + _bisS * 1000));
     // v0.9.43: Probe-Lauf startet an aktueller Scrubber-Position.
     // ⚠️ v0.9.510 — DER eigentliche Fehler hinter Marcs Beobachtung: die
     // Scrubber-Position ist eine Stelle auf der TRACK-Achse (dort sitzen auch
@@ -13882,6 +13910,9 @@ function mountAnimator(body, headerActions, opts) {
         _startAnchor = _ti + animProgress * (_tf - _ti);
       }
       _startAnchor = Math.max(0, Math.min(1, _startAnchor));
+      // 19.12.2026 — Videostart im Halt: der Probelauf beginnt frühestens dort (wie das Video)
+      const _abS = _videoAbS();
+      if (_abS != null) _startAnchor = Math.max(_startAnchor, Math.min(0.999, (introMs + animMs + _abS * 1000) / Math.max(1, totalMs)));
     }
     // v0.9.72 (Marc-Bug, „nach Reload Preview falsch"): fitZoomBase EINMAL
     // beim Start cachen + KONSTANT für den ganzen Probe-Lauf benutzen. Vorher
@@ -14776,7 +14807,7 @@ function mountAnimator(body, headerActions, opts) {
       // Scrubber visuell — siehe Berechnung oben (durch Trim-Handles wandernd).
       if (_tlBar) _tlBar.setScrubberBar(scrubberVis);
       if (window.__rzStepMode) return;   // Render-Modus: Bild für Bild von außen (window.__rzPreviewStep.seek)
-      if (elapsed < totalMs) {
+      if (elapsed < _laufEndeMs) {
         _previewRaf = requestAnimationFrame(step);
       } else {
         _previewRaf = null;
@@ -14809,15 +14840,20 @@ function mountAnimator(body, headerActions, opts) {
     // wird vorher fertig aufgebaut; `ready` sagt, wann gesucht werden darf.
     if (window.__rzStepMode) {
       _previewRaf = -1; _previewT0 = 0; _previewSpeed = 1;
-      window.__rzPreviewStep = { totalMs, ready: false,
+      // 19.12.2026 — Videostart im Halt: das Video ist um den Teil davor kürzer, jede Videozeit liegt um ihn später.
+      // Alles, was der Render je Bild abfragt (Bildschleife, Vorläufer, Vorwärmen, Schilder), geht hier durch.
+      const _abSek = _videoAbS();
+      const _abMs = _abSek == null ? 0 : Math.max(0, Math.min(_laufEndeMs - 100, introMs + animMs + _abSek * 1000));
+      if (_abMs > 0 || _laufEndeMs < totalMs) applog("info", "[video-ab] Render " + (_abMs / 1000).toFixed(2) + " … " + (_laufEndeMs / 1000).toFixed(2) + " s (" + ((_laufEndeMs - _abMs) / 1000).toFixed(2) + " s Video)");
+      window.__rzPreviewStep = { totalMs: Math.max(100, _laufEndeMs - _abMs), abMs: _abMs, ready: false,
         seek: (tSek) => {
           // 07.09.2026 — Video-Uhr für MapLibres Globus-Fehlerkorrektur (Vendor-Patch globeerr):
           // der 500-ms-Angleich läuft auf dieser Uhr, also gleichmäßig über 15 Bilder wie live.
-          const _ms = Math.max(0, +tSek || 0) * 1000;
+          const _ms = Math.max(0, (+tSek || 0) * 1000 + _abMs);   // Einzelbild rechnet in Leisten-Zeit: seek(t − abMs)
           // F-3: eine noch laufende Kamerafahrt (Fit, flyTo) vor dem Bild beenden
           try { if (map && map.isEasing && map.isEasing()) map.stop(); } catch (_) {}
           window.__rzRenderClock = () => _ms;
-          try { if (window.__rzStarsManual && window.rzStarsTick) rzStarsTick(map.getContainer(), +tSek || 0); } catch (_) {}
+          try { if (window.__rzStarsManual && window.rzStarsTick) rzStarsTick(map.getContainer(), _ms / 1000); } catch (_) {}
           step(_ms);
         } };
       window.__rzStartPhase = { was: "start" };
@@ -14871,7 +14907,8 @@ function mountAnimator(body, headerActions, opts) {
   // Beim Laden einer Tour stand bisher nur die Warteanzeige der Brücke da; danach baute sich die Karte noch auf
   // (Stil, Einpassen, Kamera), und man konnte schon klicken. Ein Nutzer setzte so einen Keyframe mit Zoom 0 (ganze Erde).
   // Jetzt liegt eine Sperre mit Spinner und Text über der App, bis Karte, Track und Einpassen stehen und die Kacheln
-  // da sind (höchstens 4 s nach dem Stil). Unter 300 ms erscheint sie nicht (kein Aufblitzen). Wachhund 45 s.
+  // da sind. Unter 300 ms erscheint sie nicht (kein Aufblitzen). Wachhund 45 s. Seit 19.12.2026 auch beim Öffnen
+  // eines Projekts (applyGlobalGpx) und bis wirklich alles geladen ist (s. _ladeSperreFehlt).
   var _ladeSperre = null;
   function _animKarteBereit() {
     try {
@@ -14886,33 +14923,95 @@ function mountAnimator(body, headerActions, opts) {
     e.preventDefault(); e.stopPropagation();
   }
   function _ladeSperreAn(grund) {
+    if (window.__rzStepMode) return;   // Render-Seite (core/szene.py) wartet selbst über __rzAnimBereit
+    // Prüfstand (Tests, CLI und Render setzen __rzKeinPmBoot): keine Sperre — sie warten selbst auf ihre Bedingungen;
+    // tests/test_ladesperre_alles_geladen.py schaltet sie mit __rzLadesperrePruefen wieder ein
+    if (window.__rzKeinPmBoot && !window.__rzLadesperrePruefen) return;
     if (_ladeSperre) { _ladeSperre.seit = Date.now(); _ladeSperre.bereitSeit = 0; return; }
     _ladeSperre = { seit: Date.now(), bereitSeit: 0, el: null, grund: grund || "" };
     const S = _ladeSperre;
     S.zeigen = setTimeout(() => {
       if (_ladeSperre !== S) return;
+      const fehltJetzt = _ladeSperreFehlt();
+      if (!fehltJetzt) return;   // schon alles da → gar nicht erst zeigen (kein Aufblitzen)
+      S.fehlt = fehltJetzt;
       const el = document.createElement("div");
       el.id = "anim-ladesperre"; el.className = "anim-ladesperre"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
-      el.innerHTML = `<div class="anim-ladesperre-karte"><span class="anim-ladesperre-dreh"></span><span class="anim-ladesperre-text">${esc(t("animator.ladesperre.tour", "Tour wird geladen …"))}</span></div>`;
+      el.innerHTML = `<div class="anim-ladesperre-karte"><span class="anim-ladesperre-dreh"></span><span class="anim-ladesperre-text">${esc(_ladeSperreText(fehltJetzt))}</span></div>`;
       document.body.appendChild(el);
       S.el = el;
       window.addEventListener("keydown", _ladeSperreTasten, true);
       applog("info", "[ladesperre] an (" + (S.grund || "Laden") + ")");
     }, 300);
+    // 19.12.2026 (Marc: „alles springt, Track wird nicht gezeichnet, Kacheln fehlen … erst wenn alles geladen ist, stimmt
+    // alles") — die Sperre wartet jetzt auf DASSELBE wie das Video (`__rzAnimBereit`): Stil, Strecke + Einpassen, alle
+    // Touren, Kacheln (auch Gelände), Schilder, Fahrzeugbilder, Flughöhen, Logbuch. Erst 0,4 s am Stück fertig gibt frei.
+    // Vorher gab sie höchstens 4 s nach dem Stil frei, egal ob Kacheln fehlten. Hängt etwas länger als 12 s, erscheint
+    // „Trotzdem loslegen“; der Wachhund (45 s) bleibt.
     S.takt = setInterval(() => {
       if (_ladeSperre !== S) { clearInterval(S.takt); return; }
       const jetzt = Date.now();
-      if (jetzt - S.seit > 45000) { applog("warn", "[ladesperre] Wachhund: 45 s nicht fertig — Sperre aufgehoben"); _ladeSperreAus(); return; }
-      if (!_animKarteBereit()) { S.bereitSeit = 0; return; }
-      if (!S.bereitSeit) {
-        S.bereitSeit = jetzt;
+      if (jetzt - S.seit > 45000) { applog("warn", "[ladesperre] Wachhund: 45 s nicht fertig (" + (S.fehlt || "?") + ") — Sperre aufgehoben"); _ladeSperreAus(); return; }
+      const fehlt = _ladeSperreFehlt();
+      if (fehlt !== S.fehlt) {
+        S.fehlt = fehlt;
         const tx = S.el && S.el.querySelector(".anim-ladesperre-text");
-        if (tx) tx.textContent = t("animator.ladesperre.karte", "Karte wird gezeichnet …");
+        if (tx && fehlt) tx.textContent = _ladeSperreText(fehlt);
       }
-      let fertig = false;
-      try { fertig = !!(map.loaded && map.loaded()); } catch (_) {}
-      if (fertig || jetzt - S.bereitSeit > 4000) _ladeSperreAus();
+      if (fehlt) {
+        S.bereitSeit = 0;
+        if (S.el && !S.knopf && jetzt - S.seit > 12000) {
+          const k = document.createElement("button");
+          k.type = "button"; k.className = "btn btn-small anim-ladesperre-los";
+          k.textContent = t("animator.ladesperre.trotzdem", "Trotzdem loslegen");
+          k.onclick = () => { applog("info", "[ladesperre] „Trotzdem loslegen“ (" + (S.fehlt || "?") + ")"); _ladeSperreAus(); };
+          const karte = S.el.querySelector(".anim-ladesperre-karte"); if (karte) karte.appendChild(k);
+          S.knopf = k;
+        }
+        return;
+      }
+      if (!S.el) { _ladeSperreAus(); return; }   // nie sichtbar geworden: sofort frei
+      if (!S.bereitSeit) { S.bereitSeit = jetzt; return; }
+      if (jetzt - S.bereitSeit >= 400) _ladeSperreAus();
     }, 200);
+  }
+  /** Was der Vorschau noch fehlt ("" = alles da). Dieselben Bedingungen wie der Render (`__rzAnimBereit`), plus
+   *  `map.loaded()` (alle Quellen samt Gelände geladen). */
+  function _ladeSperreFehlt() {
+    if (!_animKarteBereit()) {
+      // ui-falle-ok: reine Abfrage für den Sperrtext (200-ms-Takt), kein Aussteigen aus einer Aktion
+      if (!map || !(map.__rzStyleReady || (map.isStyleLoaded && map.isStyleLoaded()))) return "karte";
+      if ((window.__rzPendingTours && window.__rzPendingTours.length) || window.__rzUebergabeLaeuft) return "touren";
+      return "strecke";
+    }
+    let b = null;
+    try { b = window.__rzAnimBereit(); } catch (_) { return ""; }   // ui-falle-ok: Abfrage im 200-ms-Takt; ohne Auskunft nicht ewig sperren
+    if (!b.route) return "strecke";
+    if (b.pending || b.modal) return "touren";
+    let geladen = false;
+    try { geladen = !!(b.tiles && map.loaded && map.loaded()); } catch (_) {}
+    if (!geladen) {
+      // wie __rzSchnellBereit: hängt nur noch das Relief (rz-dem, z. B. WMS-Ausfall), nach 8 s trotzdem weiter
+      let nurRelief = false;
+      try {
+        const sc = (map.style && (map.style.sourceCaches || map.style.tileManagers)) || {};
+        const offen = Object.keys(sc).filter(k => { try { return !sc[k].loaded(); } catch (_) { return false; } });
+        nurRelief = offen.length === 1 && offen[0] === "rz-dem";
+      } catch (_) {}
+      const S = _ladeSperre;
+      if (!nurRelief || !S) { if (S) S.nurRelief = 0; return "kacheln"; }
+      if (!S.nurRelief) S.nurRelief = Date.now();
+      if (Date.now() - S.nurRelief < 8000) return "kacheln";
+    }
+    if ((b.schilderLaden || 0) > 0 || !b.flug || !b.fzBilder || !b.lb) return "rest";
+    return "";
+  }
+  function _ladeSperreText(fehlt) {
+    if (fehlt === "karte") return t("animator.ladesperre.tour", "Tour wird geladen …");
+    if (fehlt === "strecke") return t("animator.ladesperre.strecke", "Strecke wird gezeichnet …");
+    if (fehlt === "touren") return t("animator.ladesperre.touren", "Touren werden geladen …");
+    if (fehlt === "kacheln") return t("animator.ladesperre.kacheln", "Karte und Gelände werden geladen …");
+    return t("animator.ladesperre.rest", "Schilder und Fahrzeug werden vorbereitet …");
   }
   function _ladeSperreAus() {
     const S = _ladeSperre; if (!S) return;
@@ -16345,6 +16444,22 @@ function mountAnimator(body, headerActions, opts) {
             if (_tlBar && _tlBar.refresh) _tlBar.refresh();
           }
         },
+        onVideoBisChange: (h, committed) => {
+          _animPushUndo(t("undo.video_bis", "Videoende verschoben"));
+          if (!committed) return;
+          const hold = parseNum(document.getElementById("anim-hold")?.value, 0);
+          const s = (h == null || !(hold > 0.05)) ? null : Math.round(h * hold * 100) / 100;
+          saveProjectSettings(_MODKEY, { video_bis_halt_s: s });
+          applog("info", "[video-ab] " + (s == null ? "Ende: bis zum Schluss des Halts" : "Video endet " + s + " s nach Halt-Beginn"));
+        },
+        onVideoAbChange: (h, committed) => {
+          _animPushUndo(t("undo.video_ab", "Videostart verschoben"));
+          if (!committed) return;
+          const hold = parseNum(document.getElementById("anim-hold")?.value, 0);
+          const s = (h == null || !(hold > 0.05)) ? null : Math.round(h * hold * 100) / 100;
+          saveProjectSettings(_MODKEY, { video_ab_halt_s: s });
+          applog("info", "[video-ab] " + (s == null ? "aus" : "Video beginnt " + s + " s nach Halt-Beginn"));
+        },
         onTrimChange: (start, end, committed) => {
           // v0.9.66: Undo-Snapshot vor der ersten Mutation in der Drag-Sequenz
           // (Throttle schluckt die restlichen Frames).
@@ -16379,6 +16494,7 @@ function mountAnimator(body, headerActions, opts) {
             const tr = _tlBar.getTrim();
             applyTrimToTrackPreview(tr.start, tr.end);
           }
+          _videoAbAnwenden();   // Sekunden im Halt bleiben, ihr Platz auf der Leiste wandert mit
         };
         document.getElementById("anim-dur")?.addEventListener("input", _onTfChange);
         document.getElementById("anim-hold")?.addEventListener("input", _onTfChange);
@@ -26372,6 +26488,9 @@ function mountAnimator(body, headerActions, opts) {
       if (!currentCoords && res && res.bbox) { currentBbox = res.bbox; try { fitTrackPreview(false); } catch (_) {} }
       return;
     }
+    // 19.12.2026 (Marc: „wenn ich den Animator öffne, stimmt die Vorschau so lange nicht, bis alle Daten geladen sind“) —
+    // jeder Weg, auf dem eine neue Tour in die Vorschau kommt (Projekt öffnen, Modulwechsel, Sitzung), nicht nur „GPX laden“
+    if (path !== currentGpx) _ladeSperreAn("Öffnen");
     currentGpx = path;
     _gpxStats = res.stats;
     // v0.9.530 — Echtzeit-÷-Faktor-Modus kennt jetzt die echte Dauer (oder
@@ -26746,6 +26865,39 @@ function mountAnimator(body, headerActions, opts) {
     const end   = typeof a.render_end_anchor   === "number" ? a.render_end_anchor   : 1.0;
     if (_tlBar && typeof _tlBar.setTrim === "function") _tlBar.setTrim(start, end);
     applyTrimToTrackPreview(start, end);
+    _videoAbAnwenden();
+  }
+
+  /** 19.12.2026 (Marc: „wenn ich den Teil, den ich zeigen will, einfach in den Hold verlegen könnte … damit wäre schon
+   *  alles drin, was man braucht“) — Videostart im Halt: Sekunden nach Halt-Beginn (`video_ab_halt_s`), oder null.
+   *  Das Video beginnt dort; die Strecke ist schon ganz gezeichnet, es läuft nur noch die Kamera im Halt. */
+  function _videoAbS() {
+    let a = {};
+    try { a = ((typeof getActiveProject === "function" ? getActiveProject() : null) || {})[_MODKEY] || {}; } catch (_) {}
+    const s = a.video_ab_halt_s;
+    const hold = parseNum(document.getElementById("anim-hold")?.value, 0);
+    if (s == null || s === "" || !(+s >= 0) || !(hold > 0.05) || _isStaticFrame) return null;
+    return Math.min(+s, hold * 0.95);
+  }
+  window.__rzVideoAbS = () => _videoAbS();   // Prüfstand
+  /** Videoende im Halt (`video_bis_halt_s`, Sekunden nach Halt-Beginn), oder null = bis zum Ende des Halts. */
+  function _videoBisS() {
+    let a = {};
+    try { a = ((typeof getActiveProject === "function" ? getActiveProject() : null) || {})[_MODKEY] || {}; } catch (_) {}
+    const s = a.video_bis_halt_s;
+    const hold = parseNum(document.getElementById("anim-hold")?.value, 0);
+    if (s == null || s === "" || !(+s > 0) || !(hold > 0.05) || _isStaticFrame) return null;
+    if (+s >= hold - 0.01) return null;
+    const ab = _videoAbS();
+    return Math.max(+s, ab != null ? ab + 0.2 : 0.2);
+  }
+  window.__rzVideoBisS = () => _videoBisS();   // Prüfstand
+  function _videoAbAnwenden() {
+    if (!_tlBar || typeof _tlBar.setVideoAb !== "function") return;
+    const hold = Math.max(0.001, parseNum(document.getElementById("anim-hold")?.value, 0));
+    const s = _videoAbS(), e = _videoBisS();
+    if (typeof _tlBar.setVideoBis === "function") _tlBar.setVideoBis(e == null ? null : e / hold);
+    _tlBar.setVideoAb(s == null ? null : s / hold);
   }
 
   function fitTrackPreview(animated = true) {

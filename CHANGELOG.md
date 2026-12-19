@@ -14,6 +14,27 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+### Added
+- **Video only from the hold: the camera move over the finished route.** The start flag below the timeline can now be
+  dragged past the end of the ride into the hold. The video then starts there, with the route already fully drawn,
+  and shows only your camera move in the hold. Test run, video, sound and the frame count follow; a snapshot of the
+  current frame stays where the scrubber is. The hold now goes up to 120 seconds (before 20). Dragging the flag back
+  into the ride switches it off. The end flag works the same way: dragged into the hold, the video ends there.
+
+### Changed
+- **The animator waits until everything is loaded.** When you open a project or a tour, a spinner covers the app until
+  the map, the line, all tours, the map and terrain tiles, signs and the vehicle are ready, so you no longer see the
+  preview jump around, the line missing or tiles popping in. The text says what is still loading. Before, the wait
+  ended at most 4 seconds after the map style, and opening a saved project did not wait at all. If something takes
+  longer than 12 seconds (slow map service), a “Start anyway” button appears.
+
+### Fixed
+- **The camera ends on your last keyframe, not on a hidden one.** The video assistant's closing flight places
+  keyframes across the hold at the end. After shortening the hold or the animation, some of them lay behind the end of
+  the timeline, invisible. They were still pulled onto the last frame and pushed aside a keyframe you set there: the
+  hold drifted towards the assistant's overview and the last frame jumped to a view that was in no visible keyframe.
+  Keyframes outside the timeline no longer count; they apply again if you lengthen the hold.
+
 ## [0.9.878] – 2026-12-18
 
 ### Added

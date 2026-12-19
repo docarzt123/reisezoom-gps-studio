@@ -5,7 +5,7 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Fri, 18 Dec 2026 20:55:37 +0000</lastBuildDate>
+<lastBuildDate>Sat, 19 Dec 2026 08:21:55 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
 <item>
 <title>v0.9.878</title>
@@ -16,7 +16,7 @@
 
 Schneelinie bis 0 Meter — Im Wintermodus geht der Regler für die Schneelinie jetzt von 0 bis 4000 m (vorher ab 300 m). Bei 0 m ist das Land bis an die Küste weiß, das Meer bleibt frei.
 
-Geotagger: „GPS in Fotos schreiben“ bleibt nach dem Entfernen nicht mehr grau — War der Filter „Außerhalb der Trackzeit“ an und du hast dessen letztes Foto entfernt, verschwand der Filter, blieb aber aktiv. Die Ansicht war leer und der Knopf grau, obwohl noch passende Fotos da waren. Jetzt schaltet sich ein Filter ohne Fotos von selbst ab, und der Knopf wird nach jedem Entfernen, Häkchen und Filterwechsel neu geprüft.</description>
+Geotagger: „GPS in Fotos schreiben“ bleibt nach dem Entfernen nicht mehr grau — War der Filter „Außerhalb Trackzeit“ an und du hast dessen letztes Foto entfernt, verschwand der Filter, blieb aber aktiv. Die Ansicht war leer und der Knopf grau, obwohl noch passende Fotos da waren. Jetzt schaltet sich ein Filter ohne Fotos von selbst ab, und der Knopf wird nach jedem Entfernen, Häkchen und Filterwechsel neu geprüft.</description>
 </item>
 <item>
 <title>v0.9.877</title>

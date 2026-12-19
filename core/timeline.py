@@ -301,10 +301,23 @@ def mit_zeit(events, *, ti: float, tf: float, trim_a: float, trim_b: float) -> l
     interpoliert wird. `anchor` bleibt unangetastet, weil er weiterhin die
     Stelle im Track bezeichnet (Track-folgen-Keyframes schlagen darüber ihren
     Punkt nach)."""
+    # 19.12.2026 — Kamera-Keyframes jenseits der Leistenränder zählen nicht (sonst
+    # klemmt `anker_zu_zeit` sie auf den Rand, und dort verdrängen sie einen
+    # sichtbaren Keyframe). Synchron zu `eventsMitZeit` in module.js.
+    _ti = max(0.0, min(1.0, float(ti)))
+    _anim = max(1e-9, max(_ti, min(1.0, float(tf))) - _ti)
+    links, rechts = -(_ti / _anim), (1.0 - _ti) / _anim
     out = []
     for e in (events or []):
         if not isinstance(e, dict):
             continue
+        if e.get("kind") in _KAMERA_ARTEN:
+            try:
+                a = float(e.get("anchor", 0) or 0)
+            except (TypeError, ValueError):
+                a = 0.0
+            if a < links - 1e-6 or a > rechts + 1e-6:
+                continue
         k = dict(e)
         k["zeit"] = anker_zu_zeit(float(e.get("anchor", 0)), ti=ti, tf=tf,
                                   trim_a=trim_a, trim_b=trim_b)

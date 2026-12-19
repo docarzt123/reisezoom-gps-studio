@@ -826,6 +826,7 @@ Video; die Anordnung steckt darin, wo die Halte sitzen. Alles ist eine **Gruppe*
 - Eine neue Zeile schiebt die Leiste nach OBEN (sie hängt unten am Rand) — Prüfstände messen `y` nach jeder Umordnung neu.
 - Die Übergabe aus dem Archiv persistiert nur, wenn wirklich eine Tour dazukam (`neu > 0`) — sonst bliebe „bit-genau beim Ansehen" verletzt.
 - Der Anker eines Keyframes ist FORTSCHRITT (Zeit in der Anim-Phase), nicht Streckenanteil: so zeichnet ihn die Leiste, so interpoliert `ankerZuZeit`. Deshalb sind zwei Keyframes in einem Halt zwei — und deshalb braucht es das Paar, damit ein Keyframe bei einer Kurvenänderung an seiner Strecke bleibt.
+- **Keyframes jenseits der Leiste zählen nicht (19.12.2026):** `eventsMitZeit` (module.js) und `mit_zeit` (core/timeline.py) lassen Kamera-Keyframes weg, deren Anker links von `−ti/anim` oder rechts von `(1−ti)/anim` liegt. Vorher klemmte `ankerZuZeit` sie auf den Rand; das Entdoppeln je Zeit (der spätere gewinnt) ließ dann einen unsichtbaren Keyframe einen sichtbaren am Rand verdrängen. Typisch: Schluss-Flug des Assistenten über langen Halt, danach Halt/Dauer gekürzt. Die Keyframes bleiben gespeichert und wirken wieder, sobald die Leiste sie erreicht. Test `tests/test_keyframe_hinter_ende.py` (Python + JS).
 - `_render_multi` ist weg (Phase 6). `_reise_segmente` und `core/spuren.py` sind seit 24.09.2026 auch weg (liefen nur in Tests).
 
 Wächter: `tests/test_spuren_modell.py`, `test_gruppen_vorschau.py`,
@@ -9705,6 +9706,24 @@ Daten aus normalen Einblendungen.
   `_animKarteBereit()` (Stil, Koordinaten, `_fitZoomBase`, keine wartenden Touren/Übergabe), dann `map.loaded()` oder
   4 s → `_ladeSperreAus()`. Wachhund 45 s. `snapshotKeyframe`/`createSingleProperty` verweigern während der Sperre
   (Toast). Prüfstand `window.__rzLadeSperre()`.
+- **Ladesperre bis alles geladen (19.12.2026, v0.9.879):** Auch `applyGlobalGpx` ruft `_ladeSperreAn("Öffnen")`, wenn
+  ein anderer Pfad als `currentGpx` kommt (Projekt öffnen, Modulwechsel, Sitzung). Freigabe über `_ladeSperreFehlt()`:
+  dieselben Bedingungen wie der Render (`__rzAnimBereit`: Stil, Strecke/Einpassen/Route, Touren/Übergabe/Lademodal,
+  `tiles`, Schilder, Fahrzeugbilder, Flughöhen, Logbuch) plus `map.loaded()`; erst 0,4 s am Stück fertig gibt frei
+  (die 4-s-Obergrenze ist weg). Text je fehlendem Teil (`_ladeSperreText`, `animator.ladesperre.*`). Nach 12 s Knopf
+  „Trotzdem loslegen“ (`.anim-ladesperre-los`), Wachhund 45 s bleibt. Nie sichtbar geworden → sofort frei (kein
+  Aufblitzen). In der Render-Seite (`window.__rzStepMode`) keine Sperre. Test `tests/test_ladesperre_alles_geladen.py`
+  (hält alle `/tile/`-Anfragen im Browser zurück).
+- **Videostart im Halt (19.12.2026, v0.9.880):** Projektfeld `video_ab_halt_s` (Sekunden nach Halt-Beginn, `null` = aus).
+  Leiste (`ui/js/timeline.js`): `_videoAbHalt` (Anteil 0..0,95 des sichtbaren Halts vom End-Fähnchen bis zum Rand),
+  Start-Fähnchen-Drag über `_haltStartVis()` hinaus setzt ihn, `setVideoAb/getVideoAb`, Rückruf `onVideoAbChange(h, fertig)`,
+  Fähnchen-Klasse `is-im-halt`, Abdunklung `#tl-trim-shade-left` bis dorthin. Animator: `_videoAbS()` (gekappt auf
+  95 % des Halts, nie in der Tour-Map), `_videoAbAnwenden()` (bei Trim-Wiederherstellung, Undo, Dauer-/Halt-/Intro-Änderung).
+  Der Render braucht keinen eigenen Pfad: `window.__rzPreviewStep` meldet `totalMs − abMs` und `seek(t)` rechnet
+  `t·1000 + abMs` — Bildschleife, Vorläufer, Vorwärmen und Schilder-Bilder laufen alle darüber. `__rzTonPlan` verschiebt
+  Klicks/Clips um `abMs` (`_tonPlanFuerVideo`), Musik beginnt mit dem Video. `render_szene_frame` (Einzelbild) rechnet in
+  Leisten-Zeit und zieht `abMs` wieder ab. Halt-Feld bis 120 s. Test `tests/test_video_ab_halt.py` (Maus-Drag + drei Renders).
+- **Videoende im Halt (v0.9.881):** `video_bis_halt_s` analog (End-Fähnchen über `tf` hinaus, `_videoBisHalt`, `setVideoBis`, `onVideoBisChange`; liegt der Start im Halt, bleibt das Ende dort, mind. 5 % dahinter). `_videoBisS()` (≥ Start + 0,2 s, ≥ Halt − 0,01 s = aus). Probelauf endet bei `_laufEndeMs`; `__rzPreviewStep.totalMs = _laufEndeMs − abMs`; `_tonPlanFuerVideo` kürzt Klicks/Clips auf die Videolänge.
 - **Kamerarichtung (`ui/js/util.js kursReihe/kursGlattAn`, Parameter `vektor`):** `_kursKeyframes` mittelt die Fahrtrichtung
   als Einheitsvektoren (gewichtet mit Gauß × Streckenlänge je Punkt) statt als abgewickelten Winkel; Betrag < 15 % der
   Gewichte → vorige Richtung halten; danach wieder abgewickelt. Der Pfeil (`_kursAn`) nutzt weiter den Winkel-Mittelwert.

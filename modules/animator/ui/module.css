@@ -1859,3 +1859,4 @@ body.is-rendering .anim-ansicht-hinweis { display: none; }
   background: var(--bg-2, #1b2028); color: var(--text, #e8eaed); box-shadow: 0 10px 30px rgba(0,0,0,0.35); font-size: 14px; }
 .anim-ladesperre-dreh { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.18);
   border-top-color: var(--accent, #ff7a1a); animation: rz-warte-dreh 0.9s linear infinite; }
+.anim-ladesperre-los { margin-left: 6px; cursor: pointer; }
