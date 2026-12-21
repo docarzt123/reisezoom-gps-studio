@@ -1015,10 +1015,10 @@ ARTEN_STRASSE = {"auto": "driving", "motorrad": "driving", "wohnmobil": "driving
                  "rad": "cycling", "mountainbike": "cycling",
                  "wanderer": "walking", "laeufer": "walking", "reiter": "walking"}
 ARTEN_GERADE = ("flugzeug", "hubschrauber", "drohne", "gleitschirm", "heissluftballon",   # 10.11.2026 + Drohne
-                "boot", "segelboot", "faehre", "kajak", "sup", "zug", "ski")
+                "boot", "segelboot", "faehre", "kajak", "sup", "zug", "ski", "schlitten")
 ARTEN = tuple(ARTEN_STRASSE) + ARTEN_GERADE
 #: Höhen aus dem Gelände (auf dem Boden unterwegs); alle anderen flach zwischen den Enden des Abschnitts
-ARTEN_LAND = tuple(ARTEN_STRASSE) + ("ski",)
+ARTEN_LAND = tuple(ARTEN_STRASSE) + ("ski", "schlitten")
 
 
 def gemischte_route(waypoints: List[Tuple[float, float]], arten: List[str], token: str = "", *,

@@ -445,15 +445,15 @@ line style (solid, dashed, dotted, dash-dot, tube) with spacing, shadow, glow, t
 reduction in percent and the **running dot** (show, ball, arrow in travel direction or a
 vehicle, size; "arrow smoothing" applies to all arrows). You pick the shape as a picture tile; below it,
 **Two tabs, 2D and 3D (since 2026-11-08):** above the tiles you choose **2D** (ball, glowing dot, arrow, the vehicles as picture
-or symbol, your own picture — with the vehicle look below) or **3D** (the 21 vehicles as 3D models; with the 3D tube also comet
+or symbol, your own picture — with the vehicle look below) or **3D** (the 22 vehicles as 3D models; with the 3D tube also comet
 arrow, comet, 3D arrow and 3D puck first; car shape, drone type and motion speed in the track editor). Clicking a tab only shows its tiles;
 a tile makes the choice.
 **"Vehicle look (all vehicles)"** offers twelve tiles (2D tab only): badge (the drawn symbol), **symbol** (since v0.9.792, see below) or photorealistic, pencil &
 watercolour, comic, pictogram, engraving, neon, pixel art, blueprint, paper, clay. These pictures are drawn
 from above, lie flat on the map and turn with the direction of travel — on planned stages too. **Symbols for every way of
-travelling (since v0.9.792):** 21 simple top-down symbols — car, motorbike, camper van, bus, bike, mountain bike, hiker,
-runner, horse rider, ski, train, boat, sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider, hot-air balloon. They
-lie flat on the map and turn with the route. **3D model (new, 3D tab):** the same 21 kinds as real 3D vehicles that stand on the
+travelling (since v0.9.792):** 22 simple top-down symbols — car, motorbike, camper van, bus, bike, mountain bike, hiker,
+runner, horse rider, ski, reindeer sleigh (since v0.9.883), train, boat, sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider, hot-air balloon. They
+lie flat on the map and turn with the route. **3D model (new, 3D tab):** the same 22 kinds as real 3D vehicles that stand on the
 map, turn with the camera and tilt on slopes; hikers, runners, cyclists, riders, paddlers and wheels move with the ride
 (along the distance covered; when the dot stops — photo stop, end — the figures settle into a resting pose: the hiker
 stands upright, pedals level, paddle still; the helicopter rotor, the drone's rotors and the balloon's burner keep going). **Motion speed (3D models)** in the track editor (0.25–3×) sets
@@ -461,7 +461,7 @@ the base pace. Two colours of your own come from **"Vehicle colours" → Fixed c
 **Size**. For the car, **"Car shape"** offers nine: estate, small car, saloon, SUV, sports car, convertible (with driver),
 pick-up, minibus, off-roader. For the **drone** (since 2026-11-10) the same row is called **"Drone type"** with six
 shapes: travel drone (folding arms), mini with prop guards, FPV with ducted props, FPV racer, 360° drone (one lens on top,
-one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab), high-roof camper van or (since v0.9.875) a boxy T3-style camper bus with pop-up roof. They are coloured like the symbols (line colour or fixed colours). Also in
+one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab), high-roof camper van or (since v0.9.875) a boxy T3-style camper bus with pop-up roof. For Christmas (since v0.9.883) there are two new ones: the **reindeer sleigh** as a moving-dot shape of its own (a tile in 2D as a symbol and in 3D as a model: a walking reindeer, Santa at the reins, sack and presents in the back), and for the **hiker** the row **"Hiker figure"** with **Santa Claus** (red coat, sack over the shoulder). The coat stays red; your colours go into the sleigh, the runners and the presents. They are coloured like the symbols (line colour or fixed colours). Also in
 the air and on the 3D tube (head “Like the moving dot”). Needs the free maps — with Mapbox and for further tours the
 symbol is shown. Below you choose the **symbol colours** (for all of them): **Line colour**
 uses the tour's colour with a matching accent, **Fixed colours** two colours of your choice (body and accent, “Default”
@@ -1495,9 +1495,9 @@ start and destination are then prefilled with the end of the tour before and the
 gets its own row (🗺, ✎ edits it again) and runs like any tour; the running dot shows the vehicle of the current
 section. The stage belongs to the project (it also travels in the `.rzproj`) and has no clock time.
 
-**Means of transport.** At the very top of the editor is the **“Travelling by”** row with 21 symbols (since v0.9.792, drone since 2026-11-10): car,
-motorbike, camper van, bus, bike, mountain bike, hiker, runner and horse rider follow roads and paths; ski, train, boat,
-sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider and hot-air balloon go in an arc (ski with heights from the
+**Means of transport.** At the very top of the editor is the **“Travelling by”** row with 22 symbols (since v0.9.792, drone since 2026-11-10, reindeer sleigh since v0.9.883): car,
+motorbike, camper van, bus, bike, mountain bike, hiker, runner and horse rider follow roads and paths; ski, reindeer sleigh, train, boat,
+sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider and hot-air balloon go in an arc (ski and sleigh with heights from the
 terrain, water and air flat). A click applies to all sections — or, with a point selected, from that point on. Single
 sections are changed in the list between two stops; there you can also switch off “Road” (“Arc” for the arc ones), and
 the section becomes a free curve. The small bar at the selected point always stays inside the map; drag it aside by its
@@ -4214,7 +4214,7 @@ Yes, in two tiers:
 ### My 4K video shimmers slightly ("like the wrong shutter speed")
 This was a known issue up to v0.9.286 and is now fixed (tile cross-fading turned off + supersampling + a slight map blur against the texture shimmer). If you still have an old video: just re-render it with the current version.
 
-You control the strength via the **"Smooth map"** slider in the **video settings** (Animator). The default is a subtle value that removes the shimmer without making the map mushy. If the map is too soft for you → slider down (0 = off, sharpest map). If there's still shimmer → slider up. Takes effect only on 4K renders; statistics, numbers and the track line always stay sharp.
+You control the strength via the **"Smooth map"** slider in the **video settings** (Animator). The default is a subtle value that removes the shimmer without making the map mushy. If the map is too soft for you → slider down (0 = off, sharpest map). If there's still shimmer → slider up. Takes effect only on 4K renders and **since v0.9.882 only on aerial maps** (free satellite, MapTiler and Mapbox satellite); OpenStreetMap, OpenTopoMap and all other maps always stay sharp. Statistics, numbers and the track line stay sharp anyway.
 
 ### My video looks softer or paler than the preview – what can I do?
 Short answer: use the current version, compare at 100 %, and export in SDR unless you have an HDR project.

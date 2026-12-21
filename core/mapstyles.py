@@ -168,6 +168,16 @@ STYLE_BY_KEY = {s["key"]: s for s in STYLES}
 DEFAULT_STYLE = "free_satellite"
 GROUP_ORDER = ("free", "maptiler", "mapbox")
 
+# 20.12.2026 (Nutzer-Meldung: 4K-Video weicher als Full HD auf OpenStreetMap) — Karten, die aus Luftbildern bestehen.
+# Nur dort ist „Karte glätten“ (Weichzeichner gegen Textur-Flimmern ab 4K) gedacht; auf Karten mit eingedruckter
+# Schrift und auf Vektorkarten machte er Namen und feine Linien matschig. Hinweistext: animator.field.map_smoothing_hint.
+LUFTBILD_STILE = frozenset({"free_satellite", "maptiler_satellite", "maptiler_hybrid", "satellite", "satellite_streets"})
+
+
+def ist_luftbild(key) -> bool:
+    """Besteht der Kartenstil aus Luftbildern (Landesdienste, MapTiler- oder Mapbox-Satellit)?"""
+    return str(key or "") in LUFTBILD_STILE
+
 # Rückwärtskompatibel: die alte Mapbox-Liste (core/animator.py hatte sie bis
 # 03.09.2026 selbst). Wird noch von älteren Aufrufern/Tests gelesen.
 MAP_STYLES = {s["key"]: s["style_url"] for s in STYLES if s["provider"] == "mapbox"}

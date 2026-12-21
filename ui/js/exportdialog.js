@@ -231,7 +231,7 @@
             <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("animator.field.width", "Breite"))}</span><input type="number" id="rz-exp-w" min="320" max="${bild ? RENDER_MAX : 7680}" step="2" value="${s.w}"></label>
             <label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("animator.field.height", "Höhe"))}</span><input type="number" id="rz-exp-h" min="320" max="${bild ? RENDER_MAX : 7680}" step="2" value="${s.h}"></label>
           </div>
-          ${bild ? "" : `<label class="rz-exp-feld"><span class="rz-exp-label">${esc(T("animator.field.map_smoothing", "Karte glätten"))} <span class="muted" id="rz-exp-gl-v">${isFinite(s.glaettung) ? s.glaettung.toFixed(1) : "1.3"} px</span></span>
+          ${bild ? "" : `<label class="rz-exp-feld" title="${esc(T("animator.field.map_smoothing_hint", "Nur bei Luftbild-Karten ab 4K: weniger Flimmern der feinen Bildstruktur. Andere Karten bleiben immer scharf. 0 = aus."))}"><span class="rz-exp-label">${esc(T("animator.field.map_smoothing", "Karte glätten"))} <span class="muted" id="rz-exp-gl-v">${isFinite(s.glaettung) ? s.glaettung.toFixed(1) : "1.3"} px</span></span>
             <input type="range" id="rz-exp-glaettung" min="0" max="3" step="0.1" value="${isFinite(s.glaettung) ? s.glaettung : 1.3}"></label>`}
         </details>
         <div class="rz-exp-abschnitt"><div class="rz-exp-label">${esc(T("exportdlg.speichern_in", "Speichern in"))}</div>

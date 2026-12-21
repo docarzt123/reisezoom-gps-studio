@@ -8237,6 +8237,16 @@ Renderzeit je Bild). Die Ebene liegt unter der ersten eigenen Ebene
 (Track/Geister-Spur/Punkt bleiben scharf). Ursache im Zusammenspiel CDP-Aufnahme ↔ Ebene noch offen.
 Prüfstand: Kurzrender eines Projekts in 4K/1080p, Ausschnitt bei 1,5 s, Laplace-Varianz; Test `test_glaetten_aufnahme`.
 
+## „Karte glätten“ nur bei Luftbildern (20.12.2026)
+
+`core/animator.karte_glaetten_px(cfg)` ist die eine Regel für die Glättung in Ausgabe-px: nur mit 4K-Supersampling
+(`_render_ss(w, h) > 1`, wie bisher) **und** nur, wenn `cfg.map_style` ein Luftbild-Stil ist
+(`core/mapstyles.LUFTBILD_STILE` / `ist_luftbild`: `free_satellite`, `maptiler_satellite`, `maptiler_hybrid`,
+`satellite`, `satellite_streets`). Genutzt vom Szene-Render (`core/szene.py`, `blur` im Render-Modus) und vom
+klassischen Render (Schild-Ebene, CSS-Filter). Grund: auf Rasterkarten mit eingedruckter Schrift lag der Tiefpass auf
+den Namen (OSM-Rahmen, Vorschau 800 px: Laplace-Streuung 4K 6,2 · ohne Glätten 11,9 · 8K→4K 8,0). `cli project-render`
+setzt `map_style` und `map_smoothing` jetzt aus dem Projekt (vorher Klassen-Standard `satellite` / 1,3).
+
 ## Datum aus dem Ordnernamen (11.10.2026)
 
 `core/fotos.py` `datum_aus_ordner(pfad)` erkennt ein Datum im Namen der nächsten drei Ordner (`1980.01.10`,
@@ -9902,6 +9912,53 @@ Stand gearbeitet, der nicht der gespeicherte war.
   `-<aktion>-` im Namen statt jede `HERKUNFT.txt` (vorher > 10 s je Speichern → Warte-Anzeige über der App, Wackeltests).
 - `scripts/nachtlauf.py`: läuft nicht, wenn der Fingerabdruck dem letzten Lauf gleicht — auch nach Rot (vorher nur
   nach Grün übersprungen); `AUSLASSEN` versteht Muster (`fnmatch`). Test: `test_papierkorb_je_test`.
+
+## Weihnachts-Laufpunkte: Rentierschlitten und Weihnachtsmann (20.12.2026, v0.9.883)
+
+- **Rentierschlitten = eigene Bewegungsart `schlitten`** (wie `ski`): `ARTEN` in `ui/js/bewegung.js`, `FAHRZEUGE` /
+  `FAHRZEUG_NAMEN` / `_ET_ZEIT` in `module.js`, `ARTEN_GERADE` + `ARTEN_LAND` in `core/route.py` (Etappe als Bogen mit
+  Höhen aus dem Gelände), `animator.dot.fz_schlitten` in de/en/es. Er steht in `FAHRZEUGE` hinter den alten acht, ist
+  also wie alle neueren Arten „nur Symbol“ (keine Plakette, keine Bilder je Stil) plus 3D-Modell.
+- Symbol: `ui/img/bewegung/schlitten.svg` in den drei Ebenen hell/dunkel/akzent. Es stammt nicht aus einem Bogen,
+  sondern ist aus einfachen Formen gezeichnet: `scripts/schlitten_symbol.py` → PNG → `symbol_svg` aus
+  `scripts/bewegungsarten_svg.py` → `… js` schreibt `ui/js/bewegung_pfade.js` neu.
+- 3D: `M.schlitten` in `ui/js/rz-modelle.js` (~5 m: ein Rentier im Schritt, Fahrer an den Zügeln, Sack und Geschenke).
+  Hilfen: `rentier(t, p, r, y0)` (das Pferd des Reiters in klein, mit Geweih, Geschirr und Glöckchen), `geschenk(…)`,
+  `NIKOLAUS` (Kleidung). `Teile.mensch` kennt dafür `kopf: "weihnacht"` (Zipfelmütze, Bart), `dick`, `guertel`, `saum`,
+  `handschuh`; ohne diese Angaben bleibt jede Figur wie vorher (alle 36 alten Netze verglichen, gleich). Neue feste
+  Farben: `geweih`, `jute`, `gold`. Der Mantel ist immer `rot`; `farbe`/`farbe2` stecken im Schlitten (Kasten, Kufen und
+  Leisten) und den Geschenken.
+- **Weihnachtsmann = Figur des Wanderers:** `M.wanderer_weihnachtsmann`, `VARIANTEN.wanderer`, in `module.js`
+  `WANDERER_FORMEN` in `MODELL_FORMEN` (verstecktes Feld `anim-dot-modell-wanderer`, Projektfeld
+  `marker_dot_modell_wanderer`) — dieselbe Zeile wie Auto-, Drohnen- und Wohnmobil-Form, kein Python-Teil. Sein flaches
+  Symbol bleibt der Wanderer.
+- Tests: `test_weihnachts_laufpunkte` (Netze, Symbol, Kacheln 2D/3D mit echtem Mausklick, Projekt, neu öffnen; Bilder mit
+  `RZ_WEIHNACHT_BILDER=<Ordner>`), `test_bewegung_symbole` (22 Arten, Routenbogen).
+
+## 3D-Modelle überarbeitet: weiche Schattierung, Schlauch, Feinheiten (20.12.2026, v0.9.883)
+
+Marc: „mach den T3 richtig schick und gehe generell alle Modelle nochmal durch“ und „muss das alles so krass eckig
+sein? gerade die Menschen und Pferde“. Alles in `ui/js/rz-modelle.js`:
+
+- **Weiche Schattierung:** `Teile.eck(P, N, rolle)` nimmt eine Normale je Ecke. `kugel` (Normale des Ellipsoids),
+  `rohr` ab sechs Seiten (radial, beim Kegel mitgeneigt; Vier- und Fünfkant bleiben kantig) und `rumpf` (Mittel der
+  Flächen rundherum) nutzen das. `kasten`, `quader`, `profil`, `platte` bleiben flächig. rz-figur3d reicht die Normalen
+  unverändert an three.js weiter; die Kachel-Vorschau (`vorschau`) mischt die Helligkeit jetzt über die Fläche.
+- **`Teile.schlauch(K, rolle, n, quer)`:** eine durchgehende Haut entlang von Punkten `[p, rx, ry]` (elliptisch, Enden
+  zu). `mensch` baut damit Rumpf (breiter als tief, Taille, Schultern), Arme und Beine über das Gelenk hinweg; Gürtel
+  und Saum folgen der Ellipse. `tierleib` (Kruppe bis Hals in einem Zug) und `tierbein` für Pferd und Rentier.
+- **Wagen-Bausatz `wagen`:** Radläufe (`radlauf`, Rolle über `lauf`, Stärke über `laufDick`), Stoßstangen mit
+  Kennzeichen, Grill, Schweller, Säulen am Glashaus (`saeule`), Türfugen und Griffe. Der Kombi (`M.auto`) kommt jetzt
+  auch aus dem Bausatz. Geländewagen: eigene Kotflügel und Stoßstange entfallen (Bausatz), dafür ein Rammschutz.
+- **T3** (`M.wohnmobil_t3`) neu: Wände oben eingezogen (`xo`), Schweller (`xu`), schräge Front (`yf`), Platten auf der
+  Wand über `wand(…)`. Schema bleibt unten `farbe`, oben `weiss`, Aufstelldach `farbe2`. Schiebetür rechts (x > 0).
+- **Alkoven, Kastenwagen, Bus:** `radkasten` (dunkle Öffnung an glatter Wand), Türen, Markise, Rückleuchten (`rot` +
+  `flamme` als Blinker), Dachaufbauten. Kastenwagen: Schiebetür jetzt rechts (stand links).
+- **Zug:** hinten ein zweiter Führerstand (die Ringe laufen zu), Stirn- und Schlusslicht. Boot, Segelboot, Fähre: Reling,
+  Fenster, Außenborder mit Schaft, Rettungsboote, Mast.
+- Dreiecke je Modell: Autos ~1500–1800 (vorher ~1000), Menschen ~1500 (vorher ~1100), Schlitten ~4600. Die Vorschau
+  aller 38 Modelle dauert in WebKit zusammen 0,24 s (vorher 0,19 s für 36).
+- Flimmer-Regel beachten: Anbauteile stehen mindestens 6 mm vor der Fläche oder haben dieselbe Rolle wie ihr Nachbar.
 
 ## Kastenwagen + Foto-Schilder ohne Namens-Dubletten (02.12.2026, v0.9.872)
 

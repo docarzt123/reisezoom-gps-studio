@@ -1080,6 +1080,19 @@ def _render_ss(width: int, height: int, hohe_qualitaet: bool = False) -> float:
     return max(1.0, min(ss, RENDER_MAX_KANTE / kante))
 
 
+def karte_glaetten_px(cfg) -> float:
+    """„Karte glätten“ in Ausgabe-px: nur mit 4K-Supersampling und (seit 20.12.2026) nur bei Luftbild-Karten.
+
+    Der Weichzeichner kam mit v0.9.286b gegen das Flimmern feiner Luftbild-Textur bei 4K. Auf Karten mit eingedruckter
+    Schrift (OpenStreetMap, OpenTopoMap …) und Vektorkarten wurde das 4K-Video dadurch deutlich weicher als Full HD
+    (Kantenschärfe 6,2 statt 11,9 ohne Glättung, Vorschau 800 px) — dort bleibt er aus."""
+    if _render_ss(cfg.width, cfg.height) <= 1.0:
+        return 0.0
+    if not _mapstyles.ist_luftbild(getattr(cfg, "map_style", "")):
+        return 0.0
+    return max(0.0, float(getattr(cfg, "map_smoothing", 0) or 0))
+
+
 
 
 
@@ -2706,8 +2719,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
             f"8,{_sz(0.5)}, 20,{_sz(2.4)}]"
         )
         # Gerätepixel-Sigma der Glättung: Ausgabe-px × Supersampling (siehe _map_blur_css unten).
-        _signs_glaetten_sigma = (max(0.0, cfg.map_smoothing) * _render_ss(cfg.width, cfg.height)
-                                 if _render_ss(cfg.width, cfg.height) > 1.0 else 0.0)
+        _signs_glaetten_sigma = karte_glaetten_px(cfg) * _render_ss(cfg.width, cfg.height)   # nur Luftbilder (20.12.2026)
         signs_block = (
             "const __signs = " + _json_script(signs_for_render) + ";\n"
             f"const __signDur = {max(1, int(cfg.duration_s))};\n"
@@ -2828,7 +2840,7 @@ def _make_html(cfg: AnimatorConfig, ds_points: list[TrackPoint], cum_dist: list[
     # Wert in CSS-px; im Capture wird daraus css×dsf×ss px, nach /ss-Downscale
     # css×dsf Output-px. Ziel ~1.3 Output-px → css = 1.3/dsf. Nur bei 4K.
     _blur_dsf = _render_dsf(cfg.width, cfg.height)
-    _blur_out_px = max(0.0, cfg.map_smoothing) if _render_ss(cfg.width, cfg.height) > 1.0 else 0.0
+    _blur_out_px = karte_glaetten_px(cfg)   # 20.12.2026: nur bei Luftbild-Karten
     # 20.09.2026 — mit Schildern glättet eine Ebene IN der Leinwand unter den Schildern
     # (signs_block oben); der CSS-Filter über alles bleibt nur für Renders ohne Schilder.
     _hat_schilder = signs_block != "// no signs\n"

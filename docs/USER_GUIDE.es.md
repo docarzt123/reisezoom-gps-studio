@@ -452,13 +452,13 @@ sombra, brillo, la reducción de puntos en porcentaje y el **punto en movimiento
 bola, flecha en el sentido de la marcha o un vehículo, tamaño; la «calma de la flecha» vale para todas
 las flechas). La forma se elige como mosaico de imagen; debajo, **«Aspecto del vehículo (todos los
 vehículos)»** ofrece doce mosaicos (**dos pestañas, 2D y 3D, desde el 08.11.2026:** en 2D bola, punto luminoso, flecha, los
-vehículos como imagen o símbolo y tu imagen, con el aspecto del vehículo debajo; en 3D los 21 vehículos como modelo 3D y, con el
+vehículos como imagen o símbolo y tu imagen, con el aspecto del vehículo debajo; en 3D los 22 vehículos como modelo 3D y, con el
 tubo 3D, delante flecha cometa, cometa, flecha 3D y disco 3D — la pestaña solo muestra las fichas, se elige con una ficha): insignia (el símbolo dibujado), **símbolo** (desde v0.9.792, ver abajo) o fotorrealista, lápiz y acuarela, cómic,
 pictograma, grabado, neón, pixel art, plano, papel, plastilina. Estas imágenes están dibujadas desde arriba,
 quedan planas sobre el mapa y giran con el sentido de la marcha — también en etapas planificadas. **Símbolos para cada
-forma de moverse (desde v0.9.792):** 21 símbolos sencillos vistos desde arriba — coche, moto, autocaravana, autobús, bici,
-bicicleta de montaña, senderista, corredor, jinete, esquí, tren, barco, velero, ferri, kayak, SUP, avión, helicóptero,
-dron, parapente, globo aerostático. Quedan planos sobre el mapa y giran con la ruta. **Modelo 3D (nuevo, pestaña 3D):** los mismos 21 tipos
+forma de moverse (desde v0.9.792):** 22 símbolos sencillos vistos desde arriba — coche, moto, autocaravana, autobús, bici,
+bicicleta de montaña, senderista, corredor, jinete, esquí, trineo con reno (desde v0.9.883), tren, barco, velero, ferri, kayak, SUP, avión, helicóptero,
+dron, parapente, globo aerostático. Quedan planos sobre el mapa y giran con la ruta. **Modelo 3D (nuevo, pestaña 3D):** los mismos 22 tipos
 como vehículos 3D de verdad que están sobre el mapa, giran con la cámara y se inclinan en las cuestas; senderistas,
 corredores, ciclistas, jinetes, palistas y ruedas se mueven con el recorrido (según la distancia recorrida; cuando el punto se para — parada de foto, final — las figuras pasan a una postura de
 reposo: el senderista de pie, los pedales horizontales, el remo quieto; el rotor del helicóptero, los rotores del dron y la llama del globo siguen). **Ritmo del movimiento (modelos 3D)** en el editor del track
@@ -468,6 +468,9 @@ descapotable (con conductor), pick-up, minibús, todoterreno. Para el **dron** (
 **«Tipo de dron»** con seis formas: dron de viaje (brazos plegables), mini con protectores, FPV con aros alrededor de los
 rotores, FPV de carreras, dron 360° (una lente arriba y otra abajo) y dron de cámara profesional. Para la **autocaravana**
 (desde v0.9.872) es **«Forma de autocaravana»**: capuchina, furgoneta camper de techo alto o (desde v0.9.875) una furgoneta cuadrada estilo T3 con techo elevable.
+Para Navidad (desde v0.9.883) hay dos novedades: el **trineo con reno** como forma propia del punto móvil (una casilla en 2D
+como símbolo y en 3D como modelo: un reno al paso, Papá Noel a las riendas, saco y regalos detrás) y, en el **senderista**,
+la fila **«Figura de senderista»** con **Papá Noel** (abrigo rojo, saco al hombro). El abrigo sigue rojo; tus colores van en el trineo, los patines y los regalos.
 Se colorean como los símbolos (color de la línea o colores fijos). También en el aire y sobre el tubo 3D (cabeza «Como el
 punto móvil»). Necesita los mapas libres — con Mapbox y en los demás recorridos se ve el símbolo. Debajo eliges el **color de los símbolos**
 (para todos): **Color de la línea** usa el color del recorrido con un acento a juego, **Colores fijos** dos colores a tu
@@ -1521,9 +1524,9 @@ salida y el destino ya vienen con el final de la ruta anterior y el inicio de la
 fila (🗺, con ✎ la vuelves a editar) y va como cualquier ruta; el punto muestra el vehículo del tramo actual. La etapa
 pertenece al proyecto (también viaja en el `.rzproj`) y no tiene hora.
 
-**Medio de transporte.** Arriba del todo en el editor está la fila **«Viajando en»** con 21 símbolos (desde v0.9.792, dron desde el 10.11.2026): coche,
-moto, autocaravana, autobús, bici, bicicleta de montaña, senderista, corredor y jinete siguen carreteras y caminos; esquí,
-tren, barco, velero, ferri, kayak, SUP, avión, helicóptero, dron, parapente y globo van en arco (el esquí con alturas del
+**Medio de transporte.** Arriba del todo en el editor está la fila **«Viajando en»** con 22 símbolos (desde v0.9.792, dron desde el 10.11.2026, trineo con reno desde v0.9.883): coche,
+moto, autocaravana, autobús, bici, bicicleta de montaña, senderista, corredor y jinete siguen carreteras y caminos; esquí, trineo con reno,
+tren, barco, velero, ferri, kayak, SUP, avión, helicóptero, dron, parapente y globo van en arco (el esquí y el trineo con alturas del
 terreno, agua y aire planos). Un clic vale para todos los tramos — o, con un punto seleccionado, desde ese punto. Cada
 tramo se cambia en la lista entre dos paradas; ahí también desactivas «Carretera» («Arco» en los de arco) y el tramo pasa a ser
 una curva libre. La pequeña barra del punto seleccionado siempre queda dentro del mapa; arrástrala por el asa ⠿.
@@ -4291,7 +4294,7 @@ Sí, en dos niveles:
 ### Mi vídeo en 4K parpadea un poco («como si la exposición fuera incorrecta»)
 Eso era un tema conocido hasta v0.9.286 y ya está corregido (fundido de teselas desactivado + supersampling + un ligero difuminado del mapa contra el parpadeo de textura). Si aún tienes un vídeo antiguo: simplemente vuelve a renderizarlo con la versión actual.
 
-La intensidad la controlas con el regulador **«Suavizar mapa»** en los **ajustes de vídeo** (Animator). Por defecto hay un valor discreto que quita el parpadeo sin volver embarrado el mapa. Si el mapa te queda demasiado suave → baja el regulador (0 = desactivado, mapa más nítido). Si aún hay parpadeo → sube el regulador. Actúa solo en los renders de 4K; las estadísticas, los números y la línea del track quedan siempre nítidos.
+La intensidad la controlas con el regulador **«Suavizar mapa»** en los **ajustes de vídeo** (Animator). Por defecto hay un valor discreto que quita el parpadeo sin volver embarrado el mapa. Si el mapa te queda demasiado suave → baja el regulador (0 = desactivado, mapa más nítido). Si aún hay parpadeo → sube el regulador. Actúa solo en los renders de 4K y **desde la v0.9.882 solo en mapas de imágenes aéreas** (satélite gratuito, satélite de MapTiler y de Mapbox); OpenStreetMap, OpenTopoMap y todos los demás mapas quedan siempre nítidos. Las estadísticas, los números y la línea del track quedan nítidos de todos modos.
 
 ### Mi vídeo se ve más suave o más pálido que la vista previa: ¿qué hago?
 Respuesta corta: usa la versión actual, compara al 100 % y exporta en SDR si no tienes un proyecto HDR.

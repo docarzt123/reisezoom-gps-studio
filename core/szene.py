@@ -755,7 +755,8 @@ async def _seite_vorbereiten(p, cfg, api, projekt_id: str, is_cancelled, emit, p
     await page.expose_function("rzBridge", _bridge_factory(api))
     # „Karte glätten" wie im klassischen Render: nur mit SSAA (4K), CSS-Blur auf der Karten-Canvas.
     # (nur beim 4K-Supersampling — „Höchste Qualität" glättet über die doppelte Auflösung, ohne Weichzeichner)
-    blur_css = (max(0.0, float(cfg.map_smoothing or 0)) / dsf) if A._render_ss(cfg.width, cfg.height) > 1.0 else 0.0
+    # 20.12.2026 — nur bei Luftbild-Karten (A.karte_glaetten_px); OpenStreetMap & Co. wurden in 4K sonst weich
+    blur_css = A.karte_glaetten_px(cfg) / dsf
     # Zoom-Versatz Vorschau → Video: Keyframes/manuelle Kamera/static_zoom sind im Zoom
     # der VORSCHAU gespeichert (kleinerer Viewport). Wie im klassischen Render:
     # abs_shift = zoom_correction (UI: log2(rw / Vorschau-Breite)) − log2(dsf).

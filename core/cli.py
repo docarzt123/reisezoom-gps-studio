@@ -745,6 +745,11 @@ def _bildzahl(ziel: Path):
         return None
 
 
+def _mapstile_standard() -> str:
+    from core import mapstyles
+    return mapstyles.DEFAULT_STYLE
+
+
 def projekt_video_aus_paket(app, api, paket: Path, ziel: Path, w: int = 0, h: int = 0, breite: int = 0, hoehe: int = 0,
                             bilder: list | None = None, thumbs: int = 0, thumb_breite: int = 320) -> dict:
     """27.10.2026 (für 3D-Programme: Vergleichsvideos vom selben Projekt) — das Video des Projekts genau wie der
@@ -790,6 +795,13 @@ def projekt_video_aus_paket(app, api, paket: Path, ziel: Path, w: int = 0, h: in
     cfg.frame_format = str(rq.get("frame_format") or "jpeg").lower()
     cfg.jpeg_quality = int(rq.get("jpeg_quality", 92) or 92)
     cfg.farbraum = farbraum if farbraum in ("sdr", "hlg", "pq") else "sdr"
+    # 20.12.2026 — Kartenstil und „Karte glätten“ wie im Projekt (vorher immer 1,3 px und Stil „satellite“); die
+    # Glättung wirkt nur bei Luftbild-Karten (A.karte_glaetten_px)
+    cfg.map_style = str(an.get("map_style") or _mapstile_standard())
+    try:
+        cfg.map_smoothing = max(0.0, float(an.get("map_smoothing", 1.3)))
+    except (TypeError, ValueError):
+        cfg.map_smoothing = 1.3
     params = {"szene_projekt_id": pid, "szene_vorschau_w": int(w or 0), "szene_vorschau_h": int(h or 0)}
     # 29.10.2026 (`--frames` / `--thumbs`) — nur diese bzw. N gleichmäßig verteilte Bilder als PNG `<Ziel ohne Endung>_<nr>.png`
     if bilder:

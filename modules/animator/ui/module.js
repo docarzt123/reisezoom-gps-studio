@@ -74,9 +74,9 @@ function mountAnimator(body, headerActions, opts) {
   // 05.10.2026 — Laufpunkt als Fahrzeug-Symbol (_fahrzeugBild)
   const FAHRZEUGE = ["wanderer", "laeufer", "rad", "auto", "motorrad", "boot", "zug", "flugzeug",   // 11.10.2026 + Läufer
     // 13.10.2026 (Marc: Symbole je Bewegungsart) — gibt es nur als Symbol (ui/js/bewegung.js), nicht als Plakette/Bild
-    "wohnmobil", "bus", "mountainbike", "reiter", "ski", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 10.11.2026 + Drohne
+    "wohnmobil", "bus", "mountainbike", "reiter", "ski", "schlitten", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 10.11.2026 + Drohne, 20.12.2026 + Rentierschlitten
   const FAHRZEUG_NAMEN = { wanderer: "Wanderer", laeufer: "Läufer", rad: "Fahrrad", auto: "Auto", motorrad: "Motorrad", boot: "Boot", zug: "Zug", flugzeug: "Flugzeug",
-    wohnmobil: "Wohnmobil", bus: "Bus", mountainbike: "Mountainbike", reiter: "Reiter", ski: "Ski", segelboot: "Segelboot", faehre: "Fähre",
+    wohnmobil: "Wohnmobil", bus: "Bus", mountainbike: "Mountainbike", reiter: "Reiter", ski: "Ski", schlitten: "Rentierschlitten", segelboot: "Segelboot", faehre: "Fähre",
     kajak: "Kajak", sup: "SUP", hubschrauber: "Hubschrauber", drohne: "Drohne", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const FZ_NUR_SYMBOL = new Set(FAHRZEUGE.slice(8));
   // 07.10.2026 (Marc: „von jedem Verkehrsmittel 10 Stück … mehr Comic, realistischer, handgezeichnet, passend zu den
@@ -878,6 +878,8 @@ function mountAnimator(body, headerActions, opts) {
               <input type="hidden" id="anim-dot-modell-drohne" value="drohne">
               <!-- 02.12.2026 (Nutzerwunsch: Kastenwagen statt Alkoven) — Form des 3D-Wohnmobils (rz-modelle VARIANTEN.wohnmobil) -->
               <input type="hidden" id="anim-dot-modell-wohnmobil" value="wohnmobil">
+              <!-- 20.12.2026 (Marc: „Weihnachtsversion mit einem 3D-Schlitten“, „Weihnachtsmann als Wanderer“) — Figur zu Fuß (der Schlitten ist eine eigene Laufpunkt-Form) -->
+              <input type="hidden" id="anim-dot-modell-wanderer" value="wanderer">
               <select id="anim-dot-fz-stil" class="select" hidden>
                 ${FZ_STILE.map(s => `<option value="${s}">${t("animator.dot.fzs_" + s, FZ_STIL_NAMEN[s])}</option>`).join("")}
               </select>
@@ -9961,11 +9963,14 @@ function mountAnimator(body, headerActions, opts) {
                            drohne_360: "360°-Drohne", drohne_profi: "Profi-Kameradrohne" };
   // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — zwei Wohnmobil-Bauformen
   const WOHNMOBIL_FORMEN = { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen", wohnmobil_t3: "Bus im T3-Stil" };   // T3: 09.12.2026 (Nutzerwunsch)
+  // 20.12.2026 (Marc: „Weihnachtsversion mit einem 3D-Schlitten als Laufpunkt“ + „Weihnachtsmann als Wanderer“)
+  const WANDERER_FORMEN = { wanderer: "Wanderer", wanderer_weihnachtsmann: "Weihnachtsmann" };
   /** Laufpunkt-Formen mit wählbarer 3D-Bauform: Liste, verstecktes Feld, Zeilentitel, Präfix der Übersetzungen */
   const MODELL_FORMEN = {
     auto:   { formen: AUTO_FORMEN, feld: "anim-dot-modell-auto", titel: ["animator.dot.auto_form", "Auto-Form"], i18n: "animator.dot.auto_" },
     drohne: { formen: DROHNEN_FORMEN, feld: "anim-dot-modell-drohne", titel: ["animator.dot.drohne_form", "Drohnen-Form"], i18n: "animator.dot.drohne_" },
     wohnmobil: { formen: WOHNMOBIL_FORMEN, feld: "anim-dot-modell-wohnmobil", titel: ["animator.dot.wohnmobil_form", "Wohnmobil-Form"], i18n: "animator.dot.wohnmobil_" },
+    wanderer: { formen: WANDERER_FORMEN, feld: "anim-dot-modell-wanderer", titel: ["animator.dot.wanderer_form", "Wanderer-Figur"], i18n: "animator.dot.wanderer_" },
   };
   function _modellForm(art) { const m = MODELL_FORMEN[art]; if (!m) return art; const v = document.getElementById(m.feld)?.value; return m.formen[v] ? v : art; }
   function dotModellAuto() { return _modellForm("auto"); }
@@ -21611,6 +21616,7 @@ function mountAnimator(body, headerActions, opts) {
     try { if (!window.__rzUndoApplying) _animPushUndo(t("undo.laufpunkt_geaendert", "Laufpunkt geändert")); } catch (_) {}   // 10.09.2026
     const patch = { marker_dot_show: dotZeigen(), marker_dot_style: dotStil(), marker_dot_fz_stil: dotFzStil(),
                     marker_dot_size: dotGroesse(), marker_dot_smooth: dotGlaettung(), marker_dot_modell_tempo: dotModellTempo(), marker_dot_modell_auto: dotModellAuto(), marker_dot_modell_drohne: dotModellDrohne(), marker_dot_modell_wohnmobil: dotModellWohnmobil(),
+                    marker_dot_modell_wanderer: _modellForm("wanderer"),   // 20.12.2026
                     marker_dot_rueckblick_m: dotRueckblick(),
                     marker_dot_bild: dotBild(), marker_dot_bild_form: dotBildForm(), marker_dot_bild_drehen: dotBildDrehen(),
                     marker_dot_sym_farbe: dotSymFarbe(), marker_dot_sym_dunkel: dotSymDunkel(), marker_dot_sym_akzent: dotSymAkzent(),
@@ -21751,6 +21757,7 @@ function mountAnimator(body, headerActions, opts) {
       const mta = document.getElementById("anim-dot-modell-auto"); if (mta) mta.value = AUTO_FORMEN[a.marker_dot_modell_auto] ? a.marker_dot_modell_auto : "auto";
       const mtd = document.getElementById("anim-dot-modell-drohne"); if (mtd) mtd.value = DROHNEN_FORMEN[a.marker_dot_modell_drohne] ? a.marker_dot_modell_drohne : "drohne";
       const mtw = document.getElementById("anim-dot-modell-wohnmobil"); if (mtw) mtw.value = WOHNMOBIL_FORMEN[a.marker_dot_modell_wohnmobil] ? a.marker_dot_modell_wohnmobil : "wohnmobil";   // 02.12.2026
+      const mtg = document.getElementById("anim-dot-modell-wanderer"); if (mtg) mtg.value = WANDERER_FORMEN[a.marker_dot_modell_wanderer] ? a.marker_dot_modell_wanderer : "wanderer";   // 20.12.2026
       const mte = document.getElementById("anim-dot-modell-tempo"); if (mte) mte.value = (a.marker_dot_modell_tempo != null && isFinite(+a.marker_dot_modell_tempo)) ? +a.marker_dot_modell_tempo : 1;   // 08.11.2026
       const lpb = document.getElementById("anim-dot-bild"); if (lpb) lpb.value = a.marker_dot_bild || "";
       const lpf = document.getElementById("anim-dot-bild-form"); if (lpf) lpf.value = LP_FORMEN.includes(a.marker_dot_bild_form) ? a.marker_dot_bild_form : "plakette";
@@ -29105,7 +29112,7 @@ function mountAnimator(body, headerActions, opts) {
    *  länger, nicht proportional); die Abschnitte addieren sich, höchstens 1,5. Tempo je Etappe bleibt über den Faktor. */
   const _ET_ZEIT = { flugzeug: 0.3, zug: 0.4, boot: 0.4, auto: 0.45, motorrad: 0.45, rad: 0.6, laeufer: 0.65, wanderer: 0.7,
     hubschrauber: 0.35, drohne: 0.35, faehre: 0.4, wohnmobil: 0.5, bus: 0.5, segelboot: 0.45, gleitschirm: 0.5, heissluftballon: 0.55,
-    kajak: 0.55, ski: 0.6, sup: 0.6, mountainbike: 0.6, reiter: 0.65 };
+    kajak: 0.55, ski: 0.6, schlitten: 0.6, sup: 0.6, mountainbike: 0.6, reiter: 0.65 };
   function _etZeitAnteil(et) {
     const ab = Array.isArray(et && et.abschnitte) ? et.abschnitte : [];
     const kmAb = (a) => {

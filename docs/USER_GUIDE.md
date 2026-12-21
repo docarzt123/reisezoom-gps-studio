@@ -436,17 +436,17 @@ und darunter ihre Bedienung:
   Fotostopp, Ende), atmet der Punkt langsam (Takt 1,6 s); sobald es weiterfährt, hört das sofort auf. Der Schweif ist beim
   Leuchtpunkt im Bildmaß bemessen — gleich lang, egal wie weit gezoomt ist.
   **Zwei Reiter, 2D und 3D (seit 08.11.2026):** über den Kacheln wählst du **2D** (Kugel, Leuchtpunkt, Pfeil, die Fahrzeuge
-  als Bild oder Symbol, eigenes Bild — darunter das Fahrzeug-Aussehen) oder **3D** (die 21 Fahrzeuge als 3D-Modell, mit der
+  als Bild oder Symbol, eigenes Bild — darunter das Fahrzeug-Aussehen) oder **3D** (die 22 Fahrzeuge als 3D-Modell, mit der
   3D-Röhre vorn auch Komet-Pfeil, Komet, 3D-Pfeil und 3D-Puk; Auto-Form, Drohnen-Form und Bewegungstempo im Track-Editor). Ein Klick auf
   den Reiter zeigt nur die Kacheln, gewählt wird mit einer Kachel.
   Die Form wählst du als Bildkachel; darunter steht **„Fahrzeug-Aussehen (alle Fahrzeuge)“** mit zwölf
   Kacheln (nur im Reiter 2D): Plakette (das gezeichnete Symbol), **Symbol** (seit v0.9.792, siehe unten) oder fotorealistisch, Bleistift & Aquarell, Comic,
   Piktogramm, Kupferstich, Neon, Pixel-Art, Blaupause, Papier, Knete. Diese Bilder sind von oben
   gezeichnet, liegen flach auf der Karte und drehen sich mit der Fahrtrichtung — auch auf geplanten
-  Etappen. **Symbole je Bewegungsart (seit v0.9.792):** 21 schlichte Symbole von oben — Auto, Motorrad, Wohnmobil, Bus,
-  Fahrrad, Mountainbike, Wanderer, Läufer, Reiter, Ski, Zug, Boot, Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber,
+  Etappen. **Symbole je Bewegungsart (seit v0.9.792):** 22 schlichte Symbole von oben — Auto, Motorrad, Wohnmobil, Bus,
+  Fahrrad, Mountainbike, Wanderer, Läufer, Reiter, Ski, Rentierschlitten (seit v0.9.883), Zug, Boot, Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber,
   Drohne, Gleitschirm, Heißluftballon. Sie liegen flach auf der Karte und drehen sich mit dem Weg. **3D-Modell (neu, Reiter 3D):** dieselben
-  21 Arten als echte 3D-Fahrzeuge, die auf der Karte stehen, mit der Kamera mitdrehen und sich am Hang neigen; Wanderer,
+  22 Arten als echte 3D-Fahrzeuge, die auf der Karte stehen, mit der Kamera mitdrehen und sich am Hang neigen; Wanderer,
   Läufer, Radfahrer, Reiter, Paddler und Räder bewegen sich mit der gefahrenen Strecke; steht der Punkt (Fotostopp, Ende),
   gehen die Figuren in eine Ruhepose — der Wanderer steht gerade, die Pedale stehen waagrecht, das Paddel ruht. Rotor des
   Hubschraubers, die Rotoren der Drohne und die Brennerflamme des Ballons laufen auch im Stand weiter. **Bewegungstempo (3D-Modelle)** im Track-Editor
@@ -455,7 +455,11 @@ und darunter ihre Bedienung:
   SUV, Sportwagen, Cabrio (mit Fahrer), Pick-up, Kleinbus, Geländewagen. Bei der **Drohne** (seit 10.11.2026) heißt dieselbe
   Zeile **„Drohnen-Form“** mit sechs Bauformen: Faltdrohne (Klapparme), Mini mit Schutzkäfig, FPV mit Ringen um die
   Rotoren, FPV-Racer, 360°-Drohne (je eine Linse oben und unten) und Profi-Kameradrohne. Beim **Wohnmobil** (seit v0.9.872)
-  heißt sie **„Wohnmobil-Form“**: Alkoven, Kastenwagen mit Hochdach oder (seit v0.9.875) ein kantiger Bus im T3-Stil mit Aufstelldach. Gefärbt
+  heißt sie **„Wohnmobil-Form“**: Alkoven, Kastenwagen mit Hochdach oder (seit v0.9.875) ein kantiger Bus im T3-Stil mit Aufstelldach. Zu Weihnachten
+  (seit v0.9.883) gibt es zwei Neue: den **Rentierschlitten** als eigene Laufpunkt-Form (Kachel in 2D als Symbol und in 3D
+  als Modell: ein Rentier im Schritt, der Weihnachtsmann an den Zügeln, Sack und Geschenke hinten) und beim **Wanderer**
+  die Zeile **„Wanderer-Figur“** mit dem **Weihnachtsmann** (roter Mantel, Sack über der Schulter). Der Mantel bleibt
+  rot; deine Farben stecken im Schlitten, in den Kufen und in den Geschenken. Gefärbt
   werden sie wie die Symbole (Linienfarbe oder feste Farben). Auch in der Luft und auf der 3D-Röhre (Kopf „Wie der
   Laufpunkt“). Braucht die freien Karten — mit Mapbox und bei weiteren Touren steht das Symbol. Darunter wählst du die
   **Farbe der Symbole** (gilt für alle): **Linienfarbe** färbt das Symbol in der Farbe der Tour mit passendem Akzent,
@@ -1616,9 +1620,9 @@ und dem Anfang der Tour danach belegt. Die Etappe bekommt eine eigene Zeile (�
 läuft wie jede Tour; der Laufpunkt zeigt das Fahrzeug des gerade laufenden Abschnitts. Die Etappe gehört zum Projekt
 (sie reist auch im `.rzproj` mit) und hat keine Uhrzeit.
 
-**Verkehrsmittel.** Ganz oben im Editor steht die Leiste **„Unterwegs mit“** mit 21 Symbolen (seit v0.9.792, Drohne seit 10.11.2026): Auto,
-Motorrad, Wohnmobil, Bus, Fahrrad, Mountainbike, Wanderer, Läufer, Reiter folgen der Straße bzw. dem Weg; Ski, Zug, Boot,
-Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber, Drohne, Gleitschirm und Heißluftballon fahren einen Bogen (Ski mit Höhen
+**Verkehrsmittel.** Ganz oben im Editor steht die Leiste **„Unterwegs mit“** mit 22 Symbolen (seit v0.9.792, Drohne seit 10.11.2026, Rentierschlitten seit v0.9.883): Auto,
+Motorrad, Wohnmobil, Bus, Fahrrad, Mountainbike, Wanderer, Läufer, Reiter folgen der Straße bzw. dem Weg; Ski, Rentierschlitten, Zug, Boot,
+Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber, Drohne, Gleitschirm und Heißluftballon fahren einen Bogen (Ski und Schlitten mit Höhen
 aus dem Gelände, Wasser und Luft flach). Ein Klick gilt für alle Abschnitte — oder, wenn ein Punkt ausgewählt ist, ab
 diesem Punkt. Einzelne Abschnitte stellst du in der Liste zwischen zwei Stationen um; dort schaltest du auch „Straße“
 (bei den Bogen-Arten „Bogen“) aus, dann wird der Abschnitt eine freie Kurve. Die kleine Leiste am ausgewählten Punkt bleibt immer in der
@@ -4509,7 +4513,7 @@ Ja, in zwei Stufen:
 ### Mein 4K-Video flimmert leicht („wie falsche Belichtungszeit")
 Das war ein bekanntes Thema bis v0.9.286 und ist jetzt behoben (Kachel-Überblendung abgeschaltet + Supersampling + ein leichter Karten-Weichzeichner gegen das Textur-Flimmern). Falls du noch ein altes Video hast: einfach mit der aktuellen Version neu rendern.
 
-Die Stärke steuerst du über den Regler **„Karte glätten"** in den **Video-Einstellungen** (Animator). Standard ist ein dezenter Wert, der das Flimmern nimmt, ohne die Karte matschig zu machen. Wenn dir die Karte zu weich ist → Regler runter (0 = aus, schärfste Karte). Wenn noch Flimmern da ist → Regler hoch. Wirkt nur bei 4K-Renders; Statistik, Zahlen und die Track-Linie bleiben immer scharf.
+Die Stärke steuerst du über den Regler **„Karte glätten"** in den **Video-Einstellungen** (Animator). Standard ist ein dezenter Wert, der das Flimmern nimmt, ohne die Karte matschig zu machen. Wenn dir die Karte zu weich ist → Regler runter (0 = aus, schärfste Karte). Wenn noch Flimmern da ist → Regler hoch. Wirkt nur bei 4K-Renders und **seit v0.9.882 nur bei Luftbild-Karten** (Satellit kostenlos, MapTiler- und Mapbox-Satellit); OpenStreetMap, OpenTopoMap und alle anderen Karten bleiben immer scharf. Statistik, Zahlen und die Track-Linie bleiben ohnehin scharf.
 
 ### Mein Video wirkt weicher oder blasser als die Vorschau – was tun?
 Die Antwort zuerst: Nimm die aktuelle Version, vergleiche bei 100 %, und exportiere in SDR, wenn du kein HDR-Projekt hast.

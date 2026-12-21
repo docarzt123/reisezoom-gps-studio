@@ -35,6 +35,13 @@
     for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.rolle.push(rolle); }
   };
   Teile.prototype.viereck = function (a, b, c, d, rolle, mitte) { this.dreieck(a, b, c, rolle, mitte); this.dreieck(a, c, d, rolle, mitte); };
+  /** 20.12.2026 (Marc: „muss das alles so krass eckig sein? gerade die Menschen und Pferde“) — Drei- oder Viereck mit einer
+   *  eigenen Normalen je Ecke: runde Körper (Kugel, Rohr, Rumpf) werden weich schattiert statt Fläche für Fläche. */
+  Teile.prototype.eck = function (P, N, rolle) {
+    const put = (i) => { this.pos.push(P[i][0], P[i][1], P[i][2]); this.nor.push(N[i][0], N[i][1], N[i][2]); this.rolle.push(rolle); };
+    put(0); put(1); put(2);
+    if (P.length === 4) { put(0); put(2); put(3); }
+  };
   /** Sechsflächner aus 8 Ecken: unten b0..b3, oben t0..t3 (gleiche Umlaufrichtung) */
   Teile.prototype.quader = function (P, rolle) {
     const m = mittel(P), [b0, b1, b2, b3, t0, t1, t2, t3] = P;
@@ -70,12 +77,23 @@
       return achse === "z" ? [u, v, r.a] : [u, r.a, v];
     }));
     const mitteVon = (r) => achse === "z" ? [r.cx || 0, r.cz || 0, r.a] : [r.cx || 0, r.a, r.cz || 0];
+    // weich schattiert: Normale je Ecke = Mittel der Flächen rundherum
+    const F = [];
     for (let k = 0; k + 1 < ringe.length; k++) {
-      const m = mittel([mitteVon(ringe[k]), mitteVon(ringe[k + 1])]);
+      const m = mittel([mitteVon(ringe[k]), mitteVon(ringe[k + 1])]); F.push([]);
       for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, w = (i + 0.5) / n * 2 * PI;
-        this.viereck(P[k][i], P[k][j], P[k + 1][j], P[k + 1][i], rolleFn(w, (ringe[k].a + ringe[k + 1].a) / 2), m);
+        const j = (i + 1) % n, q = [P[k][i], P[k][j], P[k + 1][j], P[k + 1][i]];
+        let f = kreuz(sub(q[2], q[0]), sub(q[3], q[1])); const aus = sub(mittel(q), m);
+        if (f[0] * aus[0] + f[1] * aus[1] + f[2] * aus[2] < 0) f = f.map((x) => -x);
+        F[k].push(norm(f));
       }
+    }
+    const NV = (k, i) => { const v = [0, 0, 0];
+      for (const kk of [k - 1, k]) if (kk >= 0 && kk < F.length) for (const ii of [(i + n - 1) % n, i]) for (let q = 0; q < 3; q++) v[q] += F[kk][ii][q];
+      return norm(v); };
+    for (let k = 0; k + 1 < ringe.length; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, w = (i + 0.5) / n * 2 * PI;
+      this.eck([P[k][i], P[k][j], P[k + 1][j], P[k + 1][i]], [NV(k, i), NV(k, j), NV(k + 1, j), NV(k + 1, i)], rolleFn(w, (ringe[k].a + ringe[k + 1].a) / 2));
     }
     for (const k of [0, ringe.length - 1]) {
       const r = ringe[k]; if (r.rx < 1e-3 && r.rz < 1e-3) continue;
@@ -84,6 +102,34 @@
       for (let i = 0; i < n; i++) this.dreieck(c, P[k][i], P[k][(i + 1) % n], kappeRolle || rolleFn(PI / 2, r.a), innen);
     }
   };
+  /** Schlauch entlang von Punkten K = [[p, rx, ry]] (ry fehlt = rund): eine durchgehende, weich schattierte Haut mit `n`
+   *  Seiten, Enden geschlossen. rx liegt in Richtung `quer`, ry senkrecht dazu. Für Rumpf, Arme, Beine, Tierleiber —
+   *  ohne die Stufen und Knicke aneinandergesetzter Rohre (20.12.2026, Marc: „muss das alles so krass eckig sein?“). */
+  Teile.prototype.schlauch = function (K, rolle, n = 10, quer = [1, 0, 0]) {
+    const sk = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], L = K.length, ges = norm(sub(K[L - 1][0], K[0][0]));
+    const q0 = Math.abs(sk(ges, quer)) > 0.8 ? [quer[1], quer[2], quer[0]] : quer;
+    let uAlt = null;
+    const P = K.map(([c, rx, ry], k) => {
+      const tg = norm(sub(K[Math.min(L - 1, k + 1)][0], K[Math.max(0, k - 1)][0])), d = sk(q0, tg);
+      let u = [q0[0] - tg[0] * d, q0[1] - tg[1] * d, q0[2] - tg[2] * d];
+      u = (Math.hypot(u[0], u[1], u[2]) < 0.2 && uAlt) ? uAlt : norm(u); uAlt = u;
+      const w = kreuz(tg, u), r2 = ry == null ? rx : ry;
+      return Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, x = Math.cos(a) * rx, y = Math.sin(a) * r2;
+        return [c[0] + u[0] * x + w[0] * y, c[1] + u[1] * x + w[1] * y, c[2] + u[2] * x + w[2] * y]; });
+    });
+    const F = [];
+    for (let k = 0; k + 1 < L; k++) { const m = mittel([K[k][0], K[k + 1][0]]); F.push([]);
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, e = [P[k][i], P[k][j], P[k + 1][j], P[k + 1][i]];
+        let f = kreuz(sub(e[2], e[0]), sub(e[3], e[1])); if (sk(f, sub(mittel(e), m)) < 0) f = f.map((x) => -x);
+        F[k].push(norm(f)); } }
+    const NV = (k, i) => { const v = [0, 0, 0];
+      for (const kk of [k - 1, k]) if (kk >= 0 && kk < F.length) for (const ii of [(i + n - 1) % n, i]) for (let q = 0; q < 3; q++) v[q] += F[kk][ii][q];
+      return norm(v); };
+    for (let k = 0; k + 1 < L; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+      this.eck([P[k][i], P[k][j], P[k + 1][j], P[k + 1][i]], [NV(k, i), NV(k, j), NV(k + 1, j), NV(k + 1, i)], rolle); }
+    for (const [k, nach] of [[0, 1], [L - 1, L - 2]]) { const ax = norm(sub(K[k][0], K[nach][0]));
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.eck([K[k][0], P[k][i], P[k][j]], [ax, NV(k, i), NV(k, j)], rolle); } }
+  };
   /** Rohr von a nach b (Radius r, am Ende r2) mit Deckeln */
   Teile.prototype.rohr = function (a, b, r, rolle, n = 8, r2) {
     const d = norm(sub(b, a)), hilf = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
@@ -91,17 +137,23 @@
     const ring = (p, rad) => Array.from({ length: n }, (_, i) => { const w = i / n * 2 * PI, c = Math.cos(w) * rad, s = Math.sin(w) * rad;
       return [p[0] + u[0] * c + v[0] * s, p[1] + u[1] * c + v[1] * s, p[2] + u[2] * c + v[2] * s]; });
     const A = ring(a, r), B = ring(b, rr), m = mittel([a, b]);
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.viereck(A[i], A[j], B[j], B[i], rolle, m); }
+    // ab sechs Seiten rund gemeint → weich schattiert (Normale radial, bei einem Kegel mitgeneigt); Vierkant bleibt kantig
+    const steig = (r - rr) / (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1);
+    const nr = (i) => { const w = i / n * 2 * PI, c = Math.cos(w), s = Math.sin(w); return norm([u[0] * c + v[0] * s + d[0] * steig, u[1] * c + v[1] * s + d[1] * steig, u[2] * c + v[2] * s + d[2] * steig]); };
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+      if (n >= 6) this.eck([A[i], A[j], B[j], B[i]], [nr(i), nr(j), nr(j), nr(i)], rolle); else this.viereck(A[i], A[j], B[j], B[i], rolle, m); }
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.dreieck(a, A[i], A[j], rolle, m); this.dreieck(b, B[j], B[i], rolle, m); }
   };
   /** Kugel / Ellipsoid um c mit Halbachsen s = [sx, sy, sz] */
   Teile.prototype.kugel = function (c, s, rolle, nb = 6, nl = 10, rolleFn) {
     const p = (i, j) => { const th = i / nb * PI - PI / 2, ph = j / nl * 2 * PI; return [c[0] + Math.cos(th) * Math.cos(ph) * s[0], c[1] + Math.cos(th) * Math.sin(ph) * s[1], c[2] + Math.sin(th) * s[2]]; };
+    const nv = (q) => norm([(q[0] - c[0]) / (s[0] * s[0]), (q[1] - c[1]) / (s[1] * s[1]), (q[2] - c[2]) / (s[2] * s[2])]);   // weich: Normale des Ellipsoids
+    const e = (...Q) => this.eck(Q, Q.map(nv), this._r);
     for (let i = 0; i < nb; i++) for (let j = 0; j < nl; j++) {
-      const r = rolleFn ? rolleFn(i, j) : rolle;
-      if (i === 0) this.dreieck(p(0, 0), p(1, j + 1), p(1, j), r, c);
-      else if (i === nb - 1) this.dreieck(p(i, j), p(i, j + 1), p(nb, 0), r, c);
-      else this.viereck(p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), r, c);
+      this._r = rolleFn ? rolleFn(i, j) : rolle;
+      if (i === 0) e(p(0, 0), p(1, j + 1), p(1, j));
+      else if (i === nb - 1) e(p(i, j), p(i, j + 1), p(nb, 0));
+      else e(p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j));
     }
   };
   /** Rad eines Autos/Motorrads: Reifen, Felge, 5 Speichen (drehen mit `dreh` Bogenmaß), Nabe */
@@ -159,7 +211,8 @@
     return [k, [start[0] + d[0] * dist, start[1] + d[1] * dist, start[2] + d[2] * dist]];
   };
   /** o = {x, y, boden (Sohle auf dieser Höhe) | sitz (Hüfthöhe), neig, beine [{h, k, seit} | {ziel}], arme [{h, e, seit} | {ziel}],
-   *       kleid, hose, schuhe, kopf: "haar" | "helm" | "muetze" | "kappe", helm (Rolle), rucksack (Rolle)} → Gelenke */
+   *       kleid, hose, schuhe, kopf: "haar" | "helm" | "muetze" | "kappe" | "weihnacht" (rote Zipfelmütze, weißer Bart), helm (Rolle),
+   *       rucksack (Rolle), dick (Leibesfülle, 1 = normal), guertel (Rolle), saum (Rolle, Fellrand der Jacke), handschuh (Rolle)} → Gelenke */
   Teile.prototype.mensch = function (o) {
     const ne = (o.neig || 0) * PI / 180, R = (v) => [v[0], v[1] * Math.cos(ne) + v[2] * Math.sin(ne), -v[1] * Math.sin(ne) + v[2] * Math.cos(ne)];
     const plus = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -177,31 +230,49 @@
     let dz = 0;
     if (o.sitz == null) dz = (o.boden || 0) + 0.045 - Math.min(...beine.map((b) => b[2][2]));
     const v = (p) => [p[0], p[1], p[2] + dz];
-    const kl = o.kleid || "farbe", ho = o.hose || "dunkel";
-    this.kugel(v(hip), [0.165, 0.11, 0.1], ho, 4, 10);                                            // Becken
-    this.rohr(v(plus(hip, R([0, 0, 0.04]))), v(plus(hip, R([0, 0, 0.24]))), 0.15, kl, 10, 0.16);    // Bauch
-    this.rohr(v(plus(hip, R([0, 0, 0.24]))), v(chest), 0.16, kl, 10, 0.19);                         // Brust
-    this.rohr(v(chest), v(nack), 0.19, kl, 10, 0.1);                                               // Schultern
-    this.kugel(v(plus(chest, R([0, 0, 0.02]))), [0.21, 0.12, 0.08], kl, 4, 10);                     // Schulterpartie
-    this.rohr(v(nack), v(plus(hip, R([0, 0, 0.63]))), 0.048, "haut", 6);                           // Hals
-    this.kugel(v(kopf), [0.098, 0.108, 0.122], "haut", 6, 12);                                      // Kopf
+    const kl = o.kleid || "farbe", ho = o.hose || "dunkel", di = o.dick || 1;
+    // 20.12.2026 (Marc: „muss das alles so krass eckig sein? gerade die Menschen“) — Rumpf als eine Haut (breiter als
+    // tief, Taille, Schultern, Halsansatz), Arme und Beine je ein Schlauch über das Gelenk; vorher aneinandergesetzte Rohre
+    const tb = di * (1 + (di - 1) * 0.9), T = (h, rx, ry) => [v(plus(hip, R([0, 0, h]))), rx, ry];   // tb: Bauchtiefe (Leibesfülle)
+    this.kugel(v(hip), [0.168 * di, 0.118 * di, 0.105], ho, 5, 12);                               // Becken
+    this.schlauch([T(0.0, 0.15 * di, 0.1 * tb), T(0.06, 0.158 * di, 0.108 * tb), T(0.15, 0.15 * di, 0.106 * tb), T(0.27, 0.168 * (1 + (di - 1) * 0.6), 0.112 * (1 + (di - 1) * 0.7)),
+                   T(0.38, 0.196, 0.12 * (1 + (di - 1) * 0.3)), T(0.455, 0.208, 0.108), T(0.505, 0.16, 0.09), T(0.55, 0.06, 0.056)], kl, 12);
+    if (o.guertel) {   // Gürtel mit Schnalle
+      this.schlauch([T(0.095, 0.154 * di + 0.014, 0.107 * tb + 0.014), T(0.165, 0.152 * di + 0.014, 0.107 * tb + 0.014)], o.guertel, 12);
+      this.kasten(hip[0] - 0.05, hip[0] + 0.05, hip[1] + 0.107 * tb, hip[1] + 0.107 * tb + 0.034, hip[2] + dz + 0.085, hip[2] + dz + 0.175, "gold");
+    }
+    if (o.saum) this.schlauch([T(-0.085, 0.16 * di + 0.03, 0.105 * tb + 0.03), T(-0.03, 0.165 * di + 0.035, 0.108 * tb + 0.035), T(0.02, 0.16 * di + 0.03, 0.108 * tb + 0.03)], o.saum, 12);   // Fellrand der Jacke
+    this.rohr(v(nack), v(plus(hip, R([0, 0, 0.63]))), 0.05, "haut", 8);                            // Hals
+    this.kugel(v(kopf), [0.098, 0.108, 0.122], "haut", 8, 14);                                      // Kopf
     for (const s of [1, -1]) this.kugel(v(plus(kopf, R([s * 0.035, 0.1, 0.02]))), [0.012, 0.008, 0.014], "dunkel", 3, 5);   // Augen
     this.kugel(v(plus(kopf, R([0, 0.108, -0.01]))), [0.014, 0.02, 0.022], "haut", 3, 5);           // Nase
     const k = o.kopf || "haar";
     if (k === "helm") { this.kugel(v(plus(kopf, R([0, -0.01, 0.04]))), [0.118, 0.13, 0.1], o.helm || "farbe2", 5, 12); }
     else if (k === "muetze") { this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.106, 0.114, 0.09], o.helm || "farbe2", 4, 12); this.kugel(v(plus(kopf, R([0, 0, 0.14]))), [0.03, 0.03, 0.03], o.helm || "farbe2", 3, 6); }
+    else if (k === "weihnacht") {   // 20.12.2026 — rote Zipfelmütze mit Fellrand und Bommel, weißer Bart
+      this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.106, 0.114, 0.095], "rot", 4, 12);
+      this.rohr(v(plus(kopf, R([0, -0.004, 0.04]))), v(plus(kopf, R([0, -0.004, 0.085]))), 0.116, "weiss", 12);
+      const z1 = plus(kopf, R([0, -0.11, 0.2])), z2 = plus(kopf, R([0, -0.2, 0.1]));
+      this.rohr(v(plus(kopf, R([0, -0.01, 0.1]))), v(z1), 0.08, "rot", 8, 0.045); this.rohr(v(z1), v(z2), 0.045, "rot", 6, 0.025);
+      this.kugel(v(plus(z2, [0, -0.01, -0.03])), [0.045, 0.045, 0.045], "weiss", 4, 8);
+      this.kugel(v(plus(kopf, R([0, 0.07, -0.095]))), [0.088, 0.062, 0.105], "weiss", 4, 10);      // Bart
+      for (const s of [1, -1]) this.kugel(v(plus(kopf, R([s * 0.03, 0.105, -0.045]))), [0.036, 0.022, 0.018], "weiss", 3, 6);   // Schnurrbart
+    }
     else if (k === "kappe") { this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.104, 0.112, 0.085], o.helm || "farbe2", 4, 12); this.blatt(v(plus(kopf, R([0, 0.12, 0.06]))), [0, 1, 0], 0.09, 0.15, 0.012, o.helm || "farbe2", [1, 0, 0]); }
     else { this.kugel(v(plus(kopf, R([0, -0.018, 0.04]))), [0.104, 0.112, 0.1], "haar", 4, 12); }
+    const zw = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
     for (const [st, kn, fu] of beine) {
-      this.kugel(v(kn), [0.06, 0.06, 0.06], ho, 3, 6);
-      this.rohr(v(st), v(kn), 0.078, ho, 8, 0.062); this.rohr(v(kn), v(fu), 0.06, ho, 8, 0.048);
+      this.schlauch([[v(st), 0.088], [v(zw(st, kn, 0.4)), 0.084], [v(zw(st, kn, 0.85)), 0.066], [v(kn), 0.062], [v(zw(kn, fu, 0.3)), 0.064], [v(zw(kn, fu, 0.75)), 0.05], [v(fu), 0.045]], ho, 10);
       const vor = norm([0, 1, 0]);   // Schuh zeigt nach vorn
-      this.kugel(v([fu[0], fu[1] + vor[1] * 0.05, fu[2] - 0.012]), [0.052, 0.115, 0.042], o.schuhe || "schuhe", 3, 8);
+      this.kugel(v([fu[0], fu[1] + vor[1] * 0.05, fu[2] - 0.012]), [0.052, 0.115, 0.042], o.schuhe || "schuhe", 4, 10);
     }
     for (const [st, el, ha] of arme) {
-      this.kugel(v(st), [0.06, 0.06, 0.06], kl, 3, 6);
-      this.rohr(v(st), v(el), 0.054, kl, 7, 0.047); this.rohr(v(el), v(ha), 0.046, o.aermel === false ? "haut" : kl, 7, 0.038);
-      this.kugel(v(ha), [0.042, 0.042, 0.05], "haut", 3, 6);
+      this.kugel(v(st), [0.058, 0.06, 0.056], kl, 4, 8);
+      if (o.aermel === false) {   // kurze Ärmel: Unterarm in Hautfarbe
+        this.schlauch([[v(st), 0.058], [v(zw(st, el, 0.5)), 0.054], [v(el), 0.047]], kl, 8);
+        this.schlauch([[v(el), 0.045], [v(zw(el, ha, 0.4)), 0.044], [v(ha), 0.036]], "haut", 8);
+      } else this.schlauch([[v(st), 0.058], [v(zw(st, el, 0.5)), 0.054], [v(el), 0.047], [v(zw(el, ha, 0.4)), 0.045], [v(ha), 0.037]], kl, 8);
+      this.kugel(v(ha), [0.042, 0.042, 0.05], o.handschuh || "haut", 4, 8);
     }
     if (o.rucksack) {
       const rk = plus(hip, R([0, -0.2, 0.3]));
@@ -228,7 +299,7 @@
   const M = {};
   const LUFT = new Set(["flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"]);
   /** Dauer eines Bewegungszyklus in Sekunden Fahrt (in der App: Videosekunden, in denen sich der Laufpunkt bewegt). Fehlt = keine Bewegung. */
-  const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, kajak: 1.5, sup: 2.2,
+  const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, schlitten: 1.3, wanderer_weihnachtsmann: 1.15, kajak: 1.5, sup: 2.2,
                    motorrad: 0.4, auto: 0.45, auto_klein: 0.45, auto_limousine: 0.45, auto_suv: 0.45, auto_sport: 0.45, auto_cabrio: 0.45, auto_pickup: 0.45, auto_van: 0.45, auto_gelaende: 0.45,
                    wohnmobil: 0.6, wohnmobil_kasten: 0.55, wohnmobil_t3: 0.5, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
   M.flugzeug = (t) => {   // Mittelstreckenjet ~ 37 m, Spannweite 34 m
@@ -261,17 +332,14 @@
   };
 
 
-  M.auto = (t, p) => {   // Kombi ~ 4,4 m (die Form, die Marc „für den Anfang“ abgenickt hat); Räder drehen
-    const s = 4.4, dr = -p * 2 * PI;
-    t.kasten(-0.22 * s, 0.22 * s, -0.5 * s, 0.48 * s, 0.07 * s, 0.25 * s, "farbe");
-    t.quader([[-0.2 * s, -0.3 * s, 0.25 * s], [0.2 * s, -0.3 * s, 0.25 * s], [0.2 * s, 0.2 * s, 0.25 * s], [-0.2 * s, 0.2 * s, 0.25 * s],
-              [-0.18 * s, -0.3 * s, 0.43 * s], [0.18 * s, -0.3 * s, 0.43 * s], [0.17 * s, 0.2 * s, 0.4 * s], [-0.17 * s, 0.2 * s, 0.4 * s]], "glas");
-    t.kasten(-0.165 * s, 0.165 * s, -0.27 * s, 0.1 * s, 0.38 * s, 0.465 * s, "farbe2");
+  M.auto = (t, p) => {   // Kombi ~ 4,45 m, langes Dach bis ans Heck, Dachreling; Räder drehen
+    // 20.12.2026 — aus dem Bausatz der Varianten (vorher: Kasten mit senkrechter Frontscheibe, „für den Anfang“)
+    wagen(t, p, { b: 0.9, unten: [[-2.22, 0.24], [2.22, 0.24], [2.22, 0.62], [2.1, 0.78], [1.0, 0.88], [-2.17, 0.92], [-2.22, 0.84]],
+      haus: [-2.14, 1.05, 0.87, -1.98, 0.22, 1.47, 0.86, 0.74], raeder: [-1.38, 1.38], r: 0.32, rb: 0.21,
+      licht: [0.48, 0.6], rueck: [0.64, 0.82], spiegel: [0.92, 0.9] });
     for (const sx of [1, -1]) {
-      for (const y of [0.31, -0.32]) t.rad(0.235 * sx * s, y * s, 0.1 * s, 0.1 * s, 0.07 * s, "grau", dr);
-      t.kasten((0.11 * sx - 0.05) * s, (0.11 * sx + 0.05) * s, 0.48 * s, 0.495 * s, 0.17 * s, 0.21 * s, "licht");
-      t.kasten((0.15 * sx - 0.04) * s, (0.15 * sx + 0.04) * s, -0.505 * s, -0.495 * s, 0.18 * s, 0.22 * s, "rot");
-      t.kasten(0.2 * sx * s - 0.03, 0.2 * sx * s + 0.03, 0.17 * s, 0.2 * s, 0.33 * s, 0.37 * s, "farbe2");   // Außenspiegel
+      t.rohr([0.6 * sx, -1.85, 1.57], [0.6 * sx, 0.05, 1.57], 0.022, "grau", 5);                   // Dachreling
+      for (const y of [-1.8, 0]) t.rohr([0.6 * sx, y, 1.49], [0.6 * sx, y, 1.57], 0.018, "grau", 4);
     }
   };
 
@@ -280,6 +348,15 @@
   // Flimmer-Regel), Räder, Lichter, Spiegel. Keine echten Marken/Modelle nachgebaut, nur Fahrzeugklassen.
   /** o = {b (halbe Breite), unten [[y, z]] (Seitenprofil), haus [yh0, yv0, z0, yh1, yv1, z1, bu, bo] | null, dach (Rolle) | null,
    *       raeder [y …], r, rb, licht [z0, z1] (vorn, senkrechte Stirn), rueck [z0, z1] (hinten), spiegel [y, z] | null} */
+  /** Radlauf: Bogen aus sechs Stücken über dem Rad (sx Seite, b halbe Wagenbreite, y/r/rb Rad) */
+  const radlauf = (t, sx, b, y, r, rb, rolle, dick) => {
+    const x0 = sx * (b - 0.03), x1 = sx * (b + 0.62 * rb + 0.014), ri = r + 0.035, ra = r + (dick || 0.105), n = 6;
+    for (let i = 0; i < n; i++) {
+      const a0 = (6 + 168 * i / n) * PI / 180, a1 = (6 + 168 * (i + 1) / n) * PI / 180;
+      const q = (x, rad, a) => [x, y + Math.cos(a) * rad, r + Math.sin(a) * rad];
+      t.quader([q(x0, ri, a0), q(x1, ri, a0), q(x1, ri, a1), q(x0, ri, a1), q(x0, ra, a0), q(x1, ra, a0), q(x1, ra, a1), q(x0, ra, a1)], rolle);
+    }
+  };
   const wagen = (t, p, o) => {
     const dr = -p * 2 * PI, b = o.b, ys = o.unten.map((q) => q[0]), vorn = Math.max(...ys), hinten = Math.min(...ys);
     t.profil(o.unten, -b, b, o.koerper || "farbe");
@@ -288,12 +365,43 @@
       t.quader([[-bu, yh0, z0], [bu, yh0, z0], [bu, yv0, z0], [-bu, yv0, z0], [-bo, yh1, z1], [bo, yh1, z1], [bo, yv1, z1], [-bo, yv1, z1]], "glas");
       if (o.dach !== null) t.kasten(-bo - 0.02, bo + 0.02, yh1 - 0.02, yv1 + 0.02, z1 - 0.035, z1 + 0.03, o.dach || "farbe2");
     }
+    const lb = Math.min(0.2, b * 0.24), lx = b - 0.1 - lb / 2, zu = Math.min(...o.unten.map((q) => q[1]));
     for (const sx of [1, -1]) {
-      for (const y of o.raeder) t.rad(sx * (b + o.rb * 0.12), y, o.r, o.r, o.rb, "grau", dr);
-      const lb = Math.min(0.2, b * 0.24), lx = b - 0.1 - lb / 2;
+      for (const y of o.raeder) { t.rad(sx * (b + o.rb * 0.12), y, o.r, o.r, o.rb, "grau", dr); radlauf(t, sx, b, y, o.r, o.rb, o.lauf || "farbe", o.laufDick); }
       t.kasten(sx * lx - lb / 2, sx * lx + lb / 2, vorn - 0.04, vorn + 0.015, o.licht[0], o.licht[1], "licht");
       t.kasten(sx * lx - lb / 2, sx * lx + lb / 2, hinten - 0.015, hinten + 0.04, o.rueck[0], o.rueck[1], "rot");
+      t.kasten(sx * (lx + lb / 2 - 0.05), sx * (b + 0.008), hinten + 0.02, hinten + 0.1, o.rueck[0], o.rueck[1], "rot");   // Rückleuchte greift um die Ecke
       if (o.spiegel) t.kasten(sx * (b + 0.01), sx * (b + 0.13), o.spiegel[0] - 0.06, o.spiegel[0] + 0.06, o.spiegel[1], o.spiegel[1] + 0.1, "farbe2");
+    }
+    // 20.12.2026 (Marc: „gehe generell alle Modelle nochmal durch, dass die schick sind“) — Feinheiten für alle Wagen:
+    // Stoßstangen mit Kennzeichen, Kühlergrill, Schweller, Säulen am Glashaus, Türfugen und Griffe
+    const zs = Math.min(o.licht[0] - 0.03, zu + 0.2);
+    t.kasten(-(b + 0.022), b + 0.022, vorn - 0.14, vorn + 0.07, zu + 0.03, zs, "dunkel");                   // Stoßstange vorn
+    t.kasten(-(b + 0.022), b + 0.022, hinten - 0.07, hinten + 0.14, zu + 0.03, Math.min(o.rueck[0] - 0.03, zu + 0.2), "dunkel");
+    t.kasten(-0.24, 0.24, vorn + 0.07, vorn + 0.084, zu + 0.05, Math.min(zs - 0.01, zu + 0.16), "weiss");   // Kennzeichen
+    t.kasten(-0.24, 0.24, hinten - 0.084, hinten - 0.07, zu + 0.05, Math.min(zs - 0.01, zu + 0.16), "weiss");
+    t.kasten(-(lx - lb / 2 - 0.03), lx - lb / 2 - 0.03, vorn - 0.03, vorn + 0.011, o.licht[0] + 0.01, o.licht[1] - 0.01, "dunkel");   // Grill
+    const rv = Math.max(...o.raeder), rh = Math.min(...o.raeder), bog = o.r + 0.13;
+    for (const sx of [1, -1]) t.kasten(sx * (b - 0.02), sx * (b + 0.009), rh + bog, rv - bog, zu - 0.005, zu + 0.075, "dunkel");   // Schweller
+    if (o.haus) {
+      const [yh0, yv0, z0, yh1, yv1, z1, bu, bo] = o.haus;
+      const saeule = (sx, yb, yt, w) => t.quader([
+        [sx * (bu - 0.03), yb, z0], [sx * (bu + 0.013), yb, z0], [sx * (bu + 0.013), yb + w, z0], [sx * (bu - 0.03), yb + w, z0],
+        [sx * (bo - 0.03), yt, z1], [sx * (bo + 0.013), yt, z1], [sx * (bo + 0.013), yt + w, z1], [sx * (bo - 0.03), yt + w, z1]], o.saeule || "farbe");
+      const lang = yv1 - yh1, mitte = lang > 2.1 ? [1 / 3, 2 / 3] : [0.48];
+      for (const sx of [1, -1]) {
+        saeule(sx, yv0 - 0.1, yv1 - 0.1, 0.1);                                                              // A-Säule
+        saeule(sx, yh0, yh1, 0.13);                                                                         // hinterste Säule
+        for (const u of mitte) {
+          const ym = yh1 + lang * u;
+          if (ym > yh0 + 0.2 && ym < yv0 - 0.25) {
+            saeule(sx, ym - 0.045, ym - 0.045, 0.09);
+            t.kasten(sx * (b - 0.02), sx * (b + 0.007), ym - 0.008, ym + 0.008, zu + 0.09, z0 - 0.03, "dunkel");   // Türfuge
+            t.kasten(sx * (b - 0.02), sx * (b + 0.016), ym + 0.07, ym + 0.2, z0 - 0.16, z0 - 0.125, "grau");       // Türgriff
+          }
+        }
+        if (yv0 - 0.02 < rv - bog) t.kasten(sx * (b - 0.02), sx * (b + 0.007), yv0 - 0.03, yv0 - 0.014, zu + 0.09, z0 - 0.03, "dunkel");
+      }
     }
   };
   M.auto_klein = (t, p) => wagen(t, p, {   // Kleinwagen ~ 3,8 m, kurze Haube, hohes Heck
@@ -307,7 +415,7 @@
   M.auto_suv = (t, p) => {   // SUV ~ 4,7 m, hoch, Dachreling, dunkle Beplankung
     wagen(t, p, { b: 0.95, unten: [[-2.35, 0.32], [2.35, 0.32], [2.35, 0.8], [2.2, 0.98], [1.25, 1.05], [-2.3, 1.08], [-2.35, 1.0]],
       haus: [-2.25, 1.22, 1.02, -2.05, 0.2, 1.68, 0.9, 0.8], raeder: [-1.45, 1.45], r: 0.38, rb: 0.26,
-      licht: [0.64, 0.76], rueck: [0.8, 0.96], spiegel: [1.1, 1.08] });
+      licht: [0.64, 0.76], rueck: [0.8, 0.96], spiegel: [1.1, 1.08], lauf: "dunkel" });
     t.kasten(-0.965, 0.965, -2.365, 2.365, 0.3, 0.5, "dunkel");                                     // Beplankung rundum
     for (const sx of [1, -1]) {
       t.rohr([0.62 * sx, -1.95, 1.8], [0.62 * sx, 0.1, 1.8], 0.025, "dunkel", 5);                   // Dachreling
@@ -317,7 +425,7 @@
   M.auto_sport = (t, p) => {   // Sportwagen ~ 4,45 m, flach, lange Haube, Heckflügel
     wagen(t, p, { b: 0.95, unten: [[-2.2, 0.14], [2.22, 0.14], [2.25, 0.4], [2.0, 0.56], [0.5, 0.72], [-1.6, 0.78], [-2.2, 0.75]],
       haus: [-1.7, 0.58, 0.7, -0.75, -0.15, 1.18, 0.85, 0.62], raeder: [-1.35, 1.3], r: 0.34, rb: 0.28,
-      licht: [0.26, 0.36], rueck: [0.52, 0.66], spiegel: [0.45, 0.82] });
+      licht: [0.26, 0.36], rueck: [0.52, 0.66], spiegel: [0.45, 0.82], laufDick: 0.06 });
     t.kasten(-0.82, 0.82, -2.22, -1.95, 0.95, 0.99, "farbe2");                                      // Heckflügel
     for (const sx of [1, -1]) t.kasten(0.5 * sx - 0.03, 0.5 * sx + 0.03, -2.12, -2.04, 0.74, 0.96, "dunkel");
   };
@@ -359,11 +467,10 @@
   M.auto_gelaende = (t, p) => {   // Geländewagen ~ 4,5 m, kantig, Reserverad hinten, Kotflügel-Verbreiterung
     wagen(t, p, { b: 0.95, unten: [[-2.2, 0.42], [2.25, 0.42], [2.25, 1.0], [2.2, 1.12], [-2.2, 1.12]],
       haus: [-2.18, 1.2, 1.08, -2.16, 0.95, 1.9, 0.92, 0.88], raeder: [-1.4, 1.45], r: 0.4, rb: 0.3,
-      licht: [0.82, 0.95], rueck: [0.75, 0.95], spiegel: [1.05, 1.15] });
-    for (const sx of [1, -1]) for (const y of [-1.4, 1.45])
-      t.kasten(sx * 0.9, sx * 1.04, y - 0.52, y + 0.52, 0.86, 0.94, "dunkel");                    // Kotflügel
+      licht: [0.82, 0.95], rueck: [0.75, 0.95], spiegel: [1.05, 1.15], lauf: "dunkel" });
     t.rohr([0, -2.21, 1.05], [0, -2.5, 1.05], 0.38, "reifen", 14); t.rohr([0, -2.49, 1.05], [0, -2.52, 1.05], 0.22, "farbe2", 10);   // Reserverad
-    t.kasten(-1.0, 1.0, 2.25, 2.4, 0.5, 0.62, "dunkel");                                            // Stoßstange
+    for (const sx of [1, -1]) t.rohr([0.45 * sx, 2.3, 0.62], [0.45 * sx, 2.36, 1.0], 0.03, "dunkel", 6);   // Rammschutz
+    t.rohr([-0.45, 2.36, 1.0], [0.45, 2.36, 1.0], 0.03, "dunkel", 6);
     t.kasten(-0.75, 0.75, -1.9, 0.7, 1.98, 2.03, "dunkel");                                         // Dachträger
     for (const sx of [1, -1]) for (const y of [-1.8, 0.6]) t.rohr([0.7 * sx, y, 1.9], [0.7 * sx, y, 1.99], 0.02, "dunkel", 4);
   };
@@ -384,88 +491,206 @@
                arme: [{ ziel: [0.36, 0.45, 1.06] }, { ziel: [-0.36, 0.45, 1.06] }], kleid: "dunkel", hose: "dunkel", kopf: "helm", helm: "farbe2" });
   };
 
+  /** Radkasten an einer glatten Wand: dunkle, oben abgeflachte Öffnung um das Rad (sx Seite, x Wand, y/r Rad, zb Unterkante) */
+  const radkasten = (t, sx, x, y, r, zb) => t.profil([[y - r - 0.14, zb], [y + r + 0.14, zb], [y + r + 0.11, r + 0.3], [y + r * 0.6, 2 * r + 0.12],
+    [y - r * 0.6, 2 * r + 0.12], [y - r - 0.11, r + 0.3]], sx * (x - 0.07), sx * (x + 0.008), "dunkel");
   M.wohnmobil = (t, p) => {   // Alkoven ~ 7 m; Räder drehen
+    // 20.12.2026 (Marc: „alle Modelle … dass die schick sind“): Fahrerhaus mit Motorhaube und schräger Scheibe, Alkoven
+    // mit schräger Nase, Aufbautür, Markise, Radkästen, Schürze, Heckleiter, Rückleuchten, Dachluken und Solarmodul
     const dr = -p * 2 * PI;
-    for (const sx of [1, -1]) for (const y of [-2.3, 2.3]) t.rad(1.05 * sx, y, 0.4, 0.4, 0.26, "grau", dr);
-    const fenster = [[-3.5, -2.6, "weiss"], [-2.6, -1.4, "glas"], [-1.4, 0.2, "weiss"], [0.2, 1.1, "glas"], [1.1, 2.0, "weiss"]];
+    for (const sx of [1, -1]) for (const y of [-2.3, 2.3]) { t.rad(1.05 * sx, y, 0.4, 0.4, 0.26, "grau", dr); radkasten(t, sx, y > 0 ? 1.12 : 1.15, y, 0.4, 0.46); }
     t.kasten(-1.15, 1.15, -3.5, 2.0, 0.45, 1.25, "weiss");
     t.kasten(-1.15, 1.15, -3.5, 2.0, 1.25, 1.38, "farbe"); t.kasten(-1.15, 1.15, -3.5, 2.0, 1.38, 1.5, "farbe2");   // Zierband zweifarbig
-    for (const [a, b, r] of fenster) t.kasten(-1.15, 1.15, a, b, 1.5, 2.25, r);
-    t.kasten(-1.15, 1.15, -3.5, 2.0, 2.25, 3.0, "weiss");
-    t.kasten(-1.12, 1.12, 2.0, 3.45, 0.45, 1.25, "weiss");                                           // Fahrerhaus
-    t.quader([[-1.1, 2.0, 1.25], [1.1, 2.0, 1.25], [1.1, 3.4, 1.25], [-1.1, 3.4, 1.25],
-              [-1.05, 2.0, 2.05], [1.05, 2.0, 2.05], [1.05, 2.55, 2.05], [-1.05, 2.55, 2.05]], "glas");
-    t.kasten(-1.13, 1.13, 2.0, 2.95, 2.15, 2.95, "weiss");                                           // Alkoven
-    for (const sx of [1, -1]) t.kasten(0.75 * sx - 0.15, 0.75 * sx + 0.15, 3.45, 3.48, 0.75, 0.95, "licht");
-    t.kasten(-0.5, 0.5, -1.5, -0.5, 3.0, 3.25, "farbe2");                                            // Dachluke
+    t.kasten(-1.15, 1.15, -3.5, 2.0, 1.5, 2.95, "weiss");
+    t.quader([[-1.15, -3.5, 2.95], [1.15, -3.5, 2.95], [1.15, 2.0, 2.95], [-1.15, 2.0, 2.95],
+              [-1.06, -3.42, 3.03], [1.06, -3.42, 3.03], [1.06, 2.0, 3.03], [-1.06, 2.0, 3.03]], "weiss");          // Dachkante
+    t.kasten(-1.158, 1.158, -3.3, 1.9, 0.4, 0.5, "dunkel");                                           // Schürze
+    // Fahrerhaus: Motorhaube, schräge Scheibe, Türen
+    t.kasten(-1.12, 1.12, 2.0, 2.85, 0.45, 1.25, "weiss");
+    t.quader([[-1.12, 2.85, 0.45], [1.12, 2.85, 0.45], [1.12, 3.45, 0.45], [-1.12, 3.45, 0.45],
+              [-1.12, 2.85, 1.25], [1.12, 2.85, 1.25], [1.08, 3.45, 1.0], [-1.08, 3.45, 1.0]], "weiss");             // Haube
+    t.quader([[-1.08, 2.0, 1.25], [1.08, 2.0, 1.25], [1.08, 2.86, 1.25], [-1.08, 2.86, 1.25],
+              [-1.02, 2.0, 2.12], [1.02, 2.0, 2.12], [1.02, 2.38, 2.12], [-1.02, 2.38, 2.12]], "glas");             // Scheibe + Seitenfenster
+    t.kasten(-1.0, 1.0, 3.3, 3.462, 0.72, 0.98, "dunkel");                                            // Grill
+    t.kasten(-1.14, 1.14, 3.3, 3.55, 0.42, 0.66, "dunkel");                                           // Stoßstange
+    t.kasten(-0.26, 0.26, 3.54, 3.558, 0.47, 0.6, "weiss");                                           // Kennzeichen
+    // Alkoven mit schräger Nase
+    t.quader([[-1.15, 2.0, 2.12], [1.15, 2.0, 2.12], [1.15, 3.1, 2.12], [-1.15, 3.1, 2.12],
+              [-1.15, 2.0, 2.95], [1.15, 2.0, 2.95], [1.15, 2.8, 2.95], [-1.15, 2.8, 2.95]], "weiss");
+    t.quader([[-1.06, 2.0, 2.95], [1.06, 2.0, 2.95], [1.06, 2.8, 2.95], [-1.06, 2.8, 2.95],
+              [-1.0, 2.0, 3.03], [1.0, 2.0, 3.03], [1.0, 2.62, 3.03], [-1.0, 2.62, 3.03]], "weiss");
+    for (const sx of [1, -1]) {
+      t.kasten(sx * 0.62, sx * 0.94, 3.42, 3.47, 0.76, 0.94, "licht");                               // Scheinwerfer
+      t.kasten(sx * 1.14, sx * 1.158, 2.2, 2.75, 2.32, 2.72, "glas");                                // Alkovenfenster
+      t.kasten(sx * 1.14, sx * 1.158, -2.9, -1.5, 1.6, 2.25, "glas");                                // Fenster hinten
+      t.kasten(sx * 1.14, sx * 1.158, sx > 0 ? -0.9 : -0.6, sx > 0 ? -0.1 : 1.2, 1.6, 2.25, "glas");   // Fenster Mitte
+      t.kasten(sx * 1.1, sx * 1.128, 2.84, 2.856, 0.55, 1.22, "dunkel"); t.kasten(sx * 1.1, sx * 1.128, 2.04, 2.056, 0.55, 2.05, "dunkel");   // Türfugen Fahrerhaus
+      t.kasten(sx * 1.1, sx * 1.135, 2.12, 2.26, 1.12, 1.16, "grau");                                // Türgriff
+      t.rohr([sx * 1.12, 2.7, 1.5], [sx * 1.3, 2.74, 1.56], 0.016, "dunkel", 4);                     // Spiegelarm
+      t.kasten(sx * 1.24, sx * 1.4, 2.72, 2.77, 1.42, 1.78, "dunkel");
+      t.kasten(sx * 0.78, sx * 1.1, -3.52, -3.48, 0.8, 1.02, "rot");                                 // Rückleuchten
+      t.kasten(sx * 0.78, sx * 1.1, -3.52, -3.48, 1.03, 1.12, "flamme");
+    }
+    // Aufbautür rechts mit Fenster, Markise darüber
+    t.kasten(1.14, 1.16, 0.35, 0.37, 0.55, 2.3, "dunkel"); t.kasten(1.14, 1.16, 1.0, 1.02, 0.55, 2.3, "dunkel"); t.kasten(1.14, 1.16, 0.35, 1.02, 2.3, 2.32, "dunkel");
+    t.kasten(1.14, 1.158, 0.47, 0.9, 1.65, 2.15, "glas"); t.kasten(1.14, 1.17, 0.42, 0.5, 1.3, 1.36, "grau");
+    t.rohr([1.2, -2.9, 2.82], [1.2, 1.3, 2.82], 0.075, "farbe2", 8);                                  // Markise
+    t.kasten(-1.0, 1.0, -3.52, -3.48, 1.65, 2.25, "glas");                                            // Heckfenster
+    t.kasten(-1.16, 1.16, -3.62, -3.48, 0.42, 0.62, "dunkel");                                        // Stoßstange hinten
+    t.kasten(-0.26, 0.26, -3.635, -3.615, 0.46, 0.58, "weiss");
+    for (const x of [-0.9, -0.6]) t.rohr([x, -3.56, 0.7], [x, -3.56, 3.1], 0.018, "grau", 4);          // Heckleiter
+    for (let z = 0.9; z < 3.0; z += 0.36) t.rohr([-0.9, -3.56, z], [-0.6, -3.56, z], 0.014, "grau", 4);
+    t.kasten(-0.5, 0.5, -1.5, -0.5, 3.03, 3.2, "farbe2");                                             // Dachluke
+    t.kasten(-0.35, 0.35, 0.9, 1.5, 3.03, 3.13, "grau");                                              // zweite Luke
+    t.kasten(-0.7, 0.7, -3.2, -1.9, 3.03, 3.07, "dunkel");                                            // Solarmodul
   };
 
   // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — Kastenwagen mit Hochdach ~ 6 m (Ducato-Klasse);
   // weiß mit zweifarbigem Zierband wie der Alkoven, Schiebetür-Fenster rechts; Räder drehen
   M.wohnmobil_kasten = (t, p) => {
+    // 20.12.2026: Radkästen, Grill, Türfugen und Griffe, Markise, Dachkante, Rückleuchten, Kennzeichen, Schweller
     const dr = -p * 2 * PI;
-    for (const sx of [1, -1]) for (const y of [-1.85, 2.05]) t.rad(0.95 * sx, y, 0.38, 0.38, 0.24, "grau", dr);
-    t.kasten(-1.0, 1.0, -3.0, 1.95, 0.42, 2.6, "weiss");                                              // Kasten mit Hochdach
+    for (const sx of [1, -1]) for (const y of [-1.85, 2.05]) { t.rad(0.95 * sx, y, 0.38, 0.38, 0.24, "grau", dr); radkasten(t, sx, 1.0, y, 0.38, 0.43); }
+    t.kasten(-1.0, 1.0, -3.0, 1.95, 0.42, 2.5, "weiss");                                              // Kasten mit Hochdach
+    t.quader([[-1.0, -3.0, 2.5], [1.0, -3.0, 2.5], [1.0, 1.95, 2.5], [-1.0, 1.95, 2.5],
+              [-0.9, -2.94, 2.62], [0.9, -2.94, 2.62], [0.9, 1.7, 2.62], [-0.9, 1.7, 2.62]], "weiss");              // Dachkante
     t.kasten(-1.0, 1.0, 1.95, 2.6, 0.42, 1.25, "weiss");                                              // Fahrerhaus unten
-    t.kasten(-0.97, 0.97, 2.6, 3.0, 0.42, 1.02, "weiss");                                             // Motorhaube
+    t.quader([[-0.97, 2.6, 0.42], [0.97, 2.6, 0.42], [0.97, 3.0, 0.42], [-0.97, 3.0, 0.42],
+              [-0.97, 2.6, 1.22], [0.97, 2.6, 1.22], [0.93, 3.0, 0.98], [-0.93, 3.0, 0.98]], "weiss");              // Motorhaube, fällt nach vorn ab
     t.quader([[-0.98, 1.95, 1.25], [0.98, 1.95, 1.25], [0.98, 2.6, 1.25], [-0.98, 2.6, 1.25],
               [-0.95, 1.95, 2.4], [0.95, 1.95, 2.4], [0.95, 2.02, 2.4], [-0.95, 2.02, 2.4]], "glas");   // Frontscheibe
+    t.kasten(-0.5, 0.5, 2.9, 3.012, 0.7, 0.92, "dunkel");                                             // Grill
     for (const sx of [1, -1]) {
       t.kasten(sx * 0.995, sx * 1.012, -3.0, 2.6, 0.95, 1.08, "farbe");                               // Zierband zweifarbig
       t.kasten(sx * 0.995, sx * 1.012, -3.0, 2.6, 1.08, 1.18, "farbe2");
       t.kasten(sx * 0.995, sx * 1.012, 2.0, 2.45, 1.32, 1.95, "glas");                                // Seitenfenster Fahrerhaus
       t.kasten(sx * 0.995, sx * 1.012, -2.3, -1.2, 1.45, 2.05, "glas");                               // Fenster hinten
-      t.kasten(sx * 1.0, sx * 1.16, 2.38, 2.48, 1.55, 1.85, "dunkel");                                // Spiegel
-      t.kasten(0.68 * sx - 0.14, 0.68 * sx + 0.14, 3.0, 3.03, 0.72, 0.9, "licht");                    // Scheinwerfer
+      t.rohr([sx * 1.0, 2.4, 1.62], [sx * 1.14, 2.45, 1.68], 0.016, "dunkel", 4);                     // Spiegelarm
+      t.kasten(sx * 1.08, sx * 1.22, 2.42, 2.48, 1.5, 1.86, "dunkel");                                // Spiegel
+      t.kasten(0.68 * sx - 0.16, 0.68 * sx + 0.16, 2.96, 3.02, 0.74, 0.94, "licht");                  // Scheinwerfer
+      t.kasten(sx * 0.98, sx * 1.02, 1.93, 1.946, 0.55, 2.3, "dunkel"); t.kasten(sx * 0.98, sx * 1.02, 2.56, 2.576, 0.55, 1.22, "dunkel");   // Türfugen Fahrerhaus
+      t.kasten(sx * 0.98, sx * 1.028, 2.0, 2.14, 1.2, 1.24, "grau");                                  // Türgriff
+      t.kasten(sx * 0.98, sx * 1.006, -1.4, 1.6, 0.4, 0.5, "dunkel");                                 // Schweller
+      t.kasten(sx * 0.72, sx * 0.99, -3.02, -2.99, 1.2, 2.0, "rot");                                  // hohe Rückleuchten
+      t.kasten(sx * 0.72, sx * 0.99, -3.022, -2.99, 1.7, 1.86, "flamme");
     }
-    t.kasten(-1.012, -0.995, 0.15, 1.35, 1.45, 2.05, "glas");                                         // Schiebetür (rechts)
-    for (const x of [-0.82, 0.08]) t.kasten(x, x + 0.74, -3.012, -2.995, 1.5, 2.15, "glas");          // Hecktüren
-    t.kasten(-1.0, 1.0, 3.0, 3.1, 0.42, 0.62, "dunkel");                                              // Stoßstange vorn
-    t.kasten(-1.0, 1.0, -3.1, -3.0, 0.42, 0.6, "dunkel");                                             // Stoßstange hinten
-    t.kasten(-0.4, 0.4, -1.7, -0.9, 2.6, 2.74, "farbe2");                                             // Dachluke
-    t.kasten(-0.6, 0.6, -0.5, 1.1, 2.6, 2.65, "dunkel");                                              // Solarmodul
+    t.kasten(0.995, 1.012, 0.15, 1.35, 1.45, 2.05, "glas");                                           // Schiebetür (rechts, x > 0)
+    t.kasten(0.98, 1.02, 0.05, 0.066, 0.55, 2.3, "dunkel"); t.kasten(0.98, 1.02, 1.45, 1.466, 0.55, 2.3, "dunkel");   // ihre Fugen
+    t.kasten(0.98, 1.02, -1.1, 0.05, 1.28, 1.31, "dunkel");                                           // Laufschiene
+    t.kasten(0.98, 1.03, 1.22, 1.36, 1.2, 1.24, "grau");
+    for (const x of [-0.7, 0.06]) t.kasten(x, x + 0.64, -3.012, -2.995, 1.5, 2.15, "glas");           // Hecktüren
+    t.kasten(-0.008, 0.008, -3.02, -2.99, 0.6, 2.4, "dunkel");                                        // Fuge zwischen den Hecktüren
+    t.kasten(-1.02, 1.02, 2.9, 3.1, 0.42, 0.64, "dunkel");                                            // Stoßstange vorn
+    t.kasten(-0.26, 0.26, 3.09, 3.108, 0.46, 0.59, "weiss");
+    t.kasten(-1.02, 1.02, -3.1, -2.9, 0.42, 0.6, "dunkel");                                           // Stoßstange hinten
+    t.kasten(-0.26, 0.26, -3.03, -2.99, 0.72, 0.85, "weiss");
+    t.rohr([1.05, -2.6, 2.45], [1.05, 1.2, 2.45], 0.07, "farbe2", 8);                                 // Markise über der Schiebetür
+    t.kasten(-0.4, 0.4, -1.7, -0.9, 2.62, 2.76, "farbe2");                                            // Dachluke
+    t.kasten(-0.6, 0.6, -0.5, 1.1, 2.62, 2.67, "dunkel");                                             // Solarmodul
   };
 
   // 09.12.2026 (Nutzer: „Erlaube mir bitte einen Wunsch nach einem VW T3“) — Kastenbus im T3-Stil ~ 4,6 m mit Aufstelldach:
   // kantig, flache Front ohne Motorhaube (Motor hinten), unten Farbe, oben weiß, Dach Farbe 2, Kühlergrillband mit
   // Scheinwerfern, schwarze Stoßstangen; Räder drehen. Keine Markenzeichen.
   M.wohnmobil_t3 = (t, p) => {
+    // 20.12.2026 (Marc: „mach den T3 richtig schick“): Wände nach oben eingezogen, schräge Front mit großer Scheibe und
+    // Wischern, runde Scheinwerfer im Grillband, Blinker, Radläufe, Türfugen, Lüftungsgitter hinten, Spiegel am Arm,
+    // weiße Stahlfelgen, Aufstelldach als flache Schale mit Gepäckwanne vorn. Zweifarbig wie bisher: unten `farbe`, oben `weiss`.
     const dr = -p * 2 * PI;
-    for (const sx of [1, -1]) for (const y of [-1.25, 1.21]) t.rad(0.8 * sx, y, 0.33, 0.33, 0.2, "grau", dr);
-    t.kasten(-0.92, 0.92, -2.28, 2.28, 0.4, 1.08, "farbe");                                            // unten, Front senkrecht
-    const yf = (z) => 2.28 - 0.38 * (z - 1.08);                                                        // schräge Front oben
-    t.quader([[-0.92, -2.28, 1.08], [0.92, -2.28, 1.08], [0.92, 2.28, 1.08], [-0.92, 2.28, 1.08],
-              [-0.92, -2.26, 1.95], [0.92, -2.26, 1.95], [0.92, yf(1.95), 1.95], [-0.92, yf(1.95), 1.95]], "weiss");   // oben
-    t.quader([[-0.84, yf(1.2) - 0.01, 1.2], [0.84, yf(1.2) - 0.01, 1.2], [0.84, yf(1.2) + 0.022, 1.2], [-0.84, yf(1.2) + 0.022, 1.2],
-              [-0.84, yf(1.86) - 0.01, 1.86], [0.84, yf(1.86) - 0.01, 1.86], [0.84, yf(1.86) + 0.022, 1.86], [-0.84, yf(1.86) + 0.022, 1.86]],
-             "glas");                                                                                   // Frontscheibe
-    t.kasten(-0.88, 0.88, 2.28, 2.3, 0.8, 0.98, "dunkel");                                            // Grillband
-    for (const sx of [1, -1]) {
-      t.kasten(sx * 0.56, sx * 0.8, 2.29, 2.33, 0.83, 0.95, "licht");                                // Scheinwerfer
-      t.kasten(sx * 0.92, sx * 0.935, 1.35, 1.92, 1.25, 1.8, "glas");                                 // Fenster Fahrerhaus
-      t.kasten(sx * 0.92, sx * 0.935, -0.2, 1.15, 1.25, 1.8, "glas");                                 // Fenster Mitte
-      t.kasten(sx * 0.92, sx * 0.935, -1.95, -0.4, 1.25, 1.8, "glas");                                // Fenster hinten
-      t.kasten(sx * 0.92, sx * 1.06, 1.85, 1.92, 1.2, 1.38, "dunkel");                                // Spiegel
-      t.kasten(sx * 0.66, sx * 0.86, -2.295, -2.28, 0.72, 1.0, "rot");                                // Rückleuchte
-      t.kasten(sx * 0.92, sx * 0.935, -2.0, 2.0, 0.36, 0.4, "dunkel");                                // Schweller
+    const xo = (z) => 0.925 - (z - 1.1) * 0.085;            // halbe Breite oben (Wand neigt sich nach innen)
+    const xu = (z) => 0.895 + (z - 0.4) * 0.043;            // halbe Breite unten (leicht eingezogener Schweller)
+    const yf = (z) => 2.28 - Math.max(0, z - 1.1) * 0.43;   // Front: unten senkrecht, oben schräg
+    const yh = (z) => -2.28 + Math.max(0, z - 1.1) * 0.05;  // Heck
+    /** Platte auf der Seitenwand: sx Seite, y0/y1 unten, y0o/y1o oben, z0…z1, d = Überstand, xf = Wandverlauf */
+    const wand = (sx, y0, y1, z0, z1, d, rolle, xf = xo, y0o = y0, y1o = y1) => t.quader([
+      [sx * (xf(z0) - 0.03), y0, z0], [sx * (xf(z0) + d), y0, z0], [sx * (xf(z0) + d), y1, z0], [sx * (xf(z0) - 0.03), y1, z0],
+      [sx * (xf(z1) - 0.03), y0o, z1], [sx * (xf(z1) + d), y0o, z1], [sx * (xf(z1) + d), y1o, z1], [sx * (xf(z1) - 0.03), y1o, z1]], rolle);
+    for (const sx of [1, -1]) for (const y of [-1.25, 1.21]) {
+      t.rad(0.82 * sx, y, 0.33, 0.33, 0.22, "weiss", dr);
+      t.rohr([sx * 0.932, y, 0.33], [sx * 0.945, y, 0.33], 0.075, "grau", 10);                         // Nabenkappe
+      t.profil([[y - 0.47, 0.385], [y + 0.47, 0.385], [y + 0.44, 0.62], [y + 0.3, 0.775], [y - 0.3, 0.775], [y - 0.44, 0.62]], sx * 0.86, sx * 0.92, "dunkel");   // Radlauf
     }
-    t.kasten(-0.72, 0.72, -2.295, -2.28, 1.25, 1.8, "glas");                                           // Heckscheibe
-    t.kasten(-0.95, 0.95, 2.28, 2.42, 0.42, 0.58, "dunkel");                                          // Stoßstange vorn
-    t.kasten(-0.95, 0.95, -2.42, -2.28, 0.42, 0.58, "dunkel");                                        // Stoßstange hinten
-    t.kasten(-0.86, 0.86, -1.7, 1.25, 1.95, 2.1, "farbe2");                                           // Aufstelldach (zu)
+    t.quader([[-0.895, -2.26, 0.4], [0.895, -2.26, 0.4], [0.895, 2.26, 0.4], [-0.895, 2.26, 0.4],
+              [-0.925, -2.28, 1.1], [0.925, -2.28, 1.1], [0.925, 2.28, 1.1], [-0.925, 2.28, 1.1]], "farbe");          // unten
+    t.quader([[-0.925, -2.28, 1.1], [0.925, -2.28, 1.1], [0.925, 2.28, 1.1], [-0.925, 2.28, 1.1],
+              [-0.85, yh(1.98), 1.98], [0.85, yh(1.98), 1.98], [0.85, yf(1.98), 1.98], [-0.85, yf(1.98), 1.98]], "weiss");   // oben
+    t.quader([[-0.85, yh(1.98), 1.98], [0.85, yh(1.98), 1.98], [0.85, yf(1.98), 1.98], [-0.85, yf(1.98), 1.98],
+              [-0.76, -2.12, 2.045], [0.76, -2.12, 2.045], [0.76, 1.78, 2.045], [-0.76, 1.78, 2.045]], "weiss");         // gewölbte Dachkante
+    t.kasten(-0.934, 0.934, -2.289, 2.289, 1.082, 1.112, "grau");                                       // Zierleiste rundum
+    // Frontscheibe mit Wischern
+    const sw = (z, d) => [xo(z) - 0.09, yf(z) + d];
+    t.quader([[-sw(1.2)[0], yf(1.2) - 0.03, 1.2], [sw(1.2)[0], yf(1.2) - 0.03, 1.2], [sw(1.2)[0], sw(1.2, 0.012)[1], 1.2], [-sw(1.2)[0], sw(1.2, 0.012)[1], 1.2],
+              [-sw(1.9)[0], yf(1.9) - 0.03, 1.9], [sw(1.9)[0], yf(1.9) - 0.03, 1.9], [sw(1.9)[0], sw(1.9, 0.012)[1], 1.9], [-sw(1.9)[0], sw(1.9, 0.012)[1], 1.9]], "glas");
+    for (const x of [-0.52, 0.16]) t.rohr([x, yf(1.215) + 0.024, 1.215], [x + 0.42, yf(1.4) + 0.024, 1.4], 0.013, "dunkel", 4);
+    // Front: Grillband mit runden Scheinwerfern, Blinker, unterer Lufteinlass, Stoßstange mit Kennzeichen
+    t.kasten(-0.9, 0.9, 2.2, 2.296, 0.84, 1.05, "dunkel");
+    t.kasten(-0.5, 0.5, 2.2, 2.288, 0.61, 0.74, "dunkel");
+    t.kasten(-0.965, 0.965, 2.2, 2.43, 0.42, 0.58, "dunkel");
+    t.kasten(-0.26, 0.26, 2.42, 2.438, 0.44, 0.56, "weiss");
+    t.kasten(-0.965, 0.965, -2.43, -2.2, 0.42, 0.58, "dunkel");                                        // Stoßstange hinten
+    t.kasten(-0.26, 0.26, -2.296, -2.26, 0.66, 0.79, "weiss");                                        // Kennzeichen hinten
+    t.kasten(-0.1, 0.1, -2.305, -2.26, 0.86, 0.9, "grau");                                            // Griff der Heckklappe
+    t.quader([[-0.74, yh(1.26) - 0.012, 1.26], [0.74, yh(1.26) - 0.012, 1.26], [0.74, yh(1.26) + 0.03, 1.26], [-0.74, yh(1.26) + 0.03, 1.26],
+              [-0.7, yh(1.86) - 0.012, 1.86], [0.7, yh(1.86) - 0.012, 1.86], [0.7, yh(1.86) + 0.03, 1.86], [-0.7, yh(1.86) + 0.03, 1.86]], "glas");   // Heckscheibe
+    for (const sx of [1, -1]) {
+      t.rohr([sx * 0.68, 2.25, 0.945], [sx * 0.68, 2.312, 0.945], 0.105, "grau", 14);               // Scheinwerferring
+      t.rohr([sx * 0.68, 2.3, 0.945], [sx * 0.68, 2.324, 0.945], 0.084, "licht", 12);
+      t.kasten(sx * 0.6, sx * 0.8, 2.2, 2.292, 0.7, 0.765, "flamme");                                // Blinker vorn
+      t.kasten(sx * 0.62, sx * 0.87, -2.3, -2.2, 0.76, 0.93, "rot");                                 // Rückleuchte
+      t.kasten(sx * 0.62, sx * 0.87, -2.3, -2.2, 0.936, 1.03, "flamme");                             // Blinker hinten
+      wand(sx, 1.2, 2.04, 1.24, 1.86, 0.008, "glas", xo, 1.2, 1.8);                                  // Fenster Fahrerhaus (vorn schräg)
+      wand(sx, -0.2, 1.06, 1.24, 1.86, 0.008, "glas");                                               // Fenster Mitte
+      wand(sx, -1.9, -0.34, 1.24, 1.86, 0.008, "glas");                                              // Fenster hinten
+      for (const z of [1.34, 1.46, 1.58, 1.7]) wand(sx, -2.2, -2.0, z, z + 0.06, 0.006, "dunkel");   // Lüftungsgitter
+      wand(sx, 1.125, 1.14, 0.5, 1.07, 0.006, "dunkel", xu); wand(sx, 2.02, 2.035, 0.62, 1.07, 0.006, "dunkel", xu);   // Türfugen Fahrerhaus
+      wand(sx, 1.22, 1.36, 0.97, 1.01, 0.012, "grau", xu);                                           // Türgriff
+      wand(sx, -2.0, 2.0, 0.36, 0.42, 0.004, "dunkel", xu);                                          // Schweller
+      t.rohr([sx * 0.9, 1.98, 1.32], [sx * 1.09, 2.0, 1.4], 0.014, "dunkel", 4);                     // Spiegelarm
+      t.kasten(sx * 1.05, sx * 1.19, 1.985, 2.02, 1.3, 1.52, "dunkel");                              // Spiegel
+    }
+    wand(1, -0.225, -0.21, 0.5, 1.07, 0.006, "dunkel", xu);                                           // Schiebetür (rechts): hintere Fuge
+    wand(1, -1.9, -0.22, 1.135, 1.16, 0.01, "dunkel");                                                // Laufschiene
+    wand(1, 0.86, 1.0, 0.97, 1.01, 0.012, "grau", xu);                                                // Griff Schiebetür
+    // Aufstelldach (zu): flache Schale, vorn die Gepäckwanne, oben eine Dachluke
+    t.quader([[-0.75, -1.84, 2.04], [0.75, -1.84, 2.04], [0.75, 0.86, 2.04], [-0.75, 0.86, 2.04],
+              [-0.68, -1.74, 2.175], [0.68, -1.74, 2.175], [0.68, 0.7, 2.175], [-0.68, 0.7, 2.175]], "farbe2");
+    t.kasten(-0.75, 0.75, 0.86, 1.72, 2.04, 2.1, "farbe2");
+    t.kasten(-0.67, 0.67, 0.94, 1.64, 2.06, 2.106, "dunkel");
+    t.kasten(-0.3, 0.3, -1.2, -0.55, 2.16, 2.19, "glas");
   };
 
   M.bus = (t, p) => {   // Reisebus ~ 12 m; Räder drehen
+    // 20.12.2026: Radkästen, Tür vorn rechts, Stoßstangen, Rückleuchten, Heckscheibe, Wischer, Klimaanlage, Gepäckklappen
     const dr = -p * 2 * PI;
-    for (const sx of [1, -1]) for (const y of [-3.6, -2.4, 3.8]) t.rad(1.15 * sx, y, 0.5, 0.5, 0.3, "grau", dr);
+    for (const sx of [1, -1]) for (const y of [-3.6, -2.4, 3.8]) { t.rad(1.15 * sx, y, 0.5, 0.5, 0.3, "grau", dr); radkasten(t, sx, 1.27, y, 0.5, 0.36); }
     t.kasten(-1.27, 1.27, -6, 6, 0.35, 1.3, "farbe");
     t.kasten(-1.27, 1.27, -6, 6, 1.3, 1.45, "farbe2");
     for (let k = 0; k < 8; k++) { const y0 = -5.8 + k * 1.4; t.kasten(-1.27, 1.27, y0, y0 + 1.2, 1.45, 2.55, "glas"); t.kasten(-1.27, 1.27, y0 + 1.2, y0 + 1.4, 1.45, 2.55, "weiss"); }
     t.kasten(-1.27, 1.27, -6, -5.8, 1.45, 2.55, "weiss");
     t.kasten(-1.27, 1.27, 5.4, 6, 1.45, 2.55, "weiss");
     t.quader([[-1.25, 6, 1.0], [1.25, 6, 1.0], [1.25, 6.25, 1.0], [-1.25, 6.25, 1.0], [-1.25, 6, 3.0], [1.25, 6, 3.0], [1.2, 6.1, 3.0], [-1.2, 6.1, 3.0]], "glas");
-    t.kasten(-1.27, 1.27, -6, 6, 2.55, 3.35, "weiss");
-    for (const sx of [1, -1]) { t.kasten(0.9 * sx - 0.18, 0.9 * sx + 0.18, 6.0, 6.08, 0.6, 0.8, "licht"); t.rohr([1.27 * sx, 5.9, 2.6], [1.45 * sx, 6.3, 2.4], 0.04, "dunkel", 5); }
+    t.kasten(-1.27, 1.27, -6, 6, 2.55, 3.25, "weiss");
+    t.quader([[-1.27, -6, 3.25], [1.27, -6, 3.25], [1.27, 6, 3.25], [-1.27, 6, 3.25],
+              [-1.12, -5.9, 3.37], [1.12, -5.9, 3.37], [1.12, 5.85, 3.37], [-1.12, 5.85, 3.37]], "weiss");          // Dachkante
+    t.kasten(-0.8, 0.8, -3.6, -0.8, 3.37, 3.52, "grau");                                              // Klimaanlage
+    t.kasten(-0.5, 0.5, 2.2, 3.2, 3.37, 3.44, "dunkel");                                              // Dachluke
+    t.kasten(-1.29, 1.29, 5.9, 6.32, 0.33, 0.62, "dunkel");                                           // Stoßstange vorn
+    t.kasten(-0.28, 0.28, 6.31, 6.33, 0.4, 0.54, "weiss");
+    t.kasten(-1.29, 1.29, -6.12, -5.9, 0.33, 0.62, "dunkel");                                         // Stoßstange hinten
+    t.kasten(-0.28, 0.28, -6.135, -6.115, 0.4, 0.54, "weiss");
+    t.kasten(-1.0, 1.0, -6.02, -5.98, 1.7, 2.5, "glas");                                              // Heckscheibe
+    t.kasten(-0.9, 0.9, -6.02, -5.98, 0.75, 1.2, "dunkel");                                           // Motorklappe mit Lüftung
+    for (const x of [-0.75, 0.15]) t.rohr([x, 6.265, 1.08], [x + 0.6, 6.2, 1.75], 0.016, "dunkel", 4);  // Wischer
+    for (const sx of [1, -1]) {
+      t.kasten(0.9 * sx - 0.2, 0.9 * sx + 0.2, 6.2, 6.275, 0.68, 0.88, "licht");
+      t.rohr([1.27 * sx, 5.9, 2.6], [1.45 * sx, 6.3, 2.4], 0.04, "dunkel", 5);
+      t.kasten(sx * 1.4, sx * 1.5, 6.24, 6.34, 2.0, 2.45, "dunkel");                                 // Spiegel
+      t.kasten(sx * 0.85, sx * 1.2, -6.03, -5.98, 0.8, 1.15, "rot");                                 // Rückleuchten
+      t.kasten(sx * 0.85, sx * 1.2, -6.032, -5.98, 1.16, 1.27, "flamme");
+      for (const y of [-1.5, 0, 1.5]) t.kasten(sx * 1.25, sx * 1.277, y - 0.012, y + 0.012, 0.45, 1.25, "dunkel");   // Fugen der Gepäckklappen
+    }
+    t.kasten(1.25, 1.285, 4.5, 5.3, 0.45, 2.5, "glas");                                               // Tür vorn (rechts)
+    t.kasten(1.25, 1.29, 4.89, 4.91, 0.45, 2.5, "dunkel");
   };
 
   const fahrrad = (t, p, mtb, ru) => {   // ~ 1,8 m mit Fahrer; Kurbel dreht, Beine treten mit (Füße auf den Pedalen), Räder drehen
@@ -506,22 +731,122 @@
       arme: [{ h: -0.9 * (L.h - mix(12, 1, r)), e: mix(85, 25, r) }, { h: -0.9 * (Rr.h - mix(12, 1, r)), e: mix(85, 25, r) }],
       kleid: "farbe", hose: "dunkel", kopf: "kappe", helm: "farbe2", aermel: false });
   };
+  // 20.12.2026 (Marc: „sollen wir eine Weihnachtsversion machen mit einem 3D-Schlitten als Laufpunkt?“ — „und einen
+  // Weihnachtsmann als Wanderer am besten auch gleich“). Der Mantel ist immer rot; die Fahrzeugfarben stecken im Schlitten
+  // (Farbe), in Kufen und Zierleisten (Farbe 2) und in den Geschenken.
+  const NIKOLAUS = { kleid: "rot", hose: "rot", schuhe: "dunkel", kopf: "weihnacht", dick: 1.28, guertel: "dunkel", saum: "weiss", handschuh: "weiss" };
+  /** Geschenk mit Schleifenband: Kasten (Rolle) mit zwei gekreuzten Bändern */
+  const geschenk = (t, x0, x1, y0, y1, z0, z1, rolle, band) => {
+    t.kasten(x0, x1, y0, y1, z0, z1, rolle);
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, b = Math.min(x1 - x0, y1 - y0) * 0.12, e = 0.008;
+    t.kasten(mx - b, mx + b, y0 - e, y1 + e, z0 + e, z1 + e, band); t.kasten(x0 - e, x1 + e, my - b, my + b, z0 + 2 * e, z1 + 2 * e, band);
+  };
+  M.wanderer_weihnachtsmann = (t, p, r = 0) => {   // Weihnachtsmann zu Fuß, Sack über der Schulter
+    const L = bein(gehen(p), r), Rr = bein(gehen((p + 0.5) % 1), r);
+    const m = t.mensch({ boden: 0, neig: mix(5, 2, r), beine: [L, Rr],
+      arme: [{ h: -0.75 * (L.h - 9) + 2, e: 20 }, { ziel: [-0.2, 0.13, 1.4] }], ...NIKOLAUS });
+    const h = m.haende[1], sz = m.hip[2] + 0.33 + Math.sin(4 * PI * p) * 0.012 * (1 - r);   // der Sack wippt im Schritt
+    t.kugel([-0.05, -0.36, sz], [0.25, 0.21, 0.31], "jute", 5, 10);
+    t.rohr([-0.07, -0.3, sz + 0.26], [-0.14, -0.1, h[2] + 0.07], 0.06, "jute", 6, 0.035);              // Sackhals über die Schulter
+    t.rohr([-0.14, -0.1, h[2] + 0.07], [h[0], h[1], h[2] + 0.01], 0.035, "jute", 6, 0.028);
+    geschenk(t, -0.02, 0.14, -0.4, -0.24, sz + 0.24, sz + 0.4, "farbe", "farbe2");                    // Geschenk schaut heraus
+  };
+  /** Rentier ~ 1,9 m lang (y0 = Körpermitte): Schritt wie das Pferd, Geweih, heller Hals, rotes Geschirr mit Glöckchen */
+  const rentier = (t, p, r, y0) => {
+    const S = 0.8, nick = Math.sin(4 * PI * p) * 0.025 * (1 - r), Y = (y) => y0 + y * S, Z = (z) => z * S;
+    tierleib(t, S, y0, nick);                                                                           // Rumpf und Hals als eine Haut
+    t.kugel([0, Y(0.83), Z(1.45) + nick * 0.5], [0.16 * S, 0.14 * S, 0.27 * S], "weiss", 5, 10);        // heller Halsbehang
+    const kY = Y(1.12), kZ = Z(1.9) + nick;
+    t.schlauch([[[0, kY - 0.24 * S, kZ + 0.05 * S], 0.095 * S, 0.115 * S], [[0, kY - 0.08 * S, kZ + 0.03 * S], 0.112 * S, 0.135 * S], [[0, kY + 0.12 * S, kZ - 0.02 * S], 0.09 * S, 0.1 * S],
+                [[0, kY + 0.24 * S, kZ - 0.045 * S], 0.07 * S, 0.075 * S]], "fell", 10);              // Kopf
+    t.kugel([0, kY + 0.25 * S, kZ - 0.05 * S], [0.082 * S, 0.075 * S, 0.078 * S], "weiss", 4, 8);      // Maul
+    t.kugel([0, kY + 0.335 * S, kZ - 0.025 * S], [0.048 * S, 0.045 * S, 0.045 * S], "rot", 4, 8);      // Nase
+    for (const s of [1, -1]) {
+      t.kugel([s * 0.1 * S, kY + 0.08 * S, kZ + 0.05 * S], [0.02 * S, 0.025 * S, 0.025 * S], "dunkel", 3, 5);   // Auge
+      t.rohr([s * 0.09 * S, kY - 0.16 * S, kZ + 0.08 * S], [s * 0.24 * S, kY - 0.22 * S, kZ + 0.13 * S], 0.04 * S, "fell", 4, 0.012 * S);   // Ohr
+      // Geweih: Stange nach hinten oben außen, oben nach vorn gebogen, drei Sprossen
+      const g0 = [s * 0.06 * S, kY - 0.12 * S, kZ + 0.12 * S], g1 = [s * 0.27 * S, kY - 0.36 * S, kZ + 0.52 * S], g2 = [s * 0.33 * S, kY - 0.24 * S, kZ + 0.86 * S];
+      const d = 0.03 * S, auf = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+      t.rohr(g0, g1, d, "geweih", 5, d * 0.8); t.rohr(g1, g2, d * 0.8, "geweih", 5, d * 0.4);
+      t.rohr(auf(g0, g1, 0.15), [s * 0.1 * S, kY + 0.12 * S, kZ + 0.3 * S], d * 0.75, "geweih", 4, d * 0.35);            // Augsprosse nach vorn
+      t.rohr(auf(g0, g1, 0.75), [s * 0.36 * S, kY - 0.12 * S, kZ + 0.58 * S], d * 0.7, "geweih", 4, d * 0.35);
+      t.rohr(g1, [s * 0.36 * S, kY - 0.56 * S, kZ + 0.72 * S], d * 0.7, "geweih", 4, d * 0.35);                           // Sprosse nach hinten
+      t.rohr(auf(g1, g2, 0.55), [s * 0.4 * S, kY - 0.08 * S, kZ + 0.84 * S], d * 0.55, "geweih", 4, d * 0.3);
+    }
+    for (const [x, y, off] of [[0.17, 0.52, 0.25], [-0.17, 0.52, 0.75], [0.17, -0.55, 0.0], [-0.17, -0.55, 0.5]]) {
+      const q = (p + off) % 1, a = 22 * Math.cos(2 * PI * q) * (1 - r), k = 8 + 55 * g(q, 0.7, 0.1) * (1 - r), vorn = y > 0;
+      const [knie, huf] = glied([x * S, Y(y), Z(1.15)], a, vorn ? k : -k * 0.6, [0.55 * S, 0.58 * S], 0, false);
+      tierbein(t, [x * S, Y(y), Z(1.26)], knie, huf, S);
+      t.rohr([huf[0], huf[1], huf[2] + 0.025], [huf[0], huf[1] + 0.01, huf[2] - 0.035], 0.044, "dunkel", 8, 0.056);   // Huf
+    }
+    t.kugel([0, Y(-0.86), Z(1.42)], [0.075 * S, 0.09 * S, 0.13 * S], "weiss", 3, 6);                  // Stummelschwanz
+    t.schlauch([[[0, Y(0.4), Z(1.335) + nick * 0.5], 0.335 * S, 0.4 * S], [[0, Y(0.52), Z(1.355) + nick * 0.5], 0.325 * S, 0.395 * S]], "rot", 14);   // Geschirr
+    t.kugel([0, Y(0.5), Z(0.93) + nick * 0.5 + Math.sin(4 * PI * p + 1) * 0.01 * (1 - r)], [0.05, 0.05, 0.055], "gold", 4, 8);   // Glöckchen
+    return { zuegel: [0.09 * S, kY + 0.2 * S, kZ - 0.06 * S], seite: [0.28 * S, Y(0.3), Z(1.22)] };
+  };
+  M.schlitten = (t, p, r = 0) => {   // Rentierschlitten ~ 5 m: Rentier im Schritt, Weihnachtsmann an den Zügeln, Sack und Geschenke
+    const ren = rentier(t, p, r, 1.25);
+    // Schlittenkasten: Seitenwände als Band (hinten hoch, in der Mitte tief, vorn hochgezogen)
+    const W = [[-2.5, 1.36, 0.42], [-2.32, 1.3, 0.42], [-2.05, 1.08, 0.42], [-1.65, 0.9, 0.42], [-1.15, 0.86, 0.42], [-0.75, 0.92, 0.44], [-0.5, 1.04, 0.52], [-0.3, 1.24, 0.82]];
+    for (const s of [1, -1]) {
+      const xa = s * 0.5, xb = s * 0.56;
+      for (let i = 0; i + 1 < W.length; i++) { const [y0, o0, u0] = W[i], [y1, o1, u1] = W[i + 1];
+        t.quader([[xa, y0, u0], [xb, y0, u0], [xb, y1, u1], [xa, y1, u1], [xa, y0, o0], [xb, y0, o0], [xb, y1, o1], [xa, y1, o1]], "farbe");
+        t.rohr([s * 0.53, y0, o0 + 0.01], [s * 0.53, y1, o1 + 0.01], 0.042, "farbe2", 6); }           // Zierleiste auf der Kante
+      t.rohr([s * 0.53, -0.3, 1.25], [s * 0.53, -0.36, 1.4], 0.042, "farbe2", 6, 0.03); t.kugel([s * 0.53, -0.4, 1.43], [0.05, 0.06, 0.05], "farbe2", 3, 6);   // Schnecke vorn
+      // Kufe mit hochgebogener Spitze, drei Streben
+      t.kasten(s * 0.5 - 0.035, s * 0.5 + 0.035, -2.62, -0.5, 0, 0.06, "farbe2");
+      let vor = [s * 0.5, -0.5, 0.03];
+      for (let a = -65; a <= 115; a += 30) { const w = a * PI / 180, q = [s * 0.5, -0.5 + 0.4 * Math.cos(w), 0.43 + 0.4 * Math.sin(w)]; t.rohr(vor, q, 0.032, "farbe2", 6); vor = q; }
+      for (const y of [-2.25, -1.45, -0.72]) t.rohr([s * 0.5, y, 0.05], [s * 0.5, y, 0.44], 0.026, "farbe2", 6);
+      t.rohr([s * 0.42, -0.36, 0.72], ren.seite.map((c, k) => k ? c : c * s / 1), 0.028, "holz", 6);   // Deichsel
+    }
+    t.kasten(-0.52, 0.52, -2.5, -0.46, 0.43, 0.5, "holz");                                            // Boden
+    t.kasten(-0.52, 0.52, -2.53, -2.45, 0.43, 1.33, "farbe");                                         // Rückwand
+    t.quader([[-0.52, -0.52, 0.5], [0.52, -0.52, 0.5], [0.52, -0.44, 0.5], [-0.52, -0.44, 0.5],
+              [-0.52, -0.34, 1.2], [0.52, -0.34, 1.2], [0.52, -0.27, 1.2], [-0.52, -0.27, 1.2]], "farbe");   // Spritzwand
+    t.kasten(-0.5, 0.5, -1.72, -1.24, 0.5, 0.8, "holz"); t.kasten(-0.5, 0.5, -1.82, -1.7, 0.5, 1.12, "holz");   // Sitzbank mit Lehne
+    // Weihnachtsmann an den Zügeln (Hände gehen leicht mit)
+    const zug = Math.sin(4 * PI * p) * 0.02 * (1 - r), hand = [[0.13, -1.02, 1.2 + zug], [-0.13, -1.02, 1.2 - zug]];
+    t.mensch({ y: -1.46, sitz: 0.9, neig: 5, beine: [{ ziel: [0.13, -0.92, 0.56] }, { ziel: [-0.13, -0.92, 0.56] }],
+               arme: [{ ziel: hand[0] }, { ziel: hand[1] }], ...NIKOLAUS });
+    for (const [i, s] of [[0, 1], [1, -1]]) t.rohr(hand[i], [s * ren.zuegel[0], ren.zuegel[1], ren.zuegel[2]], 0.011, "dunkel", 3);   // Zügel
+    // Ladung: Sack und Geschenke
+    t.kugel([-0.06, -2.1, 1.02], [0.4, 0.3, 0.52], "jute", 5, 10); t.rohr([-0.06, -2.1, 1.48], [-0.06, -2.1, 1.66], 0.07, "jute", 6, 0.12);
+    t.rohr([-0.06, -2.1, 1.5], [-0.06, -2.1, 1.54], 0.085, "rot", 8);                                  // Kordel
+    geschenk(t, 0.14, 0.46, -2.4, -2.08, 0.5, 1.32, "farbe2", "weiss");
+    geschenk(t, 0.16, 0.42, -2.36, -2.12, 1.345, 1.56, "weiss", "rot");
+    geschenk(t, -0.44, -0.16, -2.0, -1.84, 0.5, 1.22, "weiss", "farbe2");
+  };
+  /** Leib eines Pferdes oder Rentiers als eine weiche Haut: Kruppe, Bauch, Brust, Widerrist und Hals in einem Zug
+   *  (S Maßstab, y0 Körpermitte, nick Kopfnicken) — vorher zwei Kugeln und ein Rohr mit sichtbaren Übergängen */
+  const tierleib = (t, S, y0, nick, rolle = "fell") => {
+    const Y = (y) => y0 + y * S, Z = (z) => z * S, n2 = nick * 0.5;
+    t.schlauch([[[0, Y(-0.9), Z(1.4) + n2], 0.12 * S, 0.16 * S], [[0, Y(-0.8), Z(1.36) + n2], 0.25 * S, 0.3 * S], [[0, Y(-0.55), Z(1.33) + n2], 0.31 * S, 0.36 * S],
+                [[0, Y(-0.1), Z(1.29) + n2], 0.335 * S, 0.385 * S], [[0, Y(0.3), Z(1.3) + n2], 0.325 * S, 0.385 * S], [[0, Y(0.55), Z(1.36) + n2], 0.3 * S, 0.37 * S],
+                [[0, Y(0.72), Z(1.5) + n2], 0.22 * S, 0.31 * S], [[0, Y(0.86), Z(1.72) + nick], 0.15 * S, 0.22 * S], [[0, Y(0.99), Z(1.95) + nick], 0.11 * S, 0.15 * S]], rolle, 14);
+  };
+  /** Bein eines Pferdes oder Rentiers: ein Schlauch von der Schulter/Hüfte über das Gelenk bis zum Huf */
+  const tierbein = (t, oben, knie, huf, S, rolle = "fell") => {
+    const zw = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+    t.schlauch([[oben, 0.11 * S], [zw(oben, knie, 0.45), 0.085 * S], [knie, 0.058 * S], [zw(knie, huf, 0.5), 0.046 * S], [huf, 0.048 * S]], rolle, 8);
+  };
   M.reiter = (t, p, r = 0) => {   // Pferd ~ 2,4 m + Reiter; Schritt (Viertakt: hinten links, vorn links, hinten rechts, vorn rechts)
     const nick = Math.sin(4 * PI * p) * 0.03 * (1 - r);
-    t.kugel([0, 0, 1.3 + nick * 0.5], [0.33, 0.85, 0.38], "fell", 6, 12);
-    t.kugel([0, 0.55, 1.36 + nick * 0.5], [0.3, 0.3, 0.33], "fell", 5, 10);                           // Brust
     const kopfY = 1.18, kopfZ = 1.88 + nick;
-    t.rohr([0, 0.62, 1.42], [0, 1.0, 1.95 + nick], 0.2, "fell", 8, 0.13);                             // Hals
-    t.kugel([0, kopfY, kopfZ], [0.12, 0.3, 0.14], "fell", 5, 8);                                      // Kopf
-    t.kugel([0, kopfY + 0.26, kopfZ - 0.05], [0.09, 0.08, 0.09], "dunkel", 3, 6);                     // Maul
+    tierleib(t, 1, 0, nick);                                                                          // Rumpf und Hals als eine Haut
+    t.schlauch([[[0, kopfY - 0.27, kopfZ + 0.06], 0.1, 0.12], [[0, kopfY - 0.1, kopfZ + 0.04], 0.115, 0.14], [[0, kopfY + 0.12, kopfZ - 0.02], 0.095, 0.11],
+                [[0, kopfY + 0.27, kopfZ - 0.06], 0.075, 0.08]], "fell", 10);                         // Kopf
+    t.kugel([0, kopfY + 0.29, kopfZ - 0.065], [0.082, 0.07, 0.08], "dunkel", 4, 8);                   // Maul
+    for (const s of [1, -1]) t.kugel([s * 0.1, kopfY - 0.02, kopfZ + 0.06], [0.02, 0.03, 0.028], "dunkel", 3, 6);   // Augen
     for (const s of [1, -1]) t.rohr([s * 0.06, 1.02, 2.0 + nick], [s * 0.07, 1.0, 2.12 + nick], 0.03, "fell", 4, 0.01);   // Ohren
     t.rohr([0, 0.7, 1.75], [0, 0.98, 2.08 + nick], 0.06, "dunkel", 6);                                // Mähne
     const beine = [[0.17, 0.52, 0.25], [-0.17, 0.52, 0.75], [0.17, -0.55, 0.0], [-0.17, -0.55, 0.5]];
     for (const [x, y, off] of beine) {
       const q = (p + off) % 1, a = 22 * Math.cos(2 * PI * q) * (1 - r), k = 8 + 55 * g(q, 0.7, 0.1) * (1 - r), vorn = y > 0;
       const [knie, huf] = glied([x, y, 1.15], a, vorn ? k : -k * 0.6, [0.55, 0.58], 0, false);
-      t.rohr([x, y, 1.2], knie, 0.085, "fell", 6, 0.06); t.rohr(knie, huf, 0.055, "fell", 6, 0.048);
-      t.kasten(huf[0] - 0.05, huf[0] + 0.05, huf[1] - 0.06, huf[1] + 0.06, huf[2] - 0.04, huf[2] + 0.02, "dunkel");
+      tierbein(t, [x, y, 1.26], knie, huf, 1);
+      t.rohr([huf[0], huf[1], huf[2] + 0.03], [huf[0], huf[1] + 0.012, huf[2] - 0.04], 0.052, "dunkel", 8, 0.066);   // Huf
     }
     t.rohr([0, -0.8, 1.5], [0, -1.02, 0.95 + Math.sin(2 * PI * p) * 0.05 * (1 - r)], 0.07, "dunkel", 6, 0.03);   // Schweif
     t.kasten(-0.36, 0.36, -0.22, 0.2, 1.62, 1.72, "farbe");                                           // Satteldecke
@@ -782,17 +1107,20 @@
   M.zug = (t) => {   // Hochgeschwindigkeitszug, ein Wagen ~ 26 m
     t.rumpf([
       { a: 13.2, rx: 0.15, rz: 0.15, cz: 1.2 }, { a: 12.6, rx: 0.9, rz: 0.7, cz: 1.3 }, { a: 11.2, rx: 1.35, rz: 1.35, cz: 1.75 },
-      ...Array.from({ length: 23 }, (_, k) => ({ a: 9.0 - k, rx: 1.48, rz: 1.75, cz: 2.15 })),
+      ...Array.from({ length: 19 }, (_, k) => ({ a: 9.0 - k, rx: 1.48, rz: 1.75, cz: 2.15 })),
+      // 20.12.2026 (Marc: „alle Modelle … schick“) — auch hinten ein Führerstand statt einer glatten Schnittfläche
+      { a: -11.2, rx: 1.35, rz: 1.35, cz: 1.75 }, { a: -12.6, rx: 0.9, rz: 0.7, cz: 1.3 }, { a: -13.2, rx: 0.15, rz: 0.15, cz: 1.2 },
     ], 20, (w, a) => {
       const z = Math.sin(w);
-      if (a > 10.6 && a < 12.4 && z > 0.25 && z < 0.8) return "glas";
-      if (a < 8.8 && a > -12.8 && z > 0.1 && z < 0.45 && Math.round(a + 30) % 3 !== 0) return "glas";
+      if (Math.abs(a) > 10.6 && Math.abs(a) < 12.4 && z > 0.25 && z < 0.8) return "glas";
+      if (a < 8.8 && a > -8.8 && z > 0.1 && z < 0.45 && Math.round(a + 30) % 3 !== 0) return "glas";
       if (z > -0.35 && z < -0.15) return "farbe";
       if (z > -0.5 && z <= -0.35) return "farbe2";
       if (z < -0.75) return "grau";
       return "weiss";
     }, "y", "weiss");
-    for (const y of [8.5, -10]) { t.kasten(-1.2, 1.2, y - 1.4, y + 1.4, 0.1, 0.55, "dunkel"); for (const sx of [1, -1]) for (const dy of [-0.9, 0.9]) t.rad(1.05 * sx, y + dy, 0.4, 0.38, 0.12, "dunkel"); }
+    for (const sx of [1, -1]) { t.kugel([0.5 * sx, 12.72, 1.02], [0.16, 0.1, 0.09], "licht", 3, 6); t.kugel([0.5 * sx, -12.72, 1.02], [0.16, 0.1, 0.09], "rot", 3, 6); }   // Stirn- und Schlusslicht
+    for (const y of [8.5, -8.5]) { t.kasten(-1.2, 1.2, y - 1.4, y + 1.4, 0.1, 0.55, "dunkel"); for (const sx of [1, -1]) for (const dy of [-0.9, 0.9]) t.rad(1.05 * sx, y + dy, 0.4, 0.38, 0.12, "dunkel"); }
     t.rohr([0, 2, 3.85], [0, 0.5, 4.6], 0.04, "dunkel", 5); t.rohr([0, 0.5, 4.6], [0, -1, 4.6], 0.03, "dunkel", 5);   // Stromabnehmer
   };
 
@@ -804,12 +1132,33 @@
     rumpfBoot(t, 8, 2.6, 1.3, "weiss", "farbe");
     t.kasten(-0.95, 0.95, -1.2, 1.2, 1.25, 1.75, "weiss");
     t.quader([[-0.95, 1.2, 1.75], [0.95, 1.2, 1.75], [0.95, 1.6, 1.75], [-0.95, 1.6, 1.75], [-0.9, 1.2, 2.25], [0.9, 1.2, 2.25], [0.9, 1.3, 2.25], [-0.9, 1.3, 2.25]], "glas");
-    t.kasten(-0.95, 0.95, -1.2, 1.2, 1.75, 2.3, "weiss"); t.kasten(-0.9, 0.9, -1.0, 1.0, 2.3, 2.38, "farbe2");
-    t.kasten(-0.3, 0.3, -4.35, -3.85, 0.5, 1.6, "dunkel");                                          // Außenborder
+    t.kasten(-0.95, 0.95, -1.2, 1.2, 1.75, 2.3, "weiss"); t.kasten(-1.0, 1.0, -1.3, 1.35, 2.3, 2.38, "farbe2");
+    // 20.12.2026 (Marc: „alle Modelle … schick“): Seitenfenster, Reling am Bug, Außenborder mit Schaft, Badeplattform, Mast
+    for (const sx of [1, -1]) {
+      t.kasten(sx * 0.94, sx * 0.962, -0.95, 0.95, 1.82, 2.2, "glas");
+      const R = [[sx * 0.2, 3.7, 1.75], [sx * 0.85, 2.6, 1.72], [sx * 1.12, 1.3, 1.7]];
+      for (let i = 0; i + 1 < R.length; i++) t.rohr(R[i], R[i + 1], 0.022, "grau", 5);
+      for (const q of R) t.rohr(q, [q[0], q[1], q[2] - 0.42], 0.018, "grau", 4);
+    }
+    t.rohr([-0.2, 3.7, 1.75], [0.2, 3.7, 1.75], 0.022, "grau", 5);
+    t.kasten(-0.9, 0.9, -1.22, -1.19, 1.82, 2.2, "glas");                                             // Kajüte hinten
+    t.kasten(-1.0, 1.0, -4.3, -3.95, 0.62, 0.7, "holz");                                              // Badeplattform
+    t.kasten(-0.26, 0.26, -4.4, -3.9, 1.0, 1.62, "dunkel"); t.kasten(-0.2, 0.2, -4.36, -3.94, 1.62, 1.7, "farbe2");   // Außenborder: Haube
+    t.kasten(-0.09, 0.09, -4.3, -4.06, 0.15, 1.0, "grau");                                            // Schaft
+    t.rohr([0, -0.9, 2.38], [0, -0.9, 3.0], 0.025, "grau", 5); t.kasten(-0.28, 0.28, -0.98, -0.82, 2.95, 3.02, "weiss");   // Mast mit Radar
   };
   M.segelboot = (t) => {   // Segelyacht: Rumpf 10 m, Mast 13 m
     rumpfBoot(t, 10, 3.2, 1.4, "weiss", "farbe2");
     t.kasten(-1.0, 1.0, -2.2, 1.2, 1.35, 1.9, "weiss");
+    // 20.12.2026: Kajütfenster, Reling, Steuerrad
+    for (const sx of [1, -1]) {
+      for (const y of [-1.6, -0.6, 0.4]) t.kasten(sx * 0.99, sx * 1.012, y - 0.3, y + 0.3, 1.55, 1.78, "glas");
+      const R = [[sx * 0.15, 4.6, 1.95], [sx * 1.0, 3.0, 1.9], [sx * 1.5, 0.5, 1.85], [sx * 1.45, -3.0, 1.85], [sx * 1.2, -4.6, 1.9]];
+      for (let i = 0; i + 1 < R.length; i++) t.rohr(R[i], R[i + 1], 0.02, "grau", 4);
+      for (const q of R) t.rohr(q, [q[0], q[1], q[2] - 0.5], 0.016, "grau", 4);
+    }
+    t.rohr([0, -3.3, 1.4], [0, -3.3, 1.95], 0.03, "grau", 5);
+    for (let i = 0; i < 8; i++) { const w0 = i / 8 * 2 * PI, w1 = (i + 1) / 8 * 2 * PI; t.rohr([Math.cos(w0) * 0.3, -3.34, 2.0 + Math.sin(w0) * 0.3], [Math.cos(w1) * 0.3, -3.34, 2.0 + Math.sin(w1) * 0.3], 0.02, "dunkel", 4); }
     t.rohr([0, 1.0, 1.4], [0, 1.0, 14.5], 0.09, "grau", 6);                                        // Mast
     t.rohr([0, 1.0, 2.6], [0, -3.8, 2.6], 0.07, "grau", 6);                                        // Baum
     t.quader([[-0.04, 0.85, 2.7], [-0.04, -3.7, 2.7], [-0.04, 0.8, 14.0], [-0.04, 0.85, 14.0], [0.04, 0.85, 2.7], [0.04, -3.7, 2.7], [0.04, 0.8, 14.0], [0.04, 0.85, 14.0]], "segel");   // Großsegel
@@ -824,6 +1173,14 @@
     t.kasten(-6.5, 6.5, -26, 16, 10.4, 11.4, "weiss");
     t.kasten(-5, 5, 6, 14, 11.4, 14.0, "weiss"); t.kasten(-5.02, 5.02, 13.0, 14.0, 12.2, 13.6, "glas");   // Brücke
     t.kasten(-1.8, 1.8, -16, -11, 11.4, 17, "farbe2"); t.kasten(-1.8, 1.8, -16, -11, 17, 17.8, "dunkel");   // Schornstein
+    // 20.12.2026: Rettungsboote, Mast mit Radar, Reling am Oberdeck, Bullaugen im Rumpf
+    for (const sx of [1, -1]) {
+      for (const y of [-8, -2]) { t.kugel([sx * 6.9, y, 11.2], [0.8, 2.2, 0.7], "farbe2", 4, 8); t.rohr([sx * 6.2, y, 11.4], [sx * 6.9, y, 12.3], 0.08, "grau", 4); }
+      t.rohr([sx * 6.45, -25.5, 12.3], [sx * 6.45, 5.5, 12.3], 0.07, "grau", 4);
+      for (let y = -25; y < 6; y += 5) t.rohr([sx * 6.45, y, 11.4], [sx * 6.45, y, 12.3], 0.06, "grau", 4);
+      for (let y = -22; y < 18; y += 4) t.kasten(sx * 6.98, sx * 7.03, y, y + 1.2, 4.3, 5.1, "glas");
+    }
+    t.rohr([0, 10, 14], [0, 10, 18.5], 0.18, "grau", 6); t.kasten(-1.6, 1.6, 9.8, 10.2, 17.2, 17.5, "weiss");
   };
 
   // ── Normieren + Zwischenspeicher ──────────────────────────────────────────
@@ -856,25 +1213,27 @@
   }
   const FEST = { weiss: [0.94, 0.95, 0.96], grau: [0.62, 0.65, 0.68], dunkel: [0.17, 0.19, 0.22], glas: [0.13, 0.19, 0.25], reifen: [0.07, 0.07, 0.08],
                  licht: [1, 0.93, 0.7], rot: [0.85, 0.12, 0.1], holz: [0.55, 0.36, 0.2], haut: [0.93, 0.74, 0.6], fell: [0.45, 0.28, 0.16], segel: [0.97, 0.97, 0.95],
-                 haar: [0.3, 0.2, 0.13], schuhe: [0.22, 0.2, 0.19], flamme: [1, 0.62, 0.15] };
+                 haar: [0.3, 0.2, 0.13], schuhe: [0.22, 0.2, 0.19], flamme: [1, 0.62, 0.15],
+                 geweih: [0.8, 0.7, 0.54], jute: [0.7, 0.56, 0.36], gold: [0.93, 0.72, 0.22] };
   function farbe(rolle, p) {
     if (rolle === "farbe") return rgb(p && p.farbe, "#48D6C4");
     if (rolle === "farbe2") return rgb(p && p.farbe2, "#FF896B");
     return FEST[rolle] || [0.8, 0.8, 0.8];
   }
   const ARTEN = ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende",
-                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter", "ski",
+                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "bus", "rad", "mountainbike", "wanderer", "wanderer_weihnachtsmann", "laeufer", "reiter", "ski", "schlitten",
                  "zug", "boot", "segelboot", "faehre", "kajak", "sup", "flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"];
   const NAMEN = { auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV",
-                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß",
-                  laeufer: "Laufen", reiter: "Reiten", ski: "Ski", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
+                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß · Wanderer", wanderer_weihnachtsmann: "zu Fuß · Weihnachtsmann",
+                  laeufer: "Laufen", reiter: "Reiten", ski: "Ski", schlitten: "Rentierschlitten", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
                   sup: "SUP", flugzeug: "Flugzeug", hubschrauber: "Hubschrauber", drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen",
                   drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°", drohne_profi: "Drohne · Profi-Kamera", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const LICHT = (() => { const l = [-0.45, 0.55, 0.75], n = Math.hypot(...l); return l.map((x) => x / n); })();   // Ost, Nord, oben
   /** Varianten je Verkehrsart (für eine spätere Auswahl im Studio: Art „auto“ → eine dieser Formen) */
   const VARIANTEN = { auto: ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende"],
                       drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"],
-                      wohnmobil: ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"] };   // 02.12.2026, T3 09.12.2026
+                      wohnmobil: ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"],     // 02.12.2026, T3 09.12.2026
+                      wanderer: ["wanderer", "wanderer_weihnachtsmann"] };   // 20.12.2026
   /** Vorschau als Bild (Auswahlkacheln): Ansicht schräg von vorn rechts oben, Maler-Verfahren (hinten zuerst), Licht wie
    *  im Studio. `p` = { farbe, farbe2, phase, ruhe }. Ergebnis: Canvas `px` × `px`, durchsichtiger Grund. */
   const _vorschauCache = new Map();
@@ -897,9 +1256,9 @@
     const F = {};
     for (let i = 0; i < n; i += 3) {
       const r = t.rolle[i], f = F[r] || (F[r] = farbe(r, p));
-      const d = Math.max(0, t.nor[3 * i] * LICHT[0] + t.nor[3 * i + 1] * LICHT[1] + t.nor[3 * i + 2] * LICHT[2]);
-      const h = 0.42 + 0.62 * d + (r === "licht" ? 0.4 : 0);
-      const R = Math.round(255 * Math.min(1, f[0] * h)), G = Math.round(255 * Math.min(1, f[1] * h)), B = Math.round(255 * Math.min(1, f[2] * h));
+      // Helligkeit je Ecke (weich schattierte Körper haben je Ecke eine eigene Normale), über die Fläche gemischt
+      const hv = (q) => 0.42 + 0.62 * Math.max(0, t.nor[3 * q] * LICHT[0] + t.nor[3 * q + 1] * LICHT[1] + t.nor[3 * q + 2] * LICHT[2]) + (r === "licht" ? 0.4 : 0);
+      const h0 = hv(i), h1 = hv(i + 1), h2 = hv(i + 2);
       const X = [], Y = [], Z = [];
       for (let k = 0; k < 3; k++) { const q = P[i + k]; X.push(W / 2 + (q[0] - mx) * s); Y.push(W / 2 - (q[1] - my) * s); Z.push(q[2]); }
       const fl = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
@@ -916,7 +1275,8 @@
           if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
           const z = w0 * Z[0] + w1 * Z[1] + w2 * Z[2], o = y * W + x;
           if (z >= tief[o]) continue;
-          tief[o] = z; pix[4 * o] = R; pix[4 * o + 1] = G; pix[4 * o + 2] = B; pix[4 * o + 3] = 255;
+          const h = w0 * h0 + w1 * h1 + w2 * h2;
+          tief[o] = z; pix[4 * o] = Math.round(255 * Math.min(1, f[0] * h)); pix[4 * o + 1] = Math.round(255 * Math.min(1, f[1] * h)); pix[4 * o + 2] = Math.round(255 * Math.min(1, f[2] * h)); pix[4 * o + 3] = 255;
         }
       }
     }

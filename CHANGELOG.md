@@ -14,7 +14,15 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.883] – 2026-12-21
+
 ### Added
+- **Christmas for the moving dot: a reindeer sleigh and Santa Claus.** The reindeer sleigh is a new moving-dot shape
+  of its own, next to ski: as a flat symbol (2D) and as a 3D model with a walking reindeer (antlers, a little bell),
+  Santa at the reins, a sack and presents in the back. Like every other shape it also works with Mapbox, on further
+  tours and as a means of transport in planned stages. The hiker gets a row "Hiker figure" with Santa Claus (red coat,
+  sack over the shoulder, walks in step) when the look is "3D model". The coat stays red; your colours go into the
+  sleigh, the runners and the presents. You find both under "Edit track" → moving dot.
 - **Video only from the hold: the camera move over the finished route.** The start flag below the timeline can now be
   dragged past the end of the ride into the hold. The video then starts there, with the route already fully drawn,
   and shows only your camera move in the hold. Test run, video, sound and the frame count follow; a snapshot of the
@@ -22,6 +30,13 @@ Bei jeder neuen Version:
   into the ride switches it off. The end flag works the same way: dragged into the hold, the video ends there.
 
 ### Changed
+- **All 3D models for the moving dot reworked.** People, the horse and the reindeer are no longer angular: body, arms
+  and legs are one continuous skin and round shapes are shaded smoothly (also wheels, the plane, the train, the
+  balloon). The T3-style camper bus has a raked front with a large windscreen and wipers, round headlights, indicators,
+  wheel arches, door seams, air vents and a pop-up roof with a luggage tray. All nine cars get pillars, wheel arches,
+  bumpers with number plates, a grille, door seams and handles; the estate car has a new body. Campers and the coach
+  get wheel arches, doors, an awning, rear lights and roof equipment; the panel van's sliding door is now on the right.
+  The train has a driver's cab at both ends, the boats have railings and windows, the ferry lifeboats and a mast.
 - **The animator waits until everything is loaded.** When you open a project or a tour, a spinner covers the app until
   the map, the line, all tours, the map and terrain tiles, signs and the vehicle are ready, so you no longer see the
   preview jump around, the line missing or tiles popping in. The text says what is still loading. Before, the wait
@@ -29,6 +44,12 @@ Bei jeder neuen Version:
   longer than 12 seconds (slow map service), a “Start anyway” button appears.
 
 ### Fixed
+- **Sharp 4K videos on OpenStreetMap and other non-aerial maps.** “Smooth map” (a slight blur against the shimmer of
+  fine aerial texture, on by default from 4K) ran on every map. On maps with printed names (OpenStreetMap, OpenTopoMap,
+  CyclOSM …) and on vector maps it made names and fine lines mushy, so a 4K video looked softer than the same video in
+  Full HD (measured edge sharpness 6.2 instead of 11.9 without it). It now only works on aerial maps (free aerial
+  images, MapTiler and Mapbox satellite); all other maps stay sharp. The command line `project-render` now takes the
+  map style and “Smooth map” from the project.
 - **The camera ends on your last keyframe, not on a hidden one.** The video assistant's closing flight places
   keyframes across the hold at the end. After shortening the hold or the animation, some of them lay behind the end of
   the timeline, invisible. They were still pulled onto the last frame and pushed aside a keyframe you set there: the

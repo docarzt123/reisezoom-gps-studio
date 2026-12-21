@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Sat, 19 Dec 2026 08:21:55 +0000</lastBuildDate>
+<lastBuildDate>Mon, 21 Dec 2026 07:11:33 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.883</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-883</link>
+<guid isPermaLink="false">gps-studio-v0.9.883</guid>
+<pubDate>Mon, 21 Dec 2026 12:00:00 +0000</pubDate>
+<description>Weihnachten für den Laufpunkt: Rentierschlitten und Weihnachtsmann — Der Rentierschlitten ist eine neue Form für den Laufpunkt, gleich neben Ski: als flaches Symbol und als 3D-Modell mit einem Rentier im Schritt, dem Weihnachtsmann an den Zügeln, Sack und Geschenken hinten. Er geht überall, wo die anderen Formen gehen, auch bei weiteren Touren und als Verkehrsmittel in geplanten Etappen. Beim Wanderer gibt es im 3D-Modell die neue Zeile „Wanderer-Figur“ mit dem Weihnachtsmann (roter Mantel, Sack über der Schulter). Du findest beides unter „Track bearbeiten“ beim Laufpunkt.
+
+Video nur aus dem Halt: die Kamerafahrt über die fertige Strecke — Das Start-Fähnchen unter der Zeitleiste lässt sich jetzt über das Ende der Fahrt hinaus in den Halt ziehen. Das Video beginnt dann dort: Die Strecke ist schon ganz gezeichnet, und es läuft nur noch deine Kamerabewegung, zum Beispiel ein Schwenk oder ein Kreisen über die ganze Runde. Der Halt geht dafür bis 120 Sekunden (vorher 20). Das End-Fähnchen funktioniert genauso.
+
+Alle 3D-Modelle für den Laufpunkt überarbeitet — Menschen, Pferd und Rentier sind nicht mehr kantig: Körper, Arme und Beine sind aus einem Guss, und runde Formen sind weich schattiert. Der Bus im T3-Stil hat eine schräge Front mit großer Scheibe, runde Scheinwerfer, Blinker, Radläufe und ein Aufstelldach mit Gepäckträger. Alle Autos bekommen Säulen, Radläufe, Stoßstangen mit Kennzeichen, Kühlergrill, Türfugen und Griffe. Wohnmobile, Reisebus, Zug, Boote und Fähre haben ebenfalls mehr Feinheiten.
+
+Der Animator wartet, bis alles geladen ist — Beim Öffnen eines Projekts oder einer Tour liegt jetzt eine Ladeanzeige über der App, bis Karte, Linie, alle Touren, Gelände, Schilder und das Fahrzeug da sind. So siehst du die Vorschau nicht mehr springen, und es tauchen keine Kacheln mehr nach und nach auf. Der Text sagt, was noch lädt. Dauert etwas länger als 12 Sekunden, erscheint ein Knopf, mit dem du trotzdem anfangen kannst.</description>
+</item>
 <item>
 <title>v0.9.878</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-878</link>
@@ -223,19 +236,6 @@ Große Renders scharf — Die Karte wurde höchstens 4096 Pixel breit gezeichnet
 <description>Drohnen und Flugzeuge stecken nicht mehr halb im Boden — Lief eine Tour nicht als Flug, etwa eine geplante Route, standen Drohne, Flugzeug, Hubschrauber, Gleitschirm und Ballon mit ihrer Mitte auf dem Boden, und die untere Hälfte verschwand im Gelände. Bei der FPV-Drohne waren die Ringe um die Rotoren dann weg oder nur als lose Bögen zu sehen. Jetzt schweben die Modelle knapp über dem Boden. Im echten Flug ändert sich nichts.
 
 FPV-Drohne ohne schwarze Platte — Unter der Drohne mit den Ringen lag eine dunkle Bodenplatte, die wie ein schwarzer Klotz wirkte. Sie ist weg, schmale Arme verbinden jetzt den Rumpf mit den Motoren.</description>
-</item>
-<item>
-<title>v0.9.859</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-859</link>
-<guid isPermaLink="false">gps-studio-v0.9.859</guid>
-<pubDate>Wed, 11 Nov 2026 12:00:00 +0000</pubDate>
-<description>Höhen aus dem Gelände ergänzen — Touren ohne Höhendaten, zum Beispiel geplante Routen aus einem Routenplaner, zeigen im Archiv jetzt „—“ statt „0 m“, das sah nach einer flachen Tour aus. Daneben, in der Detailspalte des Archivs und auf der Tour-Seite, holt der Knopf „Höhen aus dem Gelände ergänzen“ die Höhen aus dem Geländemodell der Karte und speichert sie als neue Version der Tour. Das Original bleibt. Touren, in denen an jedem Punkt genau 0 m steht (so schreiben manche Geräte „Höhe unbekannt“), zählen jetzt auch als Touren ohne Höhe, auch die schon im Archiv.
-
-Daten-Animator zeigt dieselben Zahlen wie Animator und Archiv — Höhenmeter, höchster und tiefster Punkt, Spitzentempo und Ø Tempo kommen jetzt aus allen aufgezeichneten Punkten, in Vorschau, Video und Web-Export gleich. Vorher konnte dieselbe Motorradtour im Daten-Animator ein anderes Höchsttempo haben als im Animator.
-
-Schlagwort-Filter alphabetisch — Die Liste „Alle Schlagwörter“ im Archiv ist jetzt von A bis Z sortiert (OA8 vor OA10). Ein kleiner Knopf daneben schaltet auf „häufigste zuerst“ und zurück. Es stehen jetzt alle Schlagwörter drin, auch seltene, und ein neu vergebenes ist sofort da.
-
-Track-Check mit der richtigen Fortbewegung — Der GPX-Inspektor nahm für jede Tour die zuletzt gewählte Fortbewegung. Nach einer Wanderung wurde eine Motorradtour deshalb mit den Grenzen fürs Gehen geprüft und meldete viele falsche Sprünge. Touren aus dem Archiv öffnen jetzt mit ihrer eigenen Art.</description>
 </item>
 </channel>
 </rss>
