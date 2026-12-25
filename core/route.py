@@ -1011,9 +1011,9 @@ def map_match(
 # Stationen mit ihrer eigenen Art: Straße (Auto/Rad/zu Fuß) über den Routendienst, Flug/Boot/Zug als Großkreis.
 # 13.10.2026 (Marc: „neue Verkehrsarten wie Wohnmobil, Fähre und Gleitschirm“) — eine Art je Symbol (ui/img/bewegung/).
 # Motorrad stand vorher nicht in der Liste und wurde in der Reiseroute still zum Auto.
-ARTEN_STRASSE = {"auto": "driving", "motorrad": "driving", "wohnmobil": "driving", "bus": "driving",
+ARTEN_STRASSE = {"auto": "driving", "motorrad": "driving", "wohnmobil": "driving", "expeditionsmobil": "driving", "bus": "driving",
                  "rad": "cycling", "mountainbike": "cycling",
-                 "wanderer": "walking", "laeufer": "walking", "reiter": "walking"}
+                 "wanderer": "walking", "laeufer": "walking", "rollstuhl": "walking", "reiter": "walking"}   # 23.12.2026 + Rollstuhl, Expeditionsmobil
 ARTEN_GERADE = ("flugzeug", "hubschrauber", "drohne", "gleitschirm", "heissluftballon",   # 10.11.2026 + Drohne
                 "boot", "segelboot", "faehre", "kajak", "sup", "zug", "ski", "schlitten")
 ARTEN = tuple(ARTEN_STRASSE) + ARTEN_GERADE

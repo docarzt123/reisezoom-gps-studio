@@ -445,15 +445,15 @@ line style (solid, dashed, dotted, dash-dot, tube) with spacing, shadow, glow, t
 reduction in percent and the **running dot** (show, ball, arrow in travel direction or a
 vehicle, size; "arrow smoothing" applies to all arrows). You pick the shape as a picture tile; below it,
 **Two tabs, 2D and 3D (since 2026-11-08):** above the tiles you choose **2D** (ball, glowing dot, arrow, the vehicles as picture
-or symbol, your own picture — with the vehicle look below) or **3D** (the 22 vehicles as 3D models; with the 3D tube also comet
+or symbol, your own picture — with the vehicle look below) or **3D** (the 24 vehicles as 3D models; with the 3D tube also comet
 arrow, comet, 3D arrow and 3D puck first; car shape, drone type and motion speed in the track editor). Clicking a tab only shows its tiles;
 a tile makes the choice.
 **"Vehicle look (all vehicles)"** offers twelve tiles (2D tab only): badge (the drawn symbol), **symbol** (since v0.9.792, see below) or photorealistic, pencil &
 watercolour, comic, pictogram, engraving, neon, pixel art, blueprint, paper, clay. These pictures are drawn
 from above, lie flat on the map and turn with the direction of travel — on planned stages too. **Symbols for every way of
-travelling (since v0.9.792):** 22 simple top-down symbols — car, motorbike, camper van, bus, bike, mountain bike, hiker,
-runner, horse rider, ski, reindeer sleigh (since v0.9.883), train, boat, sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider, hot-air balloon. They
-lie flat on the map and turn with the route. **3D model (new, 3D tab):** the same 22 kinds as real 3D vehicles that stand on the
+travelling (since v0.9.792):** 24 simple top-down symbols — car, motorbike, camper van, expedition truck (since v0.9.884), bus, bike, mountain bike, hiker,
+runner, wheelchair (since v0.9.884), horse rider, ski, reindeer sleigh (since v0.9.883), train, boat, sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider, hot-air balloon. They
+lie flat on the map and turn with the route. **3D model (new, 3D tab):** the same 24 kinds as real 3D vehicles that stand on the
 map, turn with the camera and tilt on slopes; hikers, runners, cyclists, riders, paddlers and wheels move with the ride
 (along the distance covered; when the dot stops — photo stop, end — the figures settle into a resting pose: the hiker
 stands upright, pedals level, paddle still; the helicopter rotor, the drone's rotors and the balloon's burner keep going). **Motion speed (3D models)** in the track editor (0.25–3×) sets
@@ -461,7 +461,7 @@ the base pace. Two colours of your own come from **"Vehicle colours" → Fixed c
 **Size**. For the car, **"Car shape"** offers nine: estate, small car, saloon, SUV, sports car, convertible (with driver),
 pick-up, minibus, off-roader. For the **drone** (since 2026-11-10) the same row is called **"Drone type"** with six
 shapes: travel drone (folding arms), mini with prop guards, FPV with ducted props, FPV racer, 360° drone (one lens on top,
-one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab), high-roof camper van or (since v0.9.875) a boxy T3-style camper bus with pop-up roof. For Christmas (since v0.9.883) there are two new ones: the **reindeer sleigh** as a moving-dot shape of its own (a tile in 2D as a symbol and in 3D as a model: a walking reindeer, Santa at the reins, sack and presents in the back), and for the **hiker** the row **"Hiker figure"** with **Santa Claus** (red coat, sack over the shoulder). The coat stays red; your colours go into the sleigh, the runners and the presents. They are coloured like the symbols (line colour or fixed colours). Also in
+one below) and pro camera drone. For the **camper** (since v0.9.872) it is **"Camper shape"**: coachbuilt (over-cab), high-roof camper van or (since v0.9.875) a boxy T3-style camper bus with pop-up roof. For Christmas (since v0.9.883) there are two new ones: the **reindeer sleigh** as a moving-dot shape of its own (a tile in 2D as a symbol and in 3D as a model: a walking reindeer, Santa at the reins, sack and presents in the back), and for the **hiker** the row **"Hiker figure"** with **Santa Claus** (red coat, sack over the shoulder). The coat stays red; your colours go into the sleigh, the runners and the presents. The **wheelchair** (since v0.9.884) is an active wheelchair: the person pushes the hand rims in time with the ride and rests the hands on the thighs when standing still; colour 1 is the frame, colour 2 the clothes. The **expedition truck** (since v0.9.884) is a high all-terrain truck with a living cabin, spare wheel, sand boards and solar panels; colour 1 is the cab and cabin, colour 2 the stripe, sand boards and jerrycans. **On slopes (since v0.9.884)** all moving dots lie on the terrain, lengthways and sideways, instead of cutting into the map: vehicles up to 45°, people on foot only half as much, boats and aircraft stay level. The flat symbols and pictures that turn with the route tilt too. **When the camera zooms out (since v0.9.884)** to the whole tour, the moving dot gets smaller, like the track line: to roughly two thirds with **"Scale with zoom"** at 50 % (look panel of the main tour). While travelling it always has exactly the size you set; at 0 it stays the same size everywhere. They are coloured like the symbols (line colour or fixed colours). Also in
 the air and on the 3D tube (head “Like the moving dot”). Needs the free maps — with Mapbox and for further tours the
 symbol is shown. Below you choose the **symbol colours** (for all of them): **Line colour**
 uses the tour's colour with a matching accent, **Fixed colours** two colours of your choice (body and accent, “Default”
@@ -1431,6 +1431,7 @@ when you start it, and it needs a new track in the inbox.
 - **Track check: find the archive's errors in the inspector.** If the archive flags a tour with “track has errors”, open it with “Repair in inspector”. At the top of the inspector the track check lists each kind of finding, and below it the individual spots as small buttons with their kilometre. A click jumps there, marks it on map and elevation profile and offers “Repair”. After repairing and “Replace in archive” the notice in the archive is gone. If the archive's result comes from an older check, GPS Studio checks the tour again when you open it and tells you what changed — often there is nothing left to repair.
 - **Logbook: change the way of travelling.** On the tour page, the logbook entry menu “⋯” has **“Change type”**: drive, ferry, hike, walk, bike, run, water sports or break. A type GPS Studio only guessed can be confirmed there. The change applies everywhere — inspector, Animator, video assistant and the tour summary. “Undo” below the list takes it back.
 - **Show the stage's vehicle.** In the stage editor, below “Travelling by”, there is the switch **“Show the stage's vehicle”**. On (default), the moving dot becomes the section's means of transport — car, plane, boat. Off, it keeps the shape you set under “Moving dot” (ball, arrow, symbol or own image); the means of transport then only decides whether the line follows the road or flies as an arc. No dot at all, just the line: button “Set up moving dot …” right below it, then untick “Show moving dot”. The switch applies per stage and takes effect at once.
+- **Stage moving dot in 3D (since v0.9.884).** In the stage editor, switch between **2D** and **3D** to the right of “Travelling by”: the means of transport then moves as a 3D model, and for car, drone, camper van and hiker you pick the body shape below. 2D or 3D applies to all vehicles in the project. If you want something else to move, Santa Claus for example, click “Set up moving dot …” and pick a shape in the “3D” tab — “Show the stage's vehicle” switches off by itself. Every track has this tab; several tours move in 3D when they run one after another.
 - **Place search: town before village.** If several places share a name, the search takes the town before the village (“Lindau” → Lindau (Bodensee), “Frankfurt” → Frankfurt am Main). If a neighbouring station is already set, the nearest place of that name wins.
 - **Media:** photos you move or rename in Finder or Explorer show up in their new place right away, with the date that is now in the file (see “Keep up to date by itself”).
 
@@ -1495,8 +1496,8 @@ start and destination are then prefilled with the end of the tour before and the
 gets its own row (🗺, ✎ edits it again) and runs like any tour; the running dot shows the vehicle of the current
 section. The stage belongs to the project (it also travels in the `.rzproj`) and has no clock time.
 
-**Means of transport.** At the very top of the editor is the **“Travelling by”** row with 22 symbols (since v0.9.792, drone since 2026-11-10, reindeer sleigh since v0.9.883): car,
-motorbike, camper van, bus, bike, mountain bike, hiker, runner and horse rider follow roads and paths; ski, reindeer sleigh, train, boat,
+**Means of transport.** At the very top of the editor is the **“Travelling by”** row with 24 symbols (since v0.9.792, drone since 2026-11-10, reindeer sleigh since v0.9.883, wheelchair and expedition truck since v0.9.884): car,
+motorbike, camper van, expedition truck, bus, bike, mountain bike, hiker, runner, wheelchair and horse rider follow roads and paths (the wheelchair takes the same way as the hiker; GPS Studio does not check whether it is step-free); ski, reindeer sleigh, train, boat,
 sailboat, ferry, kayak, SUP, plane, helicopter, drone, paraglider and hot-air balloon go in an arc (ski and sleigh with heights from the
 terrain, water and air flat). A click applies to all sections — or, with a point selected, from that point on. Single
 sections are changed in the list between two stops; there you can also switch off “Road” (“Arc” for the arc ones), and
@@ -1528,8 +1529,11 @@ longer spins a full turn at the end.
 **Apply a stage and change it later.** While the editor is open, the stage is a sketch; only **“Apply stage”** turns it
 into a track for preview and video (a hint in the editor reminds you — if you start the preview with the editor open, the
 app applies the stage by itself). You can change it at any time: in the list under *Tracks* the **pencil ✎** of the stage opens the same
-editor as when creating it, already filled in — add or move points, set the height, then apply again. Colour and moving
-dot are reached there via **“Look of the line …”**. **Place search:** the app asks two map services at
+editor as when creating it, already filled in — add or move points, set the height, then apply again. A different **means of transport** shows on the map
+right away for a finished stage; the matching route (footpath instead of road, flight arc …) is calculated by “Apply stage”. **“Cancel”**
+brings the old means of transport back. At the top of the editor
+are two tabs: **“Route”** and **“Line & moving dot”** — the latter has every setting of a normal GPX track (flat line or 3D tube, colour,
+width, afterglow, moving dot). Switching tabs applies your changes to the route. **Place search:** the app asks two map services at
 the same time (Photon and Nominatim, both OpenStreetMap) and takes the first answer; while searching you can press
 **“Cancel”** and click the place on the map instead.
 
@@ -2546,6 +2550,10 @@ Loads a GPX file and renders an MP4 in which the track line is animated, drawn o
   shrink automatically, in proportion to the tour — otherwise the tube filled half the picture. For drone files the switch
   **✈ Flight in the air** now also appears under **Map** when the file has no “height above take-off”: the line then hangs
   at its real flight altitude instead of running as a tube just above the ground.
+- **3D tube up close (since v0.9.884)** — when you zoom in close to the route, the tube stops getting thicker on screen at a
+  certain point. Glow, shadow, height above the ground and the comet head shrink along with it; from farther away nothing
+  changes. Cars, hikers, boats and all other 3D models that do not fly always stand on the ground. Aircraft and the comet
+  heads stay up at the tube. If you don't want a tube at all, set **Display** to *Flat*.
 - **3D tube, comet and afterglow (new, 06.11.2026)** — in the track's appearance panel (✎ next to the tour), **Display**
   switches between *Flat* (the line lies on the map) and *3D tube*: the track floats as a glossy tube just above the
   terrain. At the front, the **Head** is a glowing **comet** — a white ball the tube comes out of; the *Comet arrow* (default) glows the same way, with the tube coming out of its notch and the glow behind it like an engine. Right at the head the tube has the head's colour and then turns into the glow; alternatively *3D arrow*

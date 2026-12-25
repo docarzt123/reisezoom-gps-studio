@@ -14,6 +14,52 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.884] – 2026-12-25
+
+### Added
+- **Wheelchair for the moving dot.** A new moving-dot shape next to the runner: as a flat symbol (2D) and as a 3D model
+  of an active wheelchair. In 3D the person pushes the wheels at the hand rims in time with the ride and rests the hands
+  on the thighs when the dot stands still. The frame takes your first vehicle colour, the clothes the second. In planned
+  stages the wheelchair is a means of transport of its own that follows roads and paths like the hiker, with heights
+  from the terrain.
+- **Expedition truck for the moving dot.** A high all-terrain truck with a living cabin, spare wheel, sand boards, snorkel
+  and solar panels: as a flat symbol (2D) and as a 3D model with turning wheels. In planned stages it is a means of
+  transport of its own that follows the road like the camper van.
+- **3D moving dot for stages you draw yourself.** The stage editor now has a 2D/3D switch right above the means of
+  transport, with the body shape (car, drone, camper van, hiker) below it. The look of every further track has the 3D tab
+  too, not just the first one, and "Show the stage's vehicle" can be switched there as well.
+- **Every track setting for stages too.** The pencil of a stage now opens two tabs: "Route" and "Line & moving dot", the
+  latter with the same settings as any GPX track (flat line or 3D tube, colour, width, afterglow, moving dot). Changes to
+  the route are applied when you switch tabs; they used to be lost.
+- **A new means of transport shows on the map right away.** Clicking hiker instead of car in the editor of a finished stage
+  changes the moving dot at once; before, it kept the old vehicle until "Apply stage". The route is still recalculated with
+  "Apply stage", and that button now stays visible at the bottom of the panel. "Cancel" brings the old vehicle back.
+
+### Changed
+- **The moving dot gets smaller when the camera zooms out.** In the overview of the whole tour a 3D vehicle used to be as
+  long as a kilometre of track. It now shrinks with the same curve as the track line (setting "Scale with zoom", at 50 %
+  to roughly two thirds), at the end as well as in the overview at the start. While travelling it always has exactly the
+  size you set, also on short tours and with a fixed camera. Setting 0 keeps it the same size everywhere.
+- **Moving dots lie on the slope instead of cutting into the map.** 3D models used to tilt in the direction of travel only
+  (25° at most) and never sideways, so on a side slope the uphill half sank into the ground. They now follow the terrain
+  lengthways and sideways, up to 45° for vehicles; people on foot lean only half as much, boats and aircraft stay level.
+  On uneven ground the model is raised so that at most the tyres sink in. The shadow lies on the slope too, the flat symbols
+  tilt with it, and arrow and puck on the 3D tube tilt sideways. The tilt is smoothed over a short moment of the video, the
+  same in preview and video.
+
+### Fixed
+- **The 3D tube no longer fills the picture when the camera gets close.** Its thickness, glow, shadow and height above the
+  ground are metres in the landscape, so at walking distance it turned into a huge white pipe. Beyond a certain zoom it now
+  stays equally thick on screen, and glow, shadow, height above the ground and head shrink along with it. From farther away
+  nothing changes. The thickness slider still works up close. Same in preview and video.
+- **Vehicles no longer float at tube height.** Cars, hikers, bikes, boats and all other 3D models that do not fly now stand on
+  the ground when the track is a 3D tube. Aircraft and the comet heads stay up at the tube.
+- **The stage's vehicle was missing in new projects.** New projects start with the 3D tube, and its comet arrow replaced the
+  plane, car or boat of a stage even though "Show the stage's vehicle" was on. The vehicle now moves; pick comet or arrow
+  yourself and it takes over again.
+- **A shape picked for a stage was ignored** while "Show the stage's vehicle" was on. Picking a shape now switches that off,
+  as one single undo step.
+
 ## [0.9.883] – 2026-12-21
 
 ### Added

@@ -4877,7 +4877,7 @@ Punkt an `__rzVideoSek` schon steht und noch steht (Schritte 0,1 s, max. 0,8 s, 
 `min(smooth(zurück), smooth(voraus))` — deterministisch beim Springen, geht vor dem Losfahren wieder in den Schritt.
 Hubschrauber und Ballon (`_MODELL_UHR`): Phase an der Videozeit, keine Ruhe — Rotor/Flamme laufen im Stand weiter.
 rz-modelle: `mesh(art, phase, ruhe)` (8 Ruhestufen im Cache), Modelle mischen ihre Pose zur Ruhe (`bein`, `mix`); Prüfstand
-`__rzModellBewegung`; Neigung aus dem Gelände über ±max(15 m, halbe Modelllänge). Wo nur ein Bild geht (weitere
+`__rzModellBewegung`; Neigung am Hang s. „Laufpunkte am Hang“ (0.9.884). Wo nur ein Bild geht (weitere
 Touren, Etappen-Editor, Mapbox) gilt `3d` wie `symbol` (`_fzAlsSymbol`). Test: `test_laufpunkt_modell3d.py`.
 **Zeitleiste (08.11.2026):** Spaltenbreite `--tl-lbl` (CSS-Variable statt fest 84 px, Griff `.tl-lbl-griff`, localStorage
 `rz-tl-beschriftung`); Höhenziehen kappt zuerst die Spurhöhe (`_tlSSetzen(…, ziehen)`, `_tlSKappen` per Halbierungssuche)
@@ -10123,3 +10123,75 @@ unsignierte exe, weil sie `reg.exe` (MachineGuid lesen) und `notepad` (Logdatei 
 einem Tag-Sprung). Jetzt merkt sich `render` den obersten sichtbaren Eintrag (`data-lba-id`, sonst den Tagesblock) samt
 Abstand und stellt ihn wieder her. Läuft gerade ein Sprung (`zumTag` → `Z.sprung`, 900 ms), landet die Ansicht nach dem
 Neuzeichnen direkt auf dem Zieltag. Gilt für Tourseite und GPX-Inspektor (gemeinsame Datei).
+
+## Rollstuhl als Laufpunkt und Verkehrsart (23.12.2026, v0.9.884)
+
+- Eigene Bewegungsart `rollstuhl`, verdrahtet wie `schlitten`: `ARTEN` in `ui/js/bewegung.js`, `FAHRZEUGE` /
+  `FAHRZEUG_NAMEN` / `_ET_ZEIT` in `module.js`, `animator.dot.fz_rollstuhl` in de/en/es. Anders als der Schlitten folgt er
+  dem Weg: `ARTEN_STRASSE` in `core/route.py` (Profil `walking`) und `_ET_STRASSE` in `module.js`, beide zusammen pflegen.
+  Ein eigenes Rollstuhl-Profil (Stufen, Gefälle, Belag) gibt es nicht; das Handbuch sagt das.
+- Symbol: `scripts/rollstuhl_symbol.py` → PNG → `symbol_svg` → `ui/img/bewegung/rollstuhl.svg` → `bewegung_pfade.js`.
+- 3D: `M.rollstuhl` in `ui/js/rz-modelle.js`. Jedes Rad entsteht in einem eigenen `Teile` und wird mit 5° Sturz an seinen
+  Platz gesetzt (`amRad` rechnet Punkte am Rad um, auch für die Hände). Ein Zyklus ist ein Schub: 45 % läuft die Hand
+  genau mit dem Greifreifen mit, danach schwingt sie zurück. Je Zyklus eine halbe Radumdrehung, dadurch schließt sich das
+  Speichenbild (8 Speichen, 4 Halter) ohne Sprung. `Teile.mensch` kennt dafür `arme[].knick` (Richtung des Ellbogens);
+  ohne Angabe gilt die bisherige.
+- Test: `test_rollstuhl_laufpunkt` (Bilder mit `RZ_ROLLSTUHL_BILDER=<Ordner>`).
+
+## Expeditionsmobil (23.12.2026, v0.9.884)
+
+- Eigene Bewegungsart `expeditionsmobil`, verdrahtet wie `rollstuhl`, folgt der Straße (Profil `driving`): `ARTEN_STRASSE` in
+  `core/route.py`, `_ET_STRASSE` in `module.js`. Symbol: `scripts/expeditionsmobil_symbol.py`. 3D: `M.expeditionsmobil` in
+  `ui/js/rz-modelle.js`, bewusst ohne Marke. Test: `test_expeditionsmobil_laufpunkt`.
+
+## Laufpunkt im Überblick kleiner (23.12.2026, v0.9.884)
+
+- `_dotZoomFaktor()` in `modules/animator/ui/module.js`: `clamp(2^(0,44·s·(zoom − bezug)), 0,6, 1)`, `s` = Regler
+  `track_mitzoomen` (Werk 0,5), `bezug` = min(Einpass-Zoom + 3 wie die Linie, Fahrt-Zoom). Anders als die Linie nie über 1.
+- `_dotFahrtZoom()` = Median von 41 Proben der geplanten Kamera zwischen Intro-Ende und Track-Ende. Ohne diesen Bezug wäre
+  der Punkt bei kurzen Touren und bei fester Kamera schon während der Fahrt kleiner.
+- Der Faktor geht als FUNKTION (`faktor`) an `rz-figur3d` (× `minPx`) und `rz-punkt3d` (× `cssPx`) und wird je gezeichnetem
+  Bild gefragt — der Kartenzoom ändert sich auch ohne neue Stelle. Die Quelle `anim-dot` (nur Mapbox) trägt ihn in `sk`.
+- Köpfe der 3D-Röhre bleiben unberührt (echte Metergröße). Prüfstand `window.__rzDotZoom()`, Test `test_laufpunkt_ueberblick`.
+
+## 3D-Röhre aus der Nähe (24.12.2026, v0.9.884)
+
+- `_roehreNah()` → 0,01…1: ab `ROEHRE_NAH` (2 % der kürzeren Bildkante, × √(Dicke/12 m)) wird die Röhre im Bild nicht mehr dicker,
+  nie dünner als Liniendicke × 1,4. Anteil der Bildfläche statt Bildpunkte: Vorschau = Video. Echter „Flug in der Luft“ → 1.
+- Wird je gezeichnetem Bild gefragt, kein Neuaufbau beim Zoomen: `rz-line3d` `opts.nah` (Dicke aller Meter-Spuren über
+  `u_breiteM`, Höhe über Grund der Spuren mit `nahHebM` über `u_senkM`), `rz-figur3d`/`rz-punkt3d` `nah` an der Figur bzw. am Punkt.
+- `_flugPunkt`: 3D-Modelle, die nicht in `rzModelle.LUFT` stehen, bekommen auf der Röhre `agl: 0` (Boden).
+- Prüfstand `window.__rzRoehreNah()`, abschaltbar mit `__rzRoehreSetzen({ …, nah: false })`; Test `test_roehre_nah`.
+
+## 3D-Laufpunkt bei Etappen (24.12.2026, v0.9.884)
+
+- `_dotKacheln(…, mitKopf, opt)`: Reiter 2D/3D an jedem Track; `mitKopf` nur noch für die Köpfe der 3D-Röhre (Haupt-Tour).
+  `opt = { zeigt, etFz, vorWahl }`: Laufpunkt an? · fährt das Etappen-Fahrzeug? (dann stellt der Reiter `anim-dot-fz-stil`
+  direkt um) · vor einer Kachelwahl `etappe.fz_zeigen = false` (außer die Etappe fährt genau damit).
+- `_flugPunkt`: Röhrenkopf nur, wenn `_dotIstEtFz()` falsch ist (Schlüssel `h-…`/`e<n>-…` aus `_dotStilAktuell`) — sonst
+  verdrängt der Standard-Komet-Pfeil neuer Projekte das Fahrzeug.
+- Bauform-Zeilen `[data-nur-auto3d]` füllt `_autoKacheln` aus `zeile.__arten()` (Etappe: ihre Verkehrsmittel), Sichtbarkeit
+  `_zeile3dAn`; dieselbe Zeile steht im Etappen-Editor, dort auch der Umschalter `[data-fz-dim]`.
+- `createUndoController().zusammen(label, fn)`: mehrere synchrone Änderungen eines Klicks = ein ⌘Z-Schritt.
+  ⌘Z stellt auch `fz_zeigen` wieder her (`_fzZeigenZurueck`).
+- `_etFzSofort(E)`: Verkehrsmittel einer übernommenen Etappe sofort in `etappe.arten`/`abschnitte[].art` (nur bei gleichen
+  Stationen); `etappe.strecke_arten` = Arten, für die der Weg gerechnet ist — vorhanden heißt „Weg offen“ (`E.stand = ""`).
+  `_etAbbrechen` stellt `E.beimOeffnen` wieder her, ✕ behält den Wechsel.
+- Reiter `_etReiterHtml` in Etappen- und Track-Editor (`[data-et-reiter]`); Wechsel zu „Linie & Laufpunkt“ übernimmt eine
+  geänderte Route (`_etUebernehmen` liefert den neuen Pfad).
+- Test: `tests/test_etappe_laufpunkt_3d.py`.
+
+## Laufpunkte am Hang (23.12.2026, v0.9.884)
+
+- `ui/js/rz-hang.js` (`window.rzHang`): `ebene(map, lng, lat, drehung, halbBreite, halbLänge, versatzVorn, bahn)` gibt
+  `{quer, laengs, auflage(q, l)}` zurück (Steigungen als Tangens) oder `null` ohne Gelände. Die Neigung kommt aus einem Quadrat in
+  Ost/Nord (halbe Seite max(10 m, 0,75 × Standfläche)), `auflage` aus 5 × 5 Punkten unter der Standfläche.
+- `bahn` = Stellen des Laufpunkts in ±0,4 s Videozeit mit Dreiecksgewicht (`_hangBahn` in `module.js`). Ohne sie kippte ein
+  Modell bei schneller Fahrt um bis zu 8° je Bild. Nur aus der Zeitachse gerechnet, also Vorschau = Video.
+- `rz-figur3d` rechnet je Zeichnung mit der GEZEICHNETEN Größe (`_groesseM`, wegen `minPx` oft ein Vielfaches von `groesseM`);
+  darum steht die Neigung der Modelle dort und nicht mehr in `_modellZeigen`. `rzModelle.standflaeche(art)` = Punkte nahe dem
+  Boden in Phase 0, `rzModelle.hang(art)` = Anteil und Grenze: Fahrzeuge und Tiere 1/45°, zu Fuß 0,5/20°, Wasser und Luft 0.
+  Angehoben wird höchstens um 0,4 Modelllängen, 3 % dürfen einsinken. Der Schatten liegt auf der Hangfläche.
+- Köpfe der Röhre behalten `neigung` längs und kippen quer dazu. `rz-punkt3d` (`_kippung`) legt flache Bilder an den Hang; vom
+  Betrachter weg nur so weit, dass sie mindestens 3/4 so breit wirken wie waagrecht. In der Luft läuft beides weich aus (`bodennah`).
+- Prüfstand: `_hang`, `_hebenM`. Test: `test_laufpunkt_hang` (nachgestelltes Gelände, ohne Netz).

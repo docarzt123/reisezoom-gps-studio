@@ -1608,7 +1608,9 @@ body.is-rendering .anim-transport { pointer-events: none; opacity: 0.4; }
 /* Abschnitt zwischen zwei Stationen: eingerückt an einer Verbindungslinie, Fahrzeug + Straße/Bogen in einer Zeile */
 .anim-etappe-editor .et-art { display: flex; align-items: center; gap: 6px; margin: 2px 0 2px 7px; padding: 3px 0 3px 12px; border-left: 2px solid color-mix(in srgb, var(--accent, #48d6c4) 45%, transparent); font-size: 11px; color: var(--text-muted); }
 .anim-etappe-editor .et-art select { flex: 1; min-width: 0; font-size: 11.5px; }
-.anim-etappe-editor .et-fuss { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+/* bleibt beim Scrollen unten stehen: „Etappe übernehmen“ war bei kleinem Fenster nicht zu sehen */
+.anim-etappe-editor .et-fuss { display: flex; gap: 6px; margin-top: 8px; padding: 8px 0; align-items: center;
+  position: sticky; bottom: 0; z-index: 3; background: var(--panel-bg, #1c252e); border-top: 1px solid var(--border); }
 .anim-tour-row.ist-geplant .anim-tour-name::before { content: "🗺 "; }
 
 /* 07.10.2026 — Etappe zeichnen (Vorbild MapAnimator, in unseren Farben): Punkte als Kreise, ausgewählt türkis, Hebel mit
@@ -1646,6 +1648,17 @@ body.is-rendering .anim-transport { pointer-events: none; opacity: 0.4; }
 .anim-etappe-editor .et-fahrzeuge { margin: 0 0 10px; }
 .anim-etappe-editor .et-fz-titel { font-size: 11.5px; font-weight: 600; margin-bottom: 5px; }
 .anim-etappe-editor .et-fz-titel .muted { font-weight: 400; }
+.anim-etappe-editor .et-fz-titel { display: flex; align-items: center; gap: 5px; }
+/* Etappe: Reiter „Route“ | „Linie & Laufpunkt“ (Etappen- und Track-Editor) */
+.et-reiter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 10px; }
+.et-reiter .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-weight: 600; }
+.et-reiter .btn.ist-an { border-color: var(--accent, #48d6c4); background: color-mix(in srgb, var(--accent, #48d6c4) 18%, transparent); }
+.anim-etappe-editor .et-fz-23d { display: inline-flex; gap: 4px; margin-left: auto; }
+.anim-etappe-editor .et-fz-23d .btn { font-size: 11px; font-weight: 600; padding: 2px 10px; }
+.anim-etappe-editor .et-fz-23d .btn.ist-an { border-color: var(--accent, #48d6c4); background: color-mix(in srgb, var(--accent, #48d6c4) 18%, transparent); }
+.anim-etappe-editor .et-fz-3d { width: 30px; height: 30px; object-fit: contain; }
+.anim-etappe-editor .et-fz-bauform { margin-top: 8px; }
+.anim-etappe-editor .et-fz-bauform label { display: block; font-size: 11px; margin: 6px 0 4px; }
 .anim-etappe-editor .et-fz-knoepfe { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; }   /* 13.10.2026: 20 Arten */
 /* 16.10.2026 — „Fahrzeug der Etappe zeigen“ + Hinweis, wo der Laufpunkt eingestellt wird */
 .anim-etappe-editor .et-fz-zeigen { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 7px; cursor: pointer; }

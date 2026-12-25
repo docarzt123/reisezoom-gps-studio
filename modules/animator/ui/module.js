@@ -74,9 +74,9 @@ function mountAnimator(body, headerActions, opts) {
   // 05.10.2026 — Laufpunkt als Fahrzeug-Symbol (_fahrzeugBild)
   const FAHRZEUGE = ["wanderer", "laeufer", "rad", "auto", "motorrad", "boot", "zug", "flugzeug",   // 11.10.2026 + Läufer
     // 13.10.2026 (Marc: Symbole je Bewegungsart) — gibt es nur als Symbol (ui/js/bewegung.js), nicht als Plakette/Bild
-    "wohnmobil", "bus", "mountainbike", "reiter", "ski", "schlitten", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 10.11.2026 + Drohne, 20.12.2026 + Rentierschlitten
+    "wohnmobil", "expeditionsmobil", "bus", "mountainbike", "rollstuhl", "reiter", "ski", "schlitten", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 10.11.2026 + Drohne, 20.12.2026 + Rentierschlitten, 23.12.2026 + Rollstuhl, Expeditionsmobil
   const FAHRZEUG_NAMEN = { wanderer: "Wanderer", laeufer: "Läufer", rad: "Fahrrad", auto: "Auto", motorrad: "Motorrad", boot: "Boot", zug: "Zug", flugzeug: "Flugzeug",
-    wohnmobil: "Wohnmobil", bus: "Bus", mountainbike: "Mountainbike", reiter: "Reiter", ski: "Ski", schlitten: "Rentierschlitten", segelboot: "Segelboot", faehre: "Fähre",
+    wohnmobil: "Wohnmobil", expeditionsmobil: "Expeditionsmobil", bus: "Bus", mountainbike: "Mountainbike", rollstuhl: "Rollstuhl", reiter: "Reiter", ski: "Ski", schlitten: "Rentierschlitten", segelboot: "Segelboot", faehre: "Fähre",
     kajak: "Kajak", sup: "SUP", hubschrauber: "Hubschrauber", drohne: "Drohne", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const FZ_NUR_SYMBOL = new Set(FAHRZEUGE.slice(8));
   // 07.10.2026 (Marc: „von jedem Verkehrsmittel 10 Stück … mehr Comic, realistischer, handgezeichnet, passend zu den
@@ -2316,7 +2316,14 @@ function mountAnimator(body, headerActions, opts) {
   window.__rzUndoControllers[_MODKEY] = _animUndoCtrl;
   /** 10.09.2026 (Marc: „Undo muss für alles gehen") — nach dem Zurückschreiben des
    *  Einstellungs-Blocks die Modul-Zustände nachziehen, die nicht an Feldern hängen. */
+  /** 24.12.2026 — „Fahrzeug der Etappe zeigen“ aus dem Undo-Stand in die laufende Etappe (selbes Objekt, die Reise hält es). */
+  function _fzZeigenZurueck(et, alt) {
+    if (!et || !alt) return;
+    if (alt.fz_zeigen === false) et.fz_zeigen = false; else delete et.fz_zeigen;
+  }
   function _animUndoNachziehen(snap) {
+    { const he = _hauptEt(), h2 = snap.haupt_etappe;
+      if (he && h2 && _pfadNFC(h2.gpx_path) === _pfadNFC(he.gpx_path)) _fzZeigenZurueck(he.etappe, h2.etappe); }
     // 23.09.2026 — Overlay-Boxen: Liste + offenes Modal auf den zurückgeholten Stand
     try { _ovTimingBoxen = null; _ctListeZeichnen(); if (window.__rzCtVerlaufSync) window.__rzCtVerlaufSync(); if (_ctEditId) _ctEditorZeichnen(); } catch (e) { applog("warn", "[undo] einblendungen: " + e); }
     // Tempo-Spur: Liste verwerfen, aus dem Projekt neu lesen, Kurve holen
@@ -2351,6 +2358,7 @@ function mountAnimator(body, headerActions, opts) {
       x.dauer_s = +sv.dauer_s || 0; x.ueber_s = (sv.ueber_s == null || sv.ueber_s === "") ? null : (+sv.ueber_s || 0);
       x.ueber_stil = sv.ueber_stil || "kino"; x.start_s = +sv.start_s || 0;
       x.stil = (sv.stil && typeof sv.stil === "object") ? Object.assign({}, sv.stil) : null; x.__duenn = null;
+      _fzZeigenZurueck(x.etappe, sv.etappe);
       return x;
     }).filter(Boolean);
     _gruppenProjektId = null;
@@ -4294,7 +4302,7 @@ function mountAnimator(body, headerActions, opts) {
     } catch (_) { return 1; }
   }
   /** Größe als Ausdruck für die Laufpunkt-Ebenen: nur mit wirksamem Schalter datengetrieben (Eigenschaft `sk`). */
-  function _dotSk(v) { return _lbSymWirkt() ? ["*", v, ["coalesce", ["get", "sk"], 1]] : v; }
+  function _dotSk(v) { return (_lbSymWirkt() || !_bodenPunktMoeglich()) ? ["*", v, ["coalesce", ["get", "sk"], 1]] : v; }
   /** Zeile im Track-Editor (rechts): Schalter + Hinweis, warum er nicht geht / was er zeigt. */
   function _lbSymZeileFuellen(z) {
     if (!z) return;
@@ -5458,6 +5466,44 @@ function mountAnimator(body, headerActions, opts) {
     if (!(s > 0) || zr == null || !map) return 1;
     return Math.max(LWZ_MIN, Math.min(LWZ_MAX, Math.pow(2, 0.44 * s * (map.getZoom() - zr))));
   }
+  /** 23.12.2026 — der Laufpunkt wird beim Rauszoomen kleiner (im Schluss-Überblick war ein Fahrzeug so lang wie 1 km
+   *  Strecke). Gleiche Kurve und gleicher Regler wie die Linie („Mitzoomen“), aber höchstens 1: unterwegs hat er immer genau
+   *  die eingestellte Größe. Bezug = Fahrt-Zoom der Linie (Einpass-Zoom + 3) oder, wenn die Kamera unterwegs weiter weg
+   *  ist, deren mittlerer Zoom — sonst wäre er bei kurzen Touren und fester Kamera schon während der Fahrt kleiner.
+   *  Gefragt wird je gezeichnetem Bild (rz-figur3d, rz-punkt3d: `faktor`), der Kartenzoom ändert sich auch ohne neue Stelle. */
+  function _dotZoomFaktor() {
+    try {
+      const s = _lwzStaerke(), zr = _lwzRefZoom();
+      if (!(s > 0) || zr == null || !map) return 1;
+      const zf = _dotFahrtZoom(), bezug = zf == null ? zr : Math.min(zr, zf);
+      return Math.max(LWZ_MIN, Math.min(1, Math.pow(2, 0.44 * s * (map.getZoom() - bezug))));
+    } catch (_) { return 1; }
+  }
+  var _dotFz = null;   // { key, z, seit } — var: kann vor dieser Zeile gebraucht werden
+  /** Mittlerer (Median) Zoom der geplanten Kamera, während der Track läuft (ohne Intro und Ende); null = unbekannt. */
+  function _dotFahrtZoom() {
+    const fit = effectiveFitZoomBase();
+    if (fit == null || !document.getElementById("anim-pitch")) return null;
+    // Vorschau: höchstens alle 300 ms nachsehen, ob sich die Kamera geändert hat; Video und Schrittmodus jedes Mal
+    const jetzt = performance.now(), genau = !!(window.__rzRenderMode || window.__rzStepMode);
+    if (!genau && _dotFz && _dotFz.fit === fit && jetzt - _dotFz.seit < 300) return _dotFz.z;
+    const events = getEffectiveEvents() || [], ti = introFraction(), tf = trackFraction();
+    const trim = (_tlBar && typeof _tlBar.getTrim === "function") ? _tlBar.getTrim() : { start: 0, end: 1 };
+    const A = Math.max(0, Math.min(1, trim.start ?? 0)), B = Math.max(A, Math.min(1, trim.end ?? 1));
+    const key = [fit, ti, tf, A, B, _rzZoomShift(), events.filter(e => e && e.kind === "zoom")
+      .map(e => [e.anchor, e.value_offset, e.value_absolute, e.easing || ""].join("|")).join(";")].join("§");
+    if (_dotFz && _dotFz.key === key) { _dotFz.seit = jetzt; return _dotFz.z; }
+    const evZ = eventsMitZeit(events, ti, tf, A, B), zs = [];
+    for (let k = 0; k <= 40; k++) {
+      const ip = interpolateCameraJs(evZ, ti + (tf - ti) * k / 40, 0, 0, undefined, fit, { cinematic: false });
+      zs.push(fit + (ip.zoom_offset || 0));
+    }
+    zs.sort((a, b) => a - b);
+    const z = isFinite(zs[20]) ? zs[20] : null;
+    _dotFz = { key, z, fit, seit: jetzt };
+    return z;
+  }
+  window.__rzDotZoom = () => ({ faktor: _dotZoomFaktor(), fahrt: _dotFahrtZoom(), linie: _lwzRefZoom(), zoom: map ? map.getZoom() : null });   // Prüfstand
   /** Zahl hinter einer Breite (Ausdruck aus _lwZ → Grundbreite), für Rechnungen wie die Strichlänge. */
   function _lwZahl(v) {
     if (typeof v === "number") return v;
@@ -7740,10 +7786,30 @@ function mountAnimator(body, headerActions, opts) {
     const breiteRoh = Math.max(1, _zahlVon("anim-roehre-breite", 12));
     const breiteM = breiteRoh * mass, abstand = Math.max(0, _zahlVon("anim-roehre-abstand", breiteRoh)) * mass;
     const kopf = document.getElementById("anim-kopf-3d")?.value || "kometpfeil";
-    return { breiteM, glanz: Math.max(0, Math.min(1, _zahlVon("anim-roehre-glanz", 0.35))),
+    return { breiteM, breiteRoh, glanz: Math.max(0, Math.min(1, _zahlVon("anim-roehre-glanz", 0.35))),
              hebFaktor: (abstand + breiteM / 2) / breiteM,   // Mitte = Abstand + halbe Dicke über dem Boden
              figur: kopf === "punkt" ? null : kopf, figurFaktor: 2.2, glut: _glutEinst() };
   }
+  // 24.12.2026 (Marc: „sieht blöd aus, wenn man zu nah rangeht, und der Unimog fliegt in der Luft“) — die Maße der Röhre sind
+  // Meter: bei Zoom 17–18 füllte sie das halbe Bild und hing 18 m über dem Weg. Ab ROEHRE_NAH der kürzeren Bildkante wird sie
+  // nicht mehr dicker; Abstand zum Boden, Schein, Schatten und Kopf schrumpfen im selben Maß. Anteil der Bildfläche statt
+  // Bildpunkte: Vorschau und Video gleich. Je gezeichnetem Bild gefragt (rz-line3d, rz-figur3d, rz-punkt3d: `nah`).
+  // Der Regler „Dicke“ wirkt weiter, nur schwächer (Wurzel). Prüfstand: __rzRoehreSetzen({ …, nah: false }) schaltet es ab.
+  const ROEHRE_NAH = 0.02, ROEHRE_DICKE_WERK = 12;
+  function _roehreNah() {
+    try {
+      const ro = _roehre();
+      if (!ro || !map || ro.nah === false || _flugLuftAn()) return 1;
+      const c = map.getContainer(), kante = Math.min(c.clientWidth || 0, c.clientHeight || 0), ort = _flug.letztPos || currentCoords[0];
+      if (!(kante > 0) || !ort) return 1;
+      const mProPx = 78271.517 * Math.max(0.05, Math.cos(ort[1] * Math.PI / 180)) / Math.pow(2, map.getZoom());
+      const zf = _lwzFaktor(), dick = Math.sqrt(Math.max(1, ro.breiteRoh || ro.breiteM) / ROEHRE_DICKE_WERK);
+      const px = Math.max(ROEHRE_NAH * kante * dick, currentLineWidth() * 1.4 * zf);   // nie dünner als die Linie selbst
+      return Math.max(0.01, Math.min(1, px * mProPx / (ro.breiteM * zf)));
+    } catch (_) { return 1; }
+  }
+  window.__rzRoehreNah = () => { const ro = _roehre(), k = _roehreNah(), zf = _lwzFaktor(); return { k, breiteM: ro ? ro.breiteM * zf * k : 0, zoom: map ? map.getZoom() : null,
+    modell: _modell3d && _modell3d._figur ? { agl: _modell3d._figur.agl, art: _modell3d._figur.modell?.art } : null, kopfM: _flug.figur ? _flug.figur._groesseM : 0, linie: _flug.ebene ? _flug.ebene._nah : null }; };   // Prüfstand
   let _roehreStand = null;
   /** Nach einer Änderung der Röhren-/Glut-Einstellungen: Röhre neu aufbauen bzw. abbauen, 2D-Nachglühen nachziehen.
    *  `laden` = aus dem Laden eines Projekts (alle Regler melden sich einzeln) — nur, wenn sich wirklich etwas geändert hat. */
@@ -8113,6 +8179,7 @@ function mountAnimator(body, headerActions, opts) {
                                                           kopfLuecke: () => _kopfLuecke(),
                                                           // 08.11.2026 — um den 3D-Kopf (3 × Kopfgröße) vergleicht die Röhre die Tiefe echt
                                                           kopfOrt: () => _kopfOrt(),
+                                                          nah: () => _roehreNah(),   // 24.12.2026 — aus der Nähe dünner und tiefer
                                                           nachAufbau: () => { if (_flug.figur && _flug.an && currentCoords) { _flugPunktNeu(); try { map.triggerRepaint(); } catch (_) {} } } });
       // 18.10.2026 (Suite unter Last: „Style is not done loading“ beim Anlegen der Flugebene — sie fehlte, und niemand
       // versuchte es erneut) — sobald die Karte ruhig ist, noch einmal. Bis dahin ist _flug.an falsch, die Szene wartet
@@ -8194,14 +8261,14 @@ function mountAnimator(body, headerActions, opts) {
         { coords: [], color: farbe, width: 1 },
         ...(_flug.mitGeist ? [{ coords: currentCoords, agl: nullen, color: currentGhostColor(), opacity: currentGhostOpacity(), width: lw * 0.6, smooth: false }] : []),
         { coords: currentCoords, agl, color: f && !glut ? "#ffffff" : hFarbe, segColors: f && !glut ? f.seg : null, opacity: _hauptDeckkraft(), width: lw * (ro.minFaktor != null ? +ro.minFaktor : 1.4),
-          breiteM: +ro.breiteM, roehre: { glanz: ro.glanz != null ? +ro.glanz : 0.5 }, zeiten, glut, tiefeHebM, kopf,
+          breiteM: +ro.breiteM, nahHebM: agl[0], roehre: { glanz: ro.glanz != null ? +ro.glanz : 0.5 }, zeiten, glut, tiefeHebM, kopf,
           // 09.11.2026 (Marc, Teide: „man sieht die Röhre im Laufpfeil drin“) — ohne Nachglühen gab es keinen Komet-Kopf und
           // damit weder Tiefe noch Aussparung am Pfeil: die Röhre lief bis in die Pfeilmitte und ragte oben heraus
           kopfOrtAn: true },
         // 08.11.2026 (Marc, Schorfheide s 12: „da scheint die Röhre durch den Pfeil durch“) — der Lichthof ist 3,4× so
         // breit wie die Röhre, lief ohne Lücke bis in die Kopfmitte und verglich die Tiefe 80 m angehoben: zeigte der
         // Pfeil zur Kamera, lag er violett über dem Pfeil. Wie der Schatten: Lücke bis zur Kerbe, am Kopf echte Tiefe.
-        ...(glut ? [{ coords: currentCoords, agl, color: hFarbe, width: lw * 5, breiteM: +ro.breiteM * 3.4, zeiten, glut, tiefeHebM,
+        ...(glut ? [{ coords: currentCoords, agl, color: hFarbe, width: lw * 5, breiteM: +ro.breiteM * 3.4, nahHebM: agl[0], zeiten, glut, tiefeHebM,
                       kopf: kopf ? { faktor: 1.0001, sek: kopf.sek } : null,
                       // 09.11.2026 (Audit) — Kopflage bei jedem 3D-Kopf: am Kopf echte Tiefe, Pfeil/Kopfrund ausgespart
                       kopfOrtAn: true,
@@ -8370,7 +8437,9 @@ function mountAnimator(body, headerActions, opts) {
       const L = _dotLuft;
       // Drehung: Fahrtrichtung (wie icon-rotate brg am Boden); ohne Drehen nach Norden
       const ro = _roehre();
-      if (_flug.figur && ro && ro.figur) {
+      // 24.12.2026 — fährt gerade das Fahrzeug einer Etappe, tritt der Röhrenkopf zurück: neue Projekte beginnen mit dem
+      // Komet-Pfeil, und „Fahrzeug der Etappe zeigen“ blieb damit ohne jede Wirkung (Marc: „kann ich gar keinen 3D-Laufpunkt wählen“)
+      if (_flug.figur && ro && ro.figur && !(L && _dotIstEtFz())) {
         // 3D-Körper statt Bild: an die Röhre gekoppelt (Größe ≈ 2,5 × Röhrendicke, ebenso die Mindestgröße)
         _flug.laufpunkt.setPunkt(null);
         _modell3dSetzen(null);
@@ -8405,18 +8474,21 @@ function mountAnimator(body, headerActions, opts) {
         } catch (_) { _boden = null; }
         _flug.figur.setFigur({ lng: pos[0], lat: pos[1], agl: h, form: ro.figur, farbe: ro.figurFarbe || (_G ? _G.ende : farbe),
                                leucht: _G ? _G.leucht : (ro.figurFarbe || farbe), boden: _boden,
-                               glanz: ro.glanz, groesseM: gM, minPx, drehung: brg, neigung: neig, spur, zeit,
+                               glanz: ro.glanz, nah: _roehreNah, groesseM: gM, minPx, drehung: brg, neigung: neig, bahn: _hangBahn(pos), spur, zeit,
                                kalt: ro.kalt === true ? (ro.figurFarbe || farbe) : (ro.kalt || null) });
       } else if (L && L.modell) {
         // 08.11.2026 — 3D-Modell auch in der Luft bzw. auf der Röhre („Wie der Laufpunkt“)
         if (_flug.figur) _flug.figur.setFigur(null);
         _flug.laufpunkt.setPunkt(null);
-        _modellZeigen(pos, _flug.letztBrg || 0, _flug.segJ != null ? _flug.segJ + _flug.segT : best, h, _flug.letztSk);
+        // 24.12.2026 — Autos, Wanderer, Boote … stehen auch bei der Röhre auf dem Boden (sie hingen in Röhrenhöhe in der Luft);
+        // Flugzeug & Co. und alles beim „Flug in der Luft“ bleiben oben
+        const amBoden = !_flugLuftAn() && !!ro && !(window.rzModelle && window.rzModelle.LUFT.has(L.modell.art));
+        _modellZeigen(pos, _flug.letztBrg || 0, _flug.segJ != null ? _flug.segJ + _flug.segT : best, amBoden ? 0 : h, _flug.letztSk);
       } else {
         if (_flug.figur) _flug.figur.setFigur(null);
         _modell3dSetzen(null);
-        _flug.laufpunkt.setPunkt({ lng: pos[0], lat: pos[1], agl: h, bild: L.bild, bildKey: L.key, cssPx: L.cssPx * (_flug.letztSk > 0 ? _flug.letztSk : 1),
-                                   drehung: L.dreht ? (_flug.letztBrg || 0) : 0, karte: L.karte });
+        _flug.laufpunkt.setPunkt({ lng: pos[0], lat: pos[1], agl: h, nah: _roehreNah, bild: L.bild, bildKey: L.key, cssPx: L.cssPx * (_flug.letztSk > 0 ? _flug.letztSk : 1), faktor: _dotZoomFaktor,
+                                   drehung: L.dreht ? (_flug.letztBrg || 0) : 0, karte: L.karte, bahn: _hangBahn(pos) });
       }
     } else {
       _flug.punkt.setTracks([
@@ -9978,8 +10050,6 @@ function mountAnimator(body, headerActions, opts) {
   function dotModellWohnmobil() { return _modellForm("wohnmobil"); }
   /** Modell-Art für eine Laufpunkt-Form: Auto/Drohne in der gewählten Bauform, sonst die Art selbst. */
   function _modellArt(art) { return MODELL_FORMEN[art] ? _modellForm(art) : art; }
-  /** Hat die aktuelle Laufpunkt-Form eine Bauform-Auswahl (Auto, Drohne)? */
-  function _hatModellFormen() { return !!MODELL_FORMEN[dotStil()]; }
   function dotModellTempo() { const v = parseFloat(document.getElementById("anim-dot-modell-tempo")?.value); return isFinite(v) ? Math.max(0.25, Math.min(3, v)) : 1; }
   // 13.10.2026 — Farbe der Symbole: „linie“ (Linienfarbe der Tour + Akzent) oder „fest“ (zwei Farben, Vorgabe Schiefer/Mint)
   function dotSymFarbe()  { return document.getElementById("anim-dot-sym-farbe")?.value === "fest" ? "fest" : "linie"; }
@@ -10489,8 +10559,8 @@ function mountAnimator(body, headerActions, opts) {
     }
     if (L.modell) { _bodenPkt.setPunkt(null); _modellZeigen(pos, brg, _bodenFrac, 0, sk); return; }
     _modell3dSetzen(null);
-    _bodenPkt.setPunkt({ lng: pos[0], lat: pos[1], agl: 0, bild, bildKey: key, cssPx: px * (sk > 0 ? sk : 1),
-                         drehung: L.dreht ? (+brg || 0) : 0, karte: L.karte });
+    _bodenPkt.setPunkt({ lng: pos[0], lat: pos[1], agl: 0, bild, bildKey: key, cssPx: px * (sk > 0 ? sk : 1), faktor: _dotZoomFaktor,
+                         drehung: L.dreht ? (+brg || 0) : 0, karte: L.karte, bahn: _hangBahn(pos) });
   }
   // 08.11.2026 — Laufpunkt als 3D-Modell (Fahrzeug-Aussehen „3D-Modell“): eigene rz-figur3d-Ebene über anim-dot-gl, am
   // Boden und in der Luft dieselbe. three.js lädt beim ersten Mal nach; solange zählt es als ladendes Fahrzeugbild
@@ -10634,24 +10704,31 @@ function mountAnimator(body, headerActions, opts) {
     return out;
   }
   window.__rzModellBewegung = (art, frac) => _modellBewegung(art, frac);   // Prüfstand (test_laufpunkt_modell3d)
+  /** 23.12.2026 — Stellen des Laufpunkts in ±0,4 s Videozeit, gewichtet (Dreieck): rz-hang.js mittelt darüber die Hangneigung,
+   *  sonst zuckt der Laufpunkt bei schneller Fahrt über unebenes Gelände. Nur aus der Zeitachse, also Vorschau = Video. */
+  const HANG_S = 0.4, HANG_N = 5;
+  function _hangBahn(pos) {
+    try {
+      const T = +window.__rzVideoSek;
+      if (!isFinite(T) || !currentCoords || !pos) return null;
+      const f0 = _fracBeiZeit(T); if (f0 == null) return null;
+      const p0 = coordBeiFrac(currentCoords, f0), dx = pos[0] - p0[0], dy = pos[1] - p0[1], out = [];   // Versatz: wartet der Punkt auf die Linie, wandert das Fenster mit
+      for (let k = -HANG_N; k <= HANG_N; k++) {
+        const f = _fracBeiZeit(Math.max(0, T + k * HANG_S / HANG_N)); if (f == null) continue;
+        const c = coordBeiFrac(currentCoords, f);
+        out.push([c[0] + dx, c[1] + dy, 1 - Math.abs(k) / (HANG_N + 1)]);
+      }
+      return out.length ? out : null;
+    } catch (_) { return null; }
+  }
   function _modellZeigen(pos, brg, frac, agl, sk) {
     const L = _dotLuft, md = L && L.modell;
     if (!md || !pos) { _modell3dSetzen(null); return; }
     const px = (L.modellPx || 58) * (sk > 0 ? sk : 1);
-    let neig = 0;
-    if (!(window.rzModelle && window.rzModelle.LUFT.has(md.art))) {
-      // Steigung entlang der Fahrtrichtung über etwa die halbe Modelllänge (mindestens 15 m), wie beim 3D-Kopf der Röhre
-      try {
-        const mpp = 156543.03 * Math.cos(pos[1] * Math.PI / 180) / Math.pow(2, map.getZoom());
-        const d = Math.max(15, 0.5 * px * mpp), b = (+brg || 0) * Math.PI / 180, kl = 111320 * Math.max(0.05, Math.cos(pos[1] * Math.PI / 180));
-        const dx = Math.sin(b) * d / kl, dy = Math.cos(b) * d / 111320;
-        const e1 = map.queryTerrainElevation([pos[0] - dx, pos[1] - dy]), e2 = map.queryTerrainElevation([pos[0] + dx, pos[1] + dy]);
-        if (isFinite(e1) && isFinite(e2)) neig = Math.max(-25, Math.min(25, Math.atan2(e2 - e1, 2 * d) * 180 / Math.PI));
-      } catch (_) { neig = 0; }
-    }
-    _modell3dSetzen({ lng: pos[0], lat: pos[1], agl: +agl || 0, form: "modell", farbe: md.farbe,
+    // Neigung längs und quer rechnet rz-figur3d aus dem Gelände unter der gezeichneten Standfläche (23.12.2026, rz-hang.js)
+    _modell3dSetzen({ lng: pos[0], lat: pos[1], agl: +agl || 0, nah: _roehreNah, form: "modell", farbe: md.farbe,
                       modell: Object.assign({ art: md.art, farbe: md.farbe, farbe2: md.farbe2 }, _modellBewegung(md.art, frac)),
-                      groesseM: 0.5, minPx: px, drehung: +brg || 0, neigung: neig, obenauf: dotVerdeckt() === "oben" });
+                      groesseM: 0.5, minPx: px, faktor: _dotZoomFaktor, drehung: +brg || 0, bahn: _hangBahn(pos), obenauf: dotVerdeckt() === "oben" });
   }
   // 31.10.2026 (Marc am MacBook: „ruckelt“, „Laufpfeil kommt nicht mit“, „Track wird nicht hinter dem Laufpunkt
   // mitgezeichnet“) — die Linie kommt über MapLibres Karten-Worker: jede neue Fassung baut alle Linienkacheln neu. Ist der
@@ -10694,6 +10771,8 @@ function mountAnimator(body, headerActions, opts) {
    *  v0.9.510 — nimmt BRUCHTEILE und interpoliert zwischen den Punkten:
    *  der Laufpunkt gleitet, statt von Punkt zu Punkt zu hüpfen. */
   let _dotStufeZuletzt = null, _dotFracZuletzt = 0;
+  /** Zeigt der Laufpunkt gerade das Verkehrsmittel einer Etappe? (Schlüssel aus _dotStilAktuell: „h-…“, „e<n>-…“) */
+  function _dotIstEtFz() { return /^(h-|e\d+-)/.test(_dotStufeZuletzt || ""); }
   /** Aussehen des Laufpunkts an der Stelle `frac`: in der Kette das der laufenden
    *  Etappe (stil.dot_* ihres Tracks, ihre Farbe), sonst Track 1. */
   function _dotStilAktuell(frac) {
@@ -10820,7 +10899,7 @@ function mountAnimator(body, headerActions, opts) {
       window.__rzDotZuletzt = { c: _pos, brg: _brg, sk: _sk, puls: _puls };   // Prüfstand (Ruhe des Pfeils, test_schnellvideo)
       _bodenPunktSetzen(_pos, _brg, _sk, _puls);   // 25.10.2026 — sofort, ohne Worker (Ebene anim-dot-gl)
       rzSetDataLatest(map, src, { type: "Feature",
-                    properties: { brg: _brg, sk: _sk, puls: _puls },
+                    properties: { brg: _brg, sk: _bodenPunktMoeglich() ? _sk : _sk * _dotZoomFaktor(), puls: _puls },   // Mapbox: Größe über `sk`
                     geometry: { type: "Point", coordinates: _pos } });
     } catch (_) {}
   }
@@ -21478,13 +21557,18 @@ function mountAnimator(body, headerActions, opts) {
     const kopfAn = _roehreGewaehlt() && !_roehreMapbox() && _kopfWahl() !== "punkt";
     return kopfAn || (dotFzStil() === "3d" && FAHRZEUGE.includes(form));
   }
-  function _dotKacheln(formBox, fzsBox, form, setForm, mitKopf) {
+  // 24.12.2026 (Marc: „eigene Etappe … kann ich gar keinen 3D-Laufpunkt wählen“) — die Reiter 2D/3D stehen jetzt an JEDEM Track
+  // (die Reise zeichnet alle über dieselbe Laufpunkt-Ebene); nur die Köpfe der 3D-Röhre bleiben der Haupt-Tour (mitKopf).
+  // opt.zeigt(): Laufpunkt dieses Tracks an? · opt.etFz(): fährt gerade das Fahrzeug der Etappe? · opt.vorWahl(form): vor
+  // einer Kachelwahl (schaltet „Fahrzeug der Etappe zeigen“ aus, sonst bliebe die Wahl ohne Wirkung).
+  function _dotKacheln(formBox, fzsBox, form, setForm, mitKopf, opt) {
+    const etFz = !!(opt && opt.etFz && opt.etFz());
     const fzs = dotFzStil(), esc = _animEscapeHtml;
-    const r3 = !!mitKopf && _roehreGewaehlt() && !_roehreMapbox(), kopf = _kopfWahl(), kopfAn = r3 && kopf !== "punkt";
+    const r3 = !!mitKopf && _roehreGewaehlt() && !_roehreMapbox(), kopf = _kopfWahl(), kopfAn = r3 && kopf !== "punkt" && !etFz;
     if (fzs !== "3d") _fz2dZuletzt = fzs;
     const fz2d = fzs === "3d" ? _fz2dZuletzt : fzs;
-    const ist3d = !!mitKopf && (kopfAn || (fzs === "3d" && FAHRZEUGE.includes(form)));
-    const reiter = mitKopf ? (_dotReiter || (ist3d ? "3d" : "2d")) : "2d";
+    const ist3d = kopfAn || (fzs === "3d" && (etFz || FAHRZEUGE.includes(form)));
+    const reiter = _dotReiter || (ist3d ? "3d" : "2d");
     const bild = (fz, s) => (s === "3d" && _modellBildUrl(fz)) ? `<img src="${_modellBildUrl(fz)}" alt="">`
       : (s === "symbol" || s === "3d" || FZ_NUR_SYMBOL.has(fz)) ? `<span class="rz-sym-chip">${_symUiSvg(fz, 30)}</span>`
       : (s && s !== "plakette" ? `<img src="${_fzPfad(fz + "_" + s)}" alt="" onerror="this.remove()">` : `<img src="${_plaketteUrl(fz)}" alt="">`);
@@ -21493,28 +21577,35 @@ function mountAnimator(body, headerActions, opts) {
     const kachel = (f, inhalt, an, name, extra) => `<button type="button" class="dot-kachel${extra || ""}${an ? " ist-an" : ""}" data-form="${f}" title="${esc(name)}"><span class="dot-kachel-bild">${inhalt}</span></button>`;
     if (formBox) {
       const lp = _lpBilder.get(dotBild());
-      let html = mitKopf ? `<div class="dot-bild-formen dot-reiter" role="tablist">
+      let html = `<div class="dot-bild-formen dot-reiter" role="tablist">
           <button type="button" class="btn btn-sm dot-bild-form${reiter === "2d" ? " ist-an" : ""}" data-reiter="2d" role="tab" title="${esc(t("animator.dot.reiter_2d_tip", "Flache Laufpunkte: Kugel, Pfeil, Fahrzeug-Bilder und Symbole, eigenes Bild"))}">2D</button>
-          <button type="button" class="btn btn-sm dot-bild-form${reiter === "3d" ? " ist-an" : ""}" data-reiter="3d" role="tab" title="${esc(t("animator.dot.reiter_3d_tip", "Echte 3D-Körper: Fahrzeuge als 3D-Modell, mit der 3D-Röhre auch Komet und 3D-Pfeil"))}">3D</button></div>` : "";
+          <button type="button" class="btn btn-sm dot-bild-form${reiter === "3d" ? " ist-an" : ""}" data-reiter="3d" role="tab" title="${esc(t("animator.dot.reiter_3d_tip", "Echte 3D-Körper: Fahrzeuge als 3D-Modell, mit der 3D-Röhre auch Komet und 3D-Pfeil"))}">3D</button></div>`;
+      if (etFz && !kopfAn) html += `<div class="muted dot-reiter-hinweis" data-et-fz-hinweis>${esc(t("animator.dot.et_fz_hinweis", "Gerade fährt das Fahrzeug der Etappe. Wählst du hier eine Form, gilt sie statt des Fahrzeugs."))}</div>`;
       if (reiter === "3d") {
         html += (r3 ? _KOEPFE : []).map(k => kachel("k:" + k, _KOPF_SVG[k], kopfAn && kopf === k,
           t("animator.kopf3d." + k, { kometpfeil: "Komet-Pfeil", komet: "Komet", pfeil: "3D-Pfeil", puk: "3D-Puk" }[k]), " dot-kachel-kopf")).join("");
-        html += FAHRZEUGE.map(f => kachel("m:" + f, bild(f, "3d"), !kopfAn && fzs === "3d" && form === f, nameVon(f) + " · 3D")).join("");
-        if (!r3) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_roehre", "Komet, Komet-Pfeil, 3D-Pfeil und 3D-Puk gibt es mit der Darstellung „3D-Röhre“."))}</div>`;
+        html += FAHRZEUGE.map(f => kachel("m:" + f, bild(f, "3d"), !kopfAn && !etFz && fzs === "3d" && form === f, nameVon(f) + " · 3D")).join("");
+        if (!mitKopf && !_reiseAktiv()) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_reise", "3D fährt, wenn die Touren nacheinander laufen. Gleichzeitig laufende Touren zeigen Punkte oder Pfeile."))}</div>`;
+        if (mitKopf && !r3) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_roehre", "Komet, Komet-Pfeil, 3D-Pfeil und 3D-Puk gibt es mit der Darstellung „3D-Röhre“."))}</div>`;
       } else {
         html += ["dot", "leucht", "arrow", ...FAHRZEUGE, "bild"].map(f => {
           const inhalt = f === "bild" ? (lp && lp.ok && lp.data ? `<img src="${lp.data}" alt="">` : (window.rzIcon ? rzIcon("image", { size: 18 }) : "＋"))
             : (FAHRZEUGE.includes(f) ? bild(f, fz2d) : _DOT_SYMBOL[f]);
-          return kachel(f, inhalt, !ist3d && form === f, nameVon(f));
+          return kachel(f, inhalt, !ist3d && !etFz && form === f, nameVon(f));
         }).join("");
       }
       formBox.innerHTML = html;
-      formBox.querySelectorAll("[data-reiter]").forEach(b => b.onclick = () => { _dotReiter = b.dataset.reiter; _dotKacheln(formBox, fzsBox, form, setForm, mitKopf); });
-      formBox.querySelectorAll("[data-form]").forEach(k => k.onclick = () => {
+      formBox.querySelectorAll("[data-reiter]").forEach(b => b.onclick = () => {
+        if (etFz && !kopfAn) { _dotReiter = null; _fzAussehenSetzen(b.dataset.reiter === "3d" ? "3d" : _fz2dZuletzt); _dotKachelnAlle(); return; }   // die Form steht fest (Etappe): der Reiter stellt 2D/3D selbst um
+        _dotReiter = b.dataset.reiter; _dotKacheln(formBox, fzsBox, form, setForm, mitKopf, opt);
+      });
+      formBox.querySelectorAll("[data-form]").forEach(k => k.onclick = () => _animUndoCtrl.zusammen(t("undo.laufpunkt_geaendert", "Laufpunkt geändert"), () => {   // ein Klick = ein Schritt zurück
         const f = k.dataset.form, sel = document.getElementById("anim-dot-fz-stil");
         _dotReiter = null;
+        if (opt && opt.vorWahl) opt.vorWahl(f.replace(/^m:/, ""));
         if (f.startsWith("k:")) { _kopfSetzen(f.slice(2)); _dotKachelnAlle(); return; }
         if (r3) _kopfSetzen("punkt");
+        const fzVor = sel && sel.value;
         if (f.startsWith("m:")) {                              // 3D-Modell: Aussehen „3d“, Form = Fahrzeug
           if (sel && sel.value !== "3d") sel.value = "3d";
           setForm(f.slice(2));
@@ -21522,24 +21613,32 @@ function mountAnimator(body, headerActions, opts) {
           if (sel && sel.value === "3d" && FAHRZEUGE.includes(f)) sel.value = _fz2dZuletzt;
           setForm(f);
         }
+        if (!mitKopf && sel && sel.value !== fzVor) sel.dispatchEvent(new Event("change"));   // das Aussehen gilt für alle Fahrzeuge und speichert sonst nur die Haupt-Tour
         _dotKachelnAlle();
-      });
+      }));
     }
     if (fzsBox) {
       // „Fahrzeug-Aussehen“ gehört zu 2D; im Reiter 3D (oder bei einer 3D-Wahl) ausgeblendet
       const zeile = fzsBox.closest(".anim-stil-zeile"), titel = fzsBox.id === "anim-dot-fzs-wahl" ? document.querySelector(".dot-fzs-titel") : null;
-      if (mitKopf) {
+      {
         const weg = reiter === "3d";
-        if (zeile) zeile.hidden = weg || !dotZeigen(); else fzsBox.hidden = weg;
+        if (zeile) zeile.hidden = weg || !(opt && opt.zeigt ? opt.zeigt() : dotZeigen()); else fzsBox.hidden = weg;
         if (titel) titel.hidden = weg;
       }
       const fz = FAHRZEUGE.includes(form) && !FZ_NUR_SYMBOL.has(form) ? form : "auto";   // die neuen Arten gibt es nur als Symbol
       fzsBox.innerHTML = _FZ_STILE_2D.map(st => `<button type="button" class="dot-kachel${fz2d === st ? " ist-an" : ""}" data-fzs="${st}" title="${esc(t("animator.dot.fzs_" + st, FZ_STIL_NAMEN[st]))}"><span class="dot-kachel-bild">${bild(fz, st)}</span></button>`).join("");
       fzsBox.querySelectorAll("[data-fzs]").forEach(k => k.onclick = () => {
         const sel = document.getElementById("anim-dot-fz-stil"); sel.value = k.dataset.fzs; _fz2dZuletzt = k.dataset.fzs; sel.dispatchEvent(new Event("change"));
-        _dotKacheln(formBox, fzsBox, form, setForm, mitKopf);   // ausgewählte Kachel + Fahrzeugbilder der Form-Reihe nachziehen
+        _dotKacheln(formBox, fzsBox, form, setForm, mitKopf, opt);   // ausgewählte Kachel + Fahrzeugbilder der Form-Reihe nachziehen
       });
     }
+  }
+  /** Fahrzeug-Aussehen (gilt für alle Fahrzeuge) setzen und speichern. */
+  function _fzAussehenSetzen(v) {
+    const sel = document.getElementById("anim-dot-fz-stil");
+    if (!sel || sel.value === v) return;
+    if (sel.value !== "3d") _fz2dZuletzt = sel.value;
+    sel.value = v; sel.dispatchEvent(new Event("change"));
   }
   /** 08.11.2026 — Kachelbild eines 3D-Modells (rz-modelle vorschau) in den Symbolfarben der Haupt-Tour. */
   const _modellBilder = new Map();
@@ -21555,22 +21654,36 @@ function mountAnimator(body, headerActions, opts) {
   }
   /** 08.11.2026 — Kacheln „Auto-Form“ (3D-Modell): neun Autos, Vorschau in den Fahrzeugfarben.
    *  10.11.2026 — dieselbe Zeile wählt bei der Drohne die Drohnen-Form (MODELL_FORMEN). */
+  /** 24.12.2026 — Zeilen „Bauform“ und „Bewegungstempo“: nur bei 3D und eingeschaltetem Laufpunkt DIESES Tracks. */
+  function _zeile3dAn(z) {
+    const p = z.closest(".anim-stil-panel"), c = p && p.querySelector('[data-stil="dot_show"]');
+    return dotFzStil() === "3d" && !(p && p.dataset.ganz) && (!c || c.checked);
+  }
+  function _zeilen3dFuellen(wurzel) {
+    (wurzel || document).querySelectorAll("[data-nur-3d]").forEach(z => { z.hidden = !_zeile3dAn(z); });
+    (wurzel || document).querySelectorAll("[data-nur-auto3d]").forEach(_autoKacheln);
+  }
+  /** Füllt die Zeile: je Form mit Bauformen (Auto, Drohne, Wohnmobil, Wanderer) ein Titel + Kacheln. `zeile.__arten()` nennt
+   *  die Formen, die auf diesem Track fahren (Etappe: ihre Verkehrsmittel), sonst die Form der Haupt-Tour. */
   function _autoKacheln(zeile) {
-    const box = zeile && zeile.querySelector("[data-auto-wahl]");
-    if (!box || !window.rzModelle) return;
-    const m = MODELL_FORMEN[dotStil()];
-    const tl = zeile.querySelector("[data-form-titel]"); if (tl && m) tl.textContent = t(m.titel[0], m.titel[1]);
-    if (!m) { box.innerHTML = ""; return; }
-    const sf = _symFarben(currentLineColor()) || { dunkel: currentLineColor(), akzent: "#ffffff" }, akt = _modellForm(dotStil());
-    box.innerHTML = Object.keys(m.formen).map(v => {
-      let url = "";
-      try { url = window.rzModelle.vorschau(v, 96, { farbe: sf.dunkel, farbe2: sf.akzent }).toDataURL("image/png"); } catch (e) { applog("warn", "[dot] Form-Vorschau: " + e); }
-      const name = t(m.i18n + v, m.formen[v]);
-      return `<button type="button" class="dot-kachel${v === akt ? " ist-an" : ""}" data-auto="${v}" title="${_animEscapeHtml(name)}"><span class="dot-kachel-bild">${url ? `<img src="${url}" alt="">` : _animEscapeHtml(name)}</span></button>`;
+    if (!zeile) return;
+    const arten = [...new Set(zeile.__arten ? zeile.__arten() : [dotStil()])].filter(a => MODELL_FORMEN[a]);
+    zeile.hidden = !_zeile3dAn(zeile) || !arten.length || !window.rzModelle;
+    if (zeile.hidden) { zeile.innerHTML = ""; return; }
+    const sf = _symFarben(currentLineColor()) || { dunkel: currentLineColor(), akzent: "#ffffff" };
+    zeile.innerHTML = arten.map(art => {
+      const m = MODELL_FORMEN[art], akt = _modellForm(art);
+      return `<label data-form-titel>${_animEscapeHtml(t(m.titel[0], m.titel[1]))}</label><div class="dot-wahl" data-auto-wahl>` + Object.keys(m.formen).map(v => {
+        let url = "";
+        try { url = window.rzModelle.vorschau(v, 96, { farbe: sf.dunkel, farbe2: sf.akzent }).toDataURL("image/png"); } catch (e) { applog("warn", "[dot] Form-Vorschau: " + e); }
+        const name = t(m.i18n + v, m.formen[v]);
+        return `<button type="button" class="dot-kachel${v === akt ? " ist-an" : ""}" data-art="${art}" data-auto="${v}" title="${_animEscapeHtml(name)}"><span class="dot-kachel-bild">${url ? `<img src="${url}" alt="">` : _animEscapeHtml(name)}</span></button>`;
+      }).join("") + "</div>";
     }).join("");
-    box.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => {
-      const h = document.getElementById(m.feld); if (!h) return;
+    zeile.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => {
+      const h = document.getElementById(MODELL_FORMEN[b.dataset.art].feld); if (!h) return;
       h.value = b.dataset.auto; dotGeaendert(true);
+      try { if (_etEd) _etEdZeichnen(); } catch (e) { applog("warn", "[dot] Bauform im Etappen-Editor: " + e); }
     });
   }
   function _dotWahlZeichnen() {
@@ -21581,8 +21694,7 @@ function mountAnimator(body, headerActions, opts) {
   function dotGeaendert(speichern) {
     try { _dotWahlZeichnen(); } catch (e) { applog("warn", "[dot] Auswahl: " + e); }
     // 08.11.2026 — Zeile „Bewegungstempo“ nur beim Fahrzeug-Aussehen „3D-Modell“
-    document.querySelectorAll(".anim-stil-panel [data-nur-3d]").forEach(z => { z.hidden = !dotZeigen() || dotFzStil() !== "3d"; });
-    document.querySelectorAll(".anim-stil-panel [data-nur-auto3d]").forEach(z => { z.hidden = !dotZeigen() || dotFzStil() !== "3d" || !_hatModellFormen(); _autoKacheln(z); });
+    _zeilen3dFuellen();
     dotAnzeigen();
     dotEbenenAufbauen();
     // 02.09.2026: Größe und Form gelten auch für die Punkte der übrigen
@@ -27125,9 +27237,13 @@ function mountAnimator(body, headerActions, opts) {
     const blass = ziel === "haupt"
       ? { show: currentGhostEnabled(), pct: Math.round(currentGhostOpacity() * 100), color: currentGhostColor() }
       : { show: !!(tr.stil || {}).blass_show, pct: Math.round(_blassDeckkraft(tr.stil || {}) * 100), color: (tr.stil || {}).blass_color || tr.line_color || "#35a7ff" };
+    // 24.12.2026 — geplante Etappe: ihr Verkehrsmittel fährt als Laufpunkt, solange „Fahrzeug der Etappe zeigen“ an ist
+    const etVon = () => ziel === "haupt" ? ((_hauptEt() || {}).etappe || null) : (tr.etappe || null), etP = etVon();
+    const etFzAn = () => { const e = etVon(); return !!(e && e.fz_zeigen !== false && (e.arten || []).length); };
     const opt = (v, k) => `<option value="${v}"${st.line_style === v ? " selected" : ""}>${t("animator.line_style." + k, k)}</option>`;
     const el = document.createElement("div");
     el.className = "anim-stil-panel";
+    if (ganz) el.dataset.ganz = "1";
     el.innerHTML = `
       <div class="anim-stil-zeile"><label>${t("animator.field.line_width", "Track-Dicke")} <b data-v="width">${st.width}</b> px</label>
         <input type="range" data-stil="width" min="1" max="10" step="0.5" value="${st.width}"></div>
@@ -27169,6 +27285,7 @@ function mountAnimator(body, headerActions, opts) {
       ${ziel === "haupt" ? `<div class="anim-stil-zeile" title="${_animEscapeHtml(t("animator.spur_glatt.hint", ""))}"><label>${t("animator.spur_glatt", "Pfeil und Kamera beruhigen")} <b data-spur-glatt-v>${Math.round(_spurGlattM())}</b> m</label>
         <input type="range" data-spur-glatt min="0" max="200" step="5" value="${Math.round(_spurGlattM())}"></div>` : ""}
       <div class="anim-stil-zeile ist-check" ${ganz ? "hidden" : ""}><label><input type="checkbox" data-stil="dot_show"${st.dot_show ? " checked" : ""}> ${t("animator.dot.show", "Laufpunkt zeigen")}</label></div>
+      ${etP ? `<div class="anim-stil-zeile ist-check" data-nur-dot ${st.dot_show && !ganz ? "" : "hidden"} title="${_animEscapeHtml(t("animator.etappe.fz_zeigen_tip", "An: Der Laufpunkt wird zum Verkehrsmittel des Abschnitts (Auto, Flugzeug …). Aus: Er behält seine Form aus „Laufpunkt“ (Kugel, Pfeil, Symbol, 3D-Modell, eigenes Bild) — das Verkehrsmittel bestimmt dann nur noch die Linie."))}"><label><input type="checkbox" data-et-fz${etP.fz_zeigen !== false ? " checked" : ""}> ${t("animator.etappe.fz_zeigen", "Fahrzeug der Etappe zeigen")}</label></div>` : ""}
       <div class="anim-stil-zeile" data-nur-dot ${st.dot_show && !ganz ? "" : "hidden"}><label>${t("animator.dot.style", "Form")}</label>
         <div class="dot-wahl" data-dot-wahl></div>
         <select data-stil="dot_style" hidden><option value="dot"${st.dot_style !== "arrow" && st.dot_style !== "bild" && st.dot_style !== "leucht" && !FAHRZEUGE.includes(st.dot_style) ? " selected" : ""}>${t("animator.dot.style_dot", "Kugel")}</option><option value="leucht"${st.dot_style === "leucht" ? " selected" : ""}>${t("animator.dot.style_leucht", "Leuchtpunkt")}</option><option value="arrow"${st.dot_style === "arrow" ? " selected" : ""}>${t("animator.dot.style_arrow", "Pfeil in Fahrtrichtung")}</option>${FAHRZEUGE.map(f => `<option value="${f}"${st.dot_style === f ? " selected" : ""}>${t("animator.dot.fz_" + f, FAHRZEUG_NAMEN[f])}</option>`).join("")}${ziel === "haupt" ? `<option value="bild"${st.dot_style === "bild" ? " selected" : ""}>${t("animator.dot.style_bild", "Eigenes Bild")}</option>` : ""}</select></div>
@@ -27192,10 +27309,9 @@ function mountAnimator(body, headerActions, opts) {
           <label>${t("animator.dot.sym_koerper", "Körper")} <input type="color" data-sym="dunkel"></label>
           <label>${t("animator.dot.sym_akzent", "Akzent")} <input type="color" data-sym="akzent"></label>
           <button type="button" class="btn btn-sm" data-sym-zurueck title="${_animEscapeHtml(t("animator.dot.sym_zurueck_tip", "Schiefer und Mint"))}">${t("animator.dot.sym_zurueck", "Vorgabe")}</button></div></div>
-      ${ziel === "haupt" ? `<div class="anim-stil-zeile" data-nur-auto3d ${st.dot_show && !ganz && dotFzStil() === "3d" && _hatModellFormen() ? "" : "hidden"}><label data-form-titel>${dotStil() === "drohne" ? t("animator.dot.drohne_form", "Drohnen-Form") : t("animator.dot.auto_form", "Auto-Form")}</label>
-        <div class="dot-wahl" data-auto-wahl></div></div>` : ""}
-      ${ziel === "haupt" ? `<div class="anim-stil-zeile" data-nur-3d ${st.dot_show && !ganz && dotFzStil() === "3d" ? "" : "hidden"} title="${_animEscapeHtml(t("animator.dot.modell_tempo_tip", "Wie schnell sich Beine, Pedale, Räder und Rotor der 3D-Modelle bewegen — 1× ist der Grundtakt. Steht der Laufpunkt, steht auch die Bewegung (außer Rotor und Brenner)."))}"><label>${t("animator.dot.modell_tempo", "Bewegungstempo (3D-Modelle)")} <b data-gv="anim-dot-modell-tempo">${dotModellTempo()}</b>×</label>
-        <input type="range" data-global="anim-dot-modell-tempo" min="0.25" max="3" step="0.25" value="${dotModellTempo()}"></div>` : ""}
+      <div class="anim-stil-zeile" data-nur-auto3d hidden></div>
+      <div class="anim-stil-zeile" data-nur-3d ${st.dot_show && !ganz && dotFzStil() === "3d" ? "" : "hidden"} title="${_animEscapeHtml(t("animator.dot.modell_tempo_tip", "Wie schnell sich Beine, Pedale, Räder und Rotor der 3D-Modelle bewegen — 1× ist der Grundtakt. Steht der Laufpunkt, steht auch die Bewegung (außer Rotor und Brenner)."))}"><label>${t("animator.dot.modell_tempo", "Bewegungstempo (3D-Modelle)")} <b data-gv="anim-dot-modell-tempo">${dotModellTempo()}</b>×</label>
+        <input type="range" data-global="anim-dot-modell-tempo" min="0.25" max="3" step="0.25" value="${dotModellTempo()}"></div>
       <div class="anim-stil-zeile" data-nur-dot ${st.dot_show && !ganz ? "" : "hidden"}><label>${t("animator.dot.size", "Größe")} <b data-v="dot_size">${st.dot_size}</b>×</label>
         <input type="range" data-stil="dot_size" min="0.5" max="3" step="0.1" value="${st.dot_size}"></div>
       ${ziel === "haupt" ? `<div class="anim-stil-zeile dot-verdeckt-zeile" data-nur-dot data-verdeckt-zeile ${st.dot_show && !ganz ? "" : "hidden"}>
@@ -27210,10 +27326,25 @@ function mountAnimator(body, headerActions, opts) {
         <input type="range" data-global="anim-dot-smooth" min="0" max="10" step="1" value="${dotGlaettung()}"></div>`;
     {   // 07.10.2026 — Laufpunkt-Kacheln: Klick setzt die (versteckte) Liste, deren Änderung wie bisher verarbeitet wird
       const sel = el.querySelector('[data-stil="dot_style"]'), fb = el.querySelector("[data-dot-wahl]"), zb = el.querySelector("[data-fzs-wahl]");
-      const fuellen = () => { _dotKacheln(fb, zb, ziel === "haupt" ? dotStil() : sel.value, (f) => { sel.value = f; sel.dispatchEvent(new Event("change")); fuellen(); }, ziel === "haupt");
+      const etPfad = () => ziel === "haupt" ? currentGpx : tr.gpx_path;
+      // eigene Form gewählt → sie gilt auch: „Fahrzeug der Etappe zeigen“ geht aus (außer die Etappe fährt genau damit)
+      const formGewaehlt = (form) => {
+        if (!etFzAn() || etVon().arten.every(a => a === form)) return;
+        _etFzZeigenAnwenden({ pfad: etPfad(), fzZeigen: false });
+      };
+      el.querySelector("[data-et-fz]")?.addEventListener("change", (e) => {
+        try { _animPushUndo(t("animator.etappe.undo_bearbeiten", "Etappe geändert")); } catch (_) {}
+        _dotReiter = null;
+        _etFzZeigenAnwenden({ pfad: etPfad(), fzZeigen: e.target.checked }); fuellen();
+      });
+      const zA = el.querySelector("[data-nur-auto3d]");
+      if (zA) zA.__arten = () => etFzAn() ? etVon().arten : [ziel === "haupt" ? dotStil() : sel.value];
+      const fuellen = () => { _dotKacheln(fb, zb, ziel === "haupt" ? dotStil() : sel.value, (f) => { sel.value = f; sel.dispatchEvent(new Event("change")); fuellen(); }, ziel === "haupt",
+                                { zeigt: () => !ganz && !!el.querySelector('[data-stil="dot_show"]').checked, etFz: etFzAn, vorWahl: formGewaehlt });
+                              const c = el.querySelector("[data-et-fz]"); if (c) c.checked = (etVon() || {}).fz_zeigen !== false;
+                              _zeilen3dFuellen(el);
                               _symZeileFuellen(el.querySelector("[data-sym-zeile]")); };
       el.__dotFuellen = fuellen;   // 08.11.2026 — Röhre an/aus, Kopf-Wechsel: Kacheln nachziehen
-      el.querySelectorAll("[data-nur-auto3d]").forEach(z => _autoKacheln(z));
       // 13.10.2026 — Farbe der Symbole: gilt für alle Symbole (Felder im Laufpunkt-Block, gespeichert wie die übrigen)
       const sz = el.querySelector("[data-sym-zeile]");
       if (sz) {
@@ -27318,9 +27449,7 @@ function mountAnimator(body, headerActions, opts) {
         const show = el.querySelector('[data-stil="dot_show"]').checked, pfeil = el.querySelector('[data-stil="dot_style"]').value === "arrow";
         el.querySelectorAll("[data-nur-dot]").forEach(z => { z.hidden = !show || ganz; });
         el.querySelectorAll("[data-nur-pfeil]").forEach(z => { z.hidden = !(show && pfeil) || ganz; });
-        el.querySelectorAll("[data-nur-3d]").forEach(z => { z.hidden = !show || ganz || dotFzStil() !== "3d"; });
-        el.querySelectorAll("[data-nur-auto3d]").forEach(z => { z.hidden = !show || ganz || dotFzStil() !== "3d" || !_hatModellFormen(); });
-        if (ziel === "haupt" && el.__dotFuellen) el.__dotFuellen();   // 08.11.2026 — Reiter 2D/3D: Fahrzeug-Aussehen nur bei 2D
+        if (el.__dotFuellen) el.__dotFuellen();   // 08.11.2026 — Bauform/Tempo nur bei 3D, Reiter 2D/3D: Fahrzeug-Aussehen nur bei 2D
       };
       const anwenden = () => {
         const wert = (k === "line_style" || k === "dot_style") ? inp.value : (k === "dot_show") ? inp.checked : parseFloat(inp.value);
@@ -27589,28 +27718,37 @@ function mountAnimator(body, headerActions, opts) {
     for (const id of _TRED_FARBEN) { const e = document.getElementById(id); if (e && e.parentElement !== park) park.appendChild(e); }
   }
   window.__rzTrackEdOeffnen = (z) => _trackEdOeffnen(z);   // Prüfstand (25.10.2026)
+  /** 24.12.2026 (Marc: „es sollten trotzdem auch alle Einstellungen eines normalen Tracks gehen“) — eine Etappe hat hinter
+   *  dem Stift zwei Reiter: „Route“ (Etappen-Editor) und „Linie & Laufpunkt“ (dasselbe Panel wie bei einem GPX-Track). */
+  function _etReiterHtml(aktiv) {
+    const esc = _animEscapeHtml, ic = (n) => typeof rzIcon === "function" ? rzIcon(n, { size: 13 }) : "";
+    return `<div class="et-reiter" role="tablist">${[["route", "route", t("animator.etappe.reiter_route", "Route")], ["aussehen", "palette", t("animator.etappe.reiter_aussehen", "Linie & Laufpunkt")]].map(([k, i, l]) =>
+      `<button type="button" role="tab" class="btn btn-small${k === aktiv ? " ist-an" : ""}" data-et-reiter="${k}" aria-selected="${k === aktiv}">${ic(i)} ${esc(l)}</button>`).join("")}</div>`;
+  }
   function _trackEdOeffnen(ziel) {
     const tr = ziel === "haupt" ? null : _extraTours.find(x => x.gpx_path === ziel);
     if (ziel !== "haupt" && !tr) return;
     const idx = tr ? _extraTours.indexOf(tr) : -1, esc = _animEscapeHtml;
     const name = tr ? (tr.name || _dateiName(tr.gpx_path)) : (_animEtappe1Name || _dateiName(currentGpx || "") || t("library.tour", "Tour"));
     const farbe = tr ? (tr.line_color || "#35a7ff") : (document.getElementById("anim-color")?.value || currentLineColor());
+    const hauptEt = !tr && _hauptEt();   // Etappe als Haupt-Track: hatte hier bisher gar keinen Weg zurück zur Route
+    const etPfad = tr ? (tr.etappe ? tr.gpx_path : null) : (hauptEt && hauptEt.etappe && _pfadNFC(hauptEt.gpx_path) === _pfadNFC(currentGpx) ? currentGpx : null);
     let p = (_trackEd && _trackEd.isConnected) ? _trackEd : null;
     const neu = !p;
     if (neu) { p = document.createElement("div"); p.id = "anim-track-editor"; p.className = "anim-track-editor sign-editor"; }
     _trackEdZiel = ziel;
     _tredFarbenParken();   // vor dem Neuzeichnen retten, sonst nimmt innerHTML sie mit
     p.innerHTML = `<div class="tm-kopf"><b>✎ ${esc(name)}</b><button type="button" class="sign-editor-x" title="${esc(t("common.close", "Schließen"))}">✕</button></div>
+      ${etPfad ? _etReiterHtml("aussehen") : ""}
       <div class="anim-stil-zeile tred-farbe-zeile"><label>${esc(t("animator.tours.color", "Farbe dieser Tour"))}</label>
         <input type="color" class="tred-farbe" value="${esc(farbe)}"></div>
-      ${tr && tr.etappe ? `<button type="button" class="btn btn-small tred-route" data-act="etappe">${typeof rzIcon === "function" ? rzIcon("route", { size: 13 }) : ""} ${esc(t("animator.etappe.route_bearbeiten", "Route bearbeiten (Stationen, Verkehrsmittel)"))}</button>` : ""}
       ${tr ? `<div class="tred-mehrfarbig tred-fw"></div>` : `<div class="tred-mehrfarbig"></div>`}
       <div class="tred-stil"></div>`;
     if (!tr) { const box = p.querySelector(".tred-mehrfarbig"); for (const id of _TRED_FARBEN) { const e = document.getElementById(id); if (e) box.appendChild(e); } }
     if (tr) _tredFwZeichnen(p.querySelector(".tred-fw"), tr);
     p.querySelector(".tred-stil").appendChild(_stilPanelBauen(tr ? idx : "haupt", tr));
     p.querySelector(".sign-editor-x").onclick = () => { _tredFarbenParken(); p.remove(); _trackEd = null; _trackEdZiel = null; };
-    p.querySelector(".tred-route")?.addEventListener("click", () => _etappeBearbeiten(tr.gpx_path));
+    p.querySelector('[data-et-reiter="route"]')?.addEventListener("click", () => { p.querySelector(".sign-editor-x").click(); _etappeBearbeiten(etPfad); });
     p.querySelector(".tred-farbe").addEventListener("input", (e) => {
       const v = e.target.value;
       if (!tr) { const f = document.getElementById("anim-color"); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); } return; }
@@ -29111,8 +29249,8 @@ function mountAnimator(body, headerActions, opts) {
    *  nur einen Moment. Je Abschnitt: Grundwert des Verkehrsmittels × Wurzel der Strecke (lange Strecken etwas
    *  länger, nicht proportional); die Abschnitte addieren sich, höchstens 1,5. Tempo je Etappe bleibt über den Faktor. */
   const _ET_ZEIT = { flugzeug: 0.3, zug: 0.4, boot: 0.4, auto: 0.45, motorrad: 0.45, rad: 0.6, laeufer: 0.65, wanderer: 0.7,
-    hubschrauber: 0.35, drohne: 0.35, faehre: 0.4, wohnmobil: 0.5, bus: 0.5, segelboot: 0.45, gleitschirm: 0.5, heissluftballon: 0.55,
-    kajak: 0.55, ski: 0.6, schlitten: 0.6, sup: 0.6, mountainbike: 0.6, reiter: 0.65 };
+    hubschrauber: 0.35, drohne: 0.35, faehre: 0.4, wohnmobil: 0.5, expeditionsmobil: 0.55, bus: 0.5, segelboot: 0.45, gleitschirm: 0.5, heissluftballon: 0.55,
+    kajak: 0.55, ski: 0.6, schlitten: 0.6, sup: 0.6, mountainbike: 0.6, rollstuhl: 0.65, reiter: 0.65 };
   function _etZeitAnteil(et) {
     const ab = Array.isArray(et && et.abschnitte) ? et.abschnitte : [];
     const kmAb = (a) => {
@@ -30755,7 +30893,7 @@ function mountAnimator(body, headerActions, opts) {
   // 13.10.2026 — alle Bewegungsarten mit Symbol (ui/js/bewegung.js) statt Emojis; Reihenfolge Straße, Schiene, Wasser, Luft
   const _ET_ARTEN = (window.RZ_BEWEGUNGEN || ["auto", "motorrad", "rad", "wanderer", "laeufer", "zug", "boot", "flugzeug"]).filter(a => FAHRZEUGE.includes(a));
   /** Arten, die der Straße/dem Weg folgen — die übrigen fahren einen Bogen (synchron zu ARTEN_STRASSE in core/route.py) */
-  const _ET_STRASSE = new Set(["auto", "motorrad", "wohnmobil", "bus", "rad", "mountainbike", "wanderer", "laeufer", "reiter"]);
+  const _ET_STRASSE = new Set(["auto", "motorrad", "wohnmobil", "expeditionsmobil", "bus", "rad", "mountainbike", "wanderer", "laeufer", "rollstuhl", "reiter"]);
   let _etEd = null;   // offener Editor (siehe _etappeNeu)
   const _etLeer = () => ({ text: "", lon: null, lat: null, label: "" });
   const _etName = (w) => {
@@ -30833,7 +30971,7 @@ function mountAnimator(body, headerActions, opts) {
   function _etZurueck() {
     const E = _etEd; if (!E || !E.verlauf.length) return;
     Object.assign(E, JSON.parse(E.verlauf.pop())); E.sel = -1;
-    _etEdZeichnen(); _etTeileHolen();
+    _etEdZeichnen(); _etFzSofort(E); _etTeileHolen();
   }
   function _etKm(E) {
     const co = _etLinie(E); let m = 0;
@@ -30870,7 +31008,10 @@ function mountAnimator(body, headerActions, opts) {
                        nurOrte: !!et.nur_orte, ortS: et.ort_s > 0 ? +et.ort_s : ORT_STD_S, ortKamera: et.ort_kamera === "fliegen" ? "fliegen" : "alles" });
     while (E.arten.length < E.wps.length - 1) E.arten.push(E.arten[E.arten.length - 1] || "auto");
     while (E.kurve.length < E.wps.length - 1) E.kurve.push(false);
-    E.stand = _etSig(E);   // 15.10.2026 — unverändert? Dann übernimmt „Vorschau abspielen“ nichts und lässt den Editor offen
+    // Verkehrsmittel gewechselt, Weg noch der alte (_etFzSofort): gilt als geändert, „Vorschau abspielen“ rechnet ihn neu
+    E.stand = et.strecke_arten ? "" : _etSig(E);
+    E.beimOeffnen = JSON.stringify({ wps: E.wps, arten: E.arten, kurve: E.kurve, rund: E.rund, rund_art: E.rund_art });
+    // 15.10.2026 — unverändert? Dann übernimmt „Vorschau abspielen“ nichts und lässt den Editor offen
     _etEd = E;
     _etEdZeichnen();
     _etTeileHolen();   // 07.10.2026 (Marc-Screenshot: schwarzer Strich) — Straßen-Abschnitte auch beim Bearbeiten holen
@@ -31269,14 +31410,41 @@ function mountAnimator(body, headerActions, opts) {
    *  der Wert landet direkt in ihrer `etappe` (Zusatz-Tour oder Haupt-Track; die Reise hält dasselbe Objekt), wird
    *  gespeichert, und der Laufpunkt wird neu gebaut. Eine neue Etappe bekommt ihn erst mit „Etappe übernehmen“. */
   function _etFzZeigenAnwenden(E) {
-    if (!E || !E.pfad) return;
-    const he = _hauptEt();
-    const tr = _extraTours.find(x => _pfadNFC(x.gpx_path) === _pfadNFC(E.pfad));
-    const et = (tr && tr.etappe) || (he && _pfadNFC(he.gpx_path) === _pfadNFC(E.pfad) ? he.etappe : null);
+    const et = _etGespeichert(E);
     if (!et) return;
     if (E.fzZeigen === false) et.fz_zeigen = false; else delete et.fz_zeigen;
     _animPersistTours(t("animator.etappe.undo_bearbeiten", "Etappe geändert"));
     try { _dotStufeZuletzt = null; dotEbenenAufbauen(); dotSetzen(_dotFracZuletzt); } catch (e) { applog("warn", "[etappe] Fahrzeug zeigen: " + e); }
+  }
+  /** Die übernommene Fassung der Etappe im Editor (Zusatz-Tour oder Haupt-Track) oder null. */
+  function _etGespeichert(E) {
+    if (!E || !E.pfad) return null;
+    const he = _hauptEt(), tr = _extraTours.find(x => _pfadNFC(x.gpx_path) === _pfadNFC(E.pfad));
+    return (tr && tr.etappe) || (he && _pfadNFC(he.gpx_path) === _pfadNFC(E.pfad) ? he.etappe : null);
+  }
+  /** 24.12.2026 (Marc: „er ändert die Form des Laufpunkts aber nicht“) — ein anderes Verkehrsmittel fährt bei einer schon
+   *  übernommenen Etappe sofort, wie 2D/3D und die Bauform. Den Weg (Straße, Fußweg, Bogen) rechnet weiter „Etappe
+   *  übernehmen“; `strecke_arten` merkt sich, wofür die Linie gerechnet ist. Sind Stationen verschoben, neu oder weg,
+   *  passen die Abschnitte nicht mehr zusammen — dann gilt auch das Verkehrsmittel erst nach dem Übernehmen. */
+  function _etFzSofort(E) {
+    const et = _etGespeichert(E); if (!et || E.busy) return;
+    const lage = (l) => JSON.stringify((l || []).map(w => [w.lon, w.lat]));
+    const G = _etGeo(E), n = G.wps.length - 1, arten = E.arten.slice(0, E.wps.length - 1);
+    if (!Array.isArray(et.abschnitte) || et.abschnitte.length !== n || !!et.rund !== !!G.rund || lage(et.wps) !== lage(E.wps)) return;
+    const neu = et.abschnitte.map((a, i) => Object.assign({}, a, { art: G.arten[i] || "auto" }));
+    if (neu.every((a, i) => a.art === et.abschnitte[i].art)) return;
+    if (!et.strecke_arten) et.strecke_arten = et.abschnitte.map(a => a.art);
+    et.arten = arten; et.abschnitte = neu;
+    if (et.rund) et.rund_art = G.arten[n - 1];
+    if (neu.every((a, i) => a.art === et.strecke_arten[i])) delete et.strecke_arten;
+    _animPersistTours(t("animator.etappe.undo_bearbeiten", "Etappe geändert"));
+    try { _dotStufeZuletzt = null; dotEbenenAufbauen(); dotSetzen(_dotFracZuletzt); } catch (e) { applog("warn", "[etappe] Verkehrsmittel: " + e); }
+  }
+  /** „Abbrechen“: auch das sofort gezeigte Verkehrsmittel geht auf den Stand beim Öffnen zurück. */
+  function _etAbbrechen() {
+    const E = _etEd;
+    if (E && E.pfad && E.beimOeffnen && !E.busy) { Object.assign(E, JSON.parse(E.beimOeffnen)); _etFzSofort(E); }
+    _etEdZu();
   }
   /** Fahrzeugleiste an die Auswahl anpassen (ohne das Panel neu zu bauen — ein Eingabefeld behält den Fokus). */
   function _etFzLeiste() {
@@ -31284,6 +31452,7 @@ function mountAnimator(body, headerActions, opts) {
     const n = E.wps.length, ab = (E.sel >= 0 && E.sel < n - 1) ? E.sel : 0, teil = E.arten.slice(ab, n - 1);
     const gleich = teil.length && teil.every(a => a === teil[0]) ? teil[0] : "";
     box.querySelectorAll(".et-fz").forEach(b => b.classList.toggle("ist-an", b.dataset.fz === gleich));
+    _autoKacheln(box.querySelector("[data-nur-auto3d]"));
     const s = box.querySelector(".et-fz-titel .muted");
     if (s) s.textContent = ab > 0 ? t("animator.etappe.ab_punkt", "ab Punkt {n}").replace("{n}", String(ab)) : t("animator.etappe.alle_abschnitte", "alle Abschnitte");
   }
@@ -31395,16 +31564,19 @@ function mountAnimator(body, headerActions, opts) {
     const E = _etEd, n = E.wps.length, esc = _animEscapeHtml;
     box.innerHTML = `<div class="tm-kopf et-kopf"><b>🗺 ${esc(E.pfad ? t("animator.etappe.bearbeiten", "Etappe bearbeiten") : t("animator.etappe.neu_titel", "Neue Etappe"))}</b>
         <button type="button" class="sign-editor-x" title="${esc(t("common.close", "Schließen"))}">✕</button></div>
+      ${E.pfad ? _etReiterHtml("route") : ""}
       <div class="et-zahlen"><div><i>${esc(t("animator.etappe.punkte", "Punkte"))}</i><b>${E.wps.filter(w => w.lon != null).length}</b></div>
         <div><i>${esc(t("animator.etappe.distanz", "Distanz"))}</i><b class="et-km">${_etKm(E).toLocaleString(undefined, { maximumFractionDigits: 1 })} km</b></div></div>
       ${(() => {   // 07.10.2026 (Marc: „Verkehrsmittel kann ich noch gar nicht wählen, oder?“) — groß und oben: gilt für alle
         // Abschnitte, mit ausgewähltem Punkt ab diesem Punkt (wie MapAnimator „Change transport from here“)
         const ab = (E.sel >= 0 && E.sel < n - 1) ? E.sel : 0, teil = E.arten.slice(ab, n - 1);
         const gleich = teil.length && teil.every(a => a === teil[0]) ? teil[0] : "";
-        return `<div class="et-fahrzeuge"><div class="et-fz-titel">${esc(t("animator.etappe.unterwegs", "Unterwegs mit"))} <span class="muted">${esc(ab > 0 ? t("animator.etappe.ab_punkt", "ab Punkt {n}").replace("{n}", String(ab)) : t("animator.etappe.alle_abschnitte", "alle Abschnitte"))}</span></div>
-          <div class="et-fz-knoepfe">${_ET_ARTEN.map(a => `<button type="button" class="et-fz${gleich === a ? " ist-an" : ""}" data-fz="${a}" title="${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}"><span class="rz-sym-chip">${_symUiSvg(a, 24)}</span><i>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</i></button>`).join("")}</div>
-          <label class="et-fz-zeigen" title="${esc(t("animator.etappe.fz_zeigen_tip", "An: Der Laufpunkt wird zum Verkehrsmittel des Abschnitts (Auto, Flugzeug …). Aus: Er behält seine Form aus „Laufpunkt“ (Kugel, Pfeil, Symbol, eigenes Bild) — das Verkehrsmittel bestimmt dann nur noch die Linie."))}"><input type="checkbox" class="et-fz-zeigen-cb"${E.fzZeigen !== false ? " checked" : ""}> ${esc(t("animator.etappe.fz_zeigen", "Fahrzeug der Etappe zeigen"))}</label>
-          <div class="et-fz-hinweis muted">${esc(t("animator.etappe.fz_zeigen_hinweis", "Form des Laufpunkts und „Laufpunkt zeigen“ (ganz ohne Punkt, nur die Linie): unter „Aussehen der Linie“."))}${E.pfad ? ` <button type="button" class="btn btn-small et-fz-laufpunkt">${typeof rzIcon === "function" ? rzIcon("palette", { size: 12 }) : ""} ${esc(t("animator.etappe.laufpunkt_knopf", "Laufpunkt einstellen …"))}</button>` : ""}</div></div>`;
+        return `<div class="et-fahrzeuge"><div class="et-fz-titel">${esc(t("animator.etappe.unterwegs", "Unterwegs mit"))} <span class="muted">${esc(ab > 0 ? t("animator.etappe.ab_punkt", "ab Punkt {n}").replace("{n}", String(ab)) : t("animator.etappe.alle_abschnitte", "alle Abschnitte"))}</span>
+            <div class="et-fz-23d" role="group" title="${esc(t("animator.etappe.fz_23d_tip", "Laufpunkt flach (2D) oder als 3D-Modell — gilt für alle Fahrzeuge im Projekt"))}">${["2d", "3d"].map(v => `<button type="button" class="btn btn-small${(dotFzStil() === "3d") === (v === "3d") ? " ist-an" : ""}" data-fz-dim="${v}" aria-pressed="${(dotFzStil() === "3d") === (v === "3d")}">${v.toUpperCase()}</button>`).join("")}</div></div>
+          <div class="et-fz-knoepfe">${_ET_ARTEN.map(a => `<button type="button" class="et-fz${gleich === a ? " ist-an" : ""}" data-fz="${a}" title="${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}">${dotFzStil() === "3d" && _modellBildUrl(a) ? `<img class="et-fz-3d" src="${_modellBildUrl(a)}" alt="">` : `<span class="rz-sym-chip">${_symUiSvg(a, 24)}</span>`}<i>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</i></button>`).join("")}</div>
+          <label class="et-fz-zeigen" title="${esc(t("animator.etappe.fz_zeigen_tip", "An: Der Laufpunkt wird zum Verkehrsmittel des Abschnitts (Auto, Flugzeug …). Aus: Er behält seine Form aus „Laufpunkt“ (Kugel, Pfeil, Symbol, 3D-Modell, eigenes Bild) — das Verkehrsmittel bestimmt dann nur noch die Linie."))}"><input type="checkbox" class="et-fz-zeigen-cb"${E.fzZeigen !== false ? " checked" : ""}> ${esc(t("animator.etappe.fz_zeigen", "Fahrzeug der Etappe zeigen"))}</label>
+          <div class="et-fz-hinweis muted">${esc(t("animator.etappe.fz_zeigen_hinweis", "Form des Laufpunkts und „Laufpunkt zeigen“ (ganz ohne Punkt, nur die Linie): unter „Aussehen der Linie“."))}${E.pfad ? ` <button type="button" class="btn btn-small et-fz-laufpunkt">${typeof rzIcon === "function" ? rzIcon("palette", { size: 12 }) : ""} ${esc(t("animator.etappe.laufpunkt_knopf", "Laufpunkt einstellen …"))}</button>` : ""}</div>
+          <div class="et-fz-bauform" data-nur-auto3d hidden></div></div>`;
       })()}
       <div class="et-knoepfe">
         <button type="button" class="btn btn-small" data-et="glaetten" title="${esc(t("animator.etappe.glaetten_tip", "Eigene Hebel und scharfe Ecken zurücksetzen — alle Kurven folgen der Weichheit"))}">〰 ${esc(t("animator.etappe.glaetten", "Alles glätten"))}</button>
@@ -31457,7 +31629,7 @@ function mountAnimator(body, headerActions, opts) {
       </div>` : ""}
       <div class="et-zustand muted"></div>
       ${(E.wps || []).filter(w => w && w.lon != null).length >= 2 && !E.busy ? `<div class="et-los-hinweis">${esc(E.pfad
-        ? t("animator.etappe.los_hinweis_aendern", "Änderungen gelten erst nach „Etappe übernehmen“.")
+        ? t("animator.etappe.los_hinweis_aendern", "Das Verkehrsmittel wechselt sofort — Weg und Punkte gelten erst nach „Etappe übernehmen“.")
         : t("animator.etappe.los_hinweis", "Noch eine Skizze — erst „Etappe übernehmen“ macht daraus einen Track für Vorschau und Video."))}</div>` : ""}
       <div class="et-fuss">
         ${E.pfad ? `<button type="button" class="btn btn-small" data-et="archiv" title="${esc(t("animator.etappe.archiv_tip", "Die Etappe als Tour ins Archiv legen — dort steht sie als „geplant“."))}">📚 ${esc(t("animator.etappe.archiv", "Ins Archiv"))}</button>` : ""}
@@ -31487,16 +31659,16 @@ function mountAnimator(body, headerActions, opts) {
       if (E.rund && !E.rund_art) E.rund_art = E.arten[E.wps.length - 2] || "auto";
       _etEdZeichnen(); _etKarteZeichnen(); _etTeileHolen();
     });
-    box.querySelector(".et-rund-art")?.addEventListener("change", (ev) => { _etMerken(); E.rund_art = ev.target.value; _etKarteZeichnen(); _etTeileHolen(); });
+    box.querySelector(".et-rund-art")?.addEventListener("change", (ev) => { _etMerken(); E.rund_art = ev.target.value; _etKarteZeichnen(); _etFzSofort(E); _etTeileHolen(); });
     box.querySelector(".et-rund-folgen")?.addEventListener("change", (ev) => { _etMerken(); E.rund_kurve = !ev.target.checked; _etKarteZeichnen(); _etTeileHolen(); });
     box.querySelectorAll(".et-fz").forEach(b => b.addEventListener("click", () => {
       _etMerken();
       const ab = (E.sel >= 0 && E.sel < E.wps.length - 1) ? E.sel : 0;
       for (let k = ab; k < E.wps.length - 1; k++) E.arten[k] = b.dataset.fz;
       if (E.rund) E.rund_art = b.dataset.fz;   // „ab hier“ schließt den Weg zurück zum Start ein
-      _etEdZeichnen(); _etTeileHolen();
+      _etEdZeichnen(); _etFzSofort(E); _etTeileHolen();
     }));
-    box.querySelectorAll(".et-art-sel").forEach(sel => sel.addEventListener("change", () => { _etMerken(); E.arten[+sel.dataset.i] = sel.value; _etKarteZeichnen(); _etTeileHolen(); }));
+    box.querySelectorAll(".et-art-sel").forEach(sel => sel.addEventListener("change", () => { _etMerken(); E.arten[+sel.dataset.i] = sel.value; _etKarteZeichnen(); _etFzLeiste(); _etFzSofort(E); _etTeileHolen(); }));
     box.querySelectorAll(".et-folgen-cb").forEach(cb => cb.addEventListener("change", () => {
       const i = +cb.dataset.i; E.kurve[i] = !cb.checked;
       if (cb.checked) { for (const j of [i, i + 1]) if (E.wps[j] && !(E.kurve[j - 1] || E.kurve[j])) { E.wps[j].hebel = null; E.wps[j].scharf = false; } }
@@ -31564,22 +31736,34 @@ function mountAnimator(body, headerActions, opts) {
       _etMerken(); E.wps = [_etLeer(), _etLeer()]; E.arten = [E.arten[0] || "auto"]; E.kurve = [false]; E.sel = -1; _etEdZeichnen();
     });
     box.querySelector(".et-beschriften-cb").addEventListener("change", (ev) => { E.beschriften = !!ev.target.checked; _etEdZeichnen(); });
-    const _etAussehenOeffnen = () => {
-      const pfad = E.pfad, haupt = _hauptEt() && _pfadNFC(currentGpx) === _pfadNFC(pfad);
-      _etEdZu(); _trackEdOeffnen(haupt ? "haupt" : pfad);
+    const _etAussehenOeffnen = async () => {
+      if (E.busy) return;
+      let pfad = E.pfad;
+      const haupt = _hauptEt() && _pfadNFC(currentGpx) === _pfadNFC(pfad);
+      // offene Änderungen an der Route erst übernehmen — vorher gingen sie beim Wechsel still verloren
+      if (_etSig(E) !== E.stand) { pfad = await _etUebernehmen(); if (!pfad) return; }
+      else _etEdZu();
+      _trackEdOeffnen(haupt ? "haupt" : pfad);
     };
+    box.querySelector('[data-et-reiter="aussehen"]')?.addEventListener("click", _etAussehenOeffnen);
     box.querySelector(".et-aussehen")?.addEventListener("click", _etAussehenOeffnen);
     // 16.10.2026 (Marc: „nur einen Punkt … oder gar keinen Trackpunkt, sodass nur die Linie entsteht … kann ich bis jetzt
     // nur Auto, Flugzeug … wählen“, „Wo finde ich denn ‚Laufpunkt zeigen‘ überhaupt?“) — Schalter direkt unter der
     // Fahrzeugleiste, Knopf führt zum Laufpunkt der Etappe
     box.querySelector(".et-fz-laufpunkt")?.addEventListener("click", _etAussehenOeffnen);
-    box.querySelector(".et-fz-zeigen-cb")?.addEventListener("change", (ev) => { E.fzZeigen = !!ev.target.checked; _etFzZeigenAnwenden(E); });
+    box.querySelector(".et-fz-zeigen-cb")?.addEventListener("change", (ev) => { E.fzZeigen = !!ev.target.checked; _etFzZeigenAnwenden(E); _autoKacheln(box.querySelector("[data-nur-auto3d]")); });
+    // 24.12.2026 (Marc: „eigene Etappe … kann ich gar keinen 3D-Laufpunkt wählen“) — 2D/3D direkt über den Verkehrsmitteln, darunter die Bauformen
+    box.querySelectorAll("[data-fz-dim]").forEach(b => b.addEventListener("click", () => {
+      _dotReiter = null; _fzAussehenSetzen(b.dataset.fzDim === "3d" ? "3d" : _fz2dZuletzt); _etEdZeichnen();
+    }));
+    { const z = box.querySelector("[data-nur-auto3d]");
+      if (z) { z.__arten = () => _etEd && _etEd.fzZeigen !== false ? _etEd.arten.slice(0, _etEd.wps.length - 1) : []; _autoKacheln(z); } }
     // 14.10.2026 — Orte nacheinander (ohne Linie)
     box.querySelector(".et-nur-orte-cb")?.addEventListener("change", (ev) => { E.nurOrte = !!ev.target.checked; if (E.nurOrte) E.beschriften = true; _etEdZeichnen(); });
     box.querySelector(".et-ort-s")?.addEventListener("change", (ev) => { const v = parseFloat(ev.target.value); E.ortS = isFinite(v) ? Math.max(1, Math.min(20, v)) : ORT_STD_S; });
     box.querySelectorAll("[data-ort-kam]").forEach(b => b.addEventListener("click", () => { E.ortKamera = b.dataset.ortKam; _etEdZeichnen(); }));
     box.querySelector('[data-et="archiv"]')?.addEventListener("click", () => _etInsArchiv(E.pfad));
-    box.querySelector('[data-et="abbrechen"]').addEventListener("click", _etEdZu);
+    box.querySelector('[data-et="abbrechen"]').addEventListener("click", _etAbbrechen);
     box.querySelector(".et-kopf .sign-editor-x").addEventListener("click", _etEdZu);
     box.querySelector('[data-et="los"]').addEventListener("click", _etUebernehmen);
     window.__rzEtappeKlick = (e) => _etKartenKlick(e);
@@ -31726,6 +31910,7 @@ function mountAnimator(body, headerActions, opts) {
     // 15.10.2026 (Marc: „Wenn ich eine Vorschau starte, dann verschwindet das Detailfenster auf der rechten Seite.“) —
     // aus „Vorschau abspielen“ heraus übernommen: Editor mit der neuen Fassung gleich wieder öffnen
     if (offenLassen && r && r.gpx_path) { try { _etappeBearbeiten(r.gpx_path); } catch (e) { applog("warn", "[etappe] wieder öffnen: " + e); } }
+    return r.gpx_path;
   }
   /** 07.10.2026 (Etappen) — „Ins Archiv“: die Etappe als Tour ins Archiv (ohne Uhrzeit = geplant).
    *  Das Projekt behält seine eigene Fassung; die Archiv-Kopie ist ab dann eine ganz normale geplante Tour. */

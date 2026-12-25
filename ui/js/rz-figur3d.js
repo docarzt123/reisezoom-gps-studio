@@ -13,8 +13,12 @@
  *                groesseM = Länge; Bodenmodelle stehen mit der Unterkante auf agl, Luftmodelle mit der Mitte;
  *                obenauf: true = nie vom Gelände verdeckt (Laufpunkt „obenauf“)
  *
+ *   faktor    Funktion, je gezeichnetem Bild gefragt: × minPx (Laufpunkt wird beim Rauszoomen kleiner)
  *   groesseM  Durchmesser (Kugel, Puk) bzw. Länge (Pfeil) in Metern; minPx = Mindestgröße in CSS-Pixeln (aus der Ferne)
- *   drehung   Fahrtrichtung in Grad im Uhrzeigersinn ab Nord;  neigung = Steigung in Grad (bergauf positiv)
+ *   drehung   Fahrtrichtung in Grad im Uhrzeigersinn ab Nord;  neigung = Steigung in Grad (bergauf positiv), nur für die Köpfe
+ *             der Röhre (pfeil, puk, kometpfeil). Quer zum Hang kippen sie von selbst; Modelle legen sich längs und quer auf das
+ *             Gelände unter ihrer gezeichneten Standfläche (rz-hang.js, Anteil je Art in rzModelle.hang)
+ *   bahn      [[lng, lat, gewicht], …] Stellen kurz vor und nach dem Punkt: glättet die Neigung (rz-hang.js)
  *   agl       Höhe der Körpermitte über dem Gelände in Metern (wie die Röhre)
  *
  * Licht: fest von oben links im Bild (wie die Röhre in rz-line3d) — es dreht mit der Kamera, damit jedes Video gleich
@@ -275,7 +279,9 @@
         // über oder unter der Röhre statt in ihrer Mitte
         let ex = 1;
         try { const tr = m.getTerrain && m.getTerrain(); ex = (tr && +tr.exaggeration) || 1; } catch (_) {}
-        const agl = Math.max(0, +f.agl || 0) * ex;
+        // 24.12.2026 — auf der Röhre: aus der Nähe schrumpfen Kopf und Höhe mit ihr (f.nah = Funktion → 0…1)
+        const nahK = typeof f.nah === "function" ? Math.max(0.01, Math.min(1, +f.nah() || 1)) : 1;
+        const agl = Math.max(0, +f.agl || 0) * ex * nahK;
         const mc = MC.fromLngLat([f.lng, f.lat], boden + agl);
         const s = mc.meterInMercatorCoordinateUnits();
         // Modellraum in Metern: x Ost, y oben, z Süd (three-üblich; Merkator-y wächst nach Süden). −s auf y wie im
@@ -296,7 +302,7 @@
         // Größe: Meter, aber nie kleiner als minPx Bildpunkte. Meter je Bildpunkt AM KOPF, quer zur Blickrichtung, aus der
         // Gesamtmatrix (06.11.2026: vorher über map.project am Boden — das fragte das Gelände ab und sprang am Hang, die
         // Kugel pumpte von Bild zu Bild um bis zu 30 %).
-        let groesse = Math.max(0.5, +f.groesseM || 10);
+        let groesse = Math.max(0.5, (+f.groesseM || 10) * nahK);
         try {
           const v = this._auge.clone().normalize();
           let r = new T.Vector3().crossVectors(v, new T.Vector3(0, 1, 0));
@@ -305,7 +311,7 @@
           const p0 = new T.Vector4(0, 0, 0, 1).applyMatrix4(gesamt), p1 = new T.Vector4(r.x, r.y, r.z, 1).applyMatrix4(gesamt);
           const cv = m.getCanvas(), W = cv.clientWidth || cv.width, H = cv.clientHeight || cv.height;
           const px = Math.hypot((p1.x / p1.w - p0.x / p0.w) * W / 2, (p1.y / p1.w - p0.y / p0.w) * H / 2);
-          if (px > 1e-6 && isFinite(px)) groesse = Math.max(groesse, (+f.minPx || 0) / px);
+          if (px > 1e-6 && isFinite(px)) groesse = Math.max(groesse, (+f.minPx || 0) * (typeof f.faktor === "function" ? +f.faktor() || 1 : 1) / px);
         } catch (_) {}
         this._groesseM = groesse;   // gezeichnete Größe (Meter): die Röhre endet am Kugelrand (rz-line3d u_luecke)
         // Abstand Mitte → Austritt der Röhre: Kugelrand bzw. beim Pfeil die Kerbe (0,24 × 1,5 der Einheitsgröße, etwas davor)
@@ -338,16 +344,43 @@
         this._material.color.set(f.farbe || "#48d6c4");
         this._material.roughness = this._weiss.roughness = Math.max(0.08, 0.85 - 0.7 * Math.max(0, Math.min(1, f.glanz != null ? +f.glanz : 0.5)));
         const dreh = (+f.drehung || 0) * Math.PI / 180, neig = (+f.neigung || 0) * Math.PI / 180;
+        // 23.12.2026 (Marc: „dass er kippt, wenn's steil wird, statt in die Karte zu schneiden“) — Hangfläche unter der gezeichneten
+        // Standfläche: Modelle kippen längs UND quer und steigen so weit, dass keine Ecke im Boden steckt; die flachen Köpfe der
+        // Röhre behalten ihre Steigung und kippen zusätzlich quer. In der Luft läuft das weich aus.
+        const R = window.rzModelle, istModell = form === "modell", art = istModell ? f.modell.art : "";
+        const rund = form === "kugel" || form === "komet";
+        const fuss = istModell && R && R.standflaeche ? R.standflaeche(art) : { b: 0.5, l: rund || form === "puk" ? 0.5 : 0.75, vorn: 0 };
+        const H = window.rzHang ? window.rzHang.ebene(m, f.lng, f.lat, f.drehung, fuss.b * groesse, fuss.l * groesse, fuss.vorn * groesse, f.bahn) : null;
+        const nah = window.rzHang ? window.rzHang.bodennah(agl, groesse) : 1;
+        let quer = 0, laengs = (rund || istModell) ? 0 : Math.tan(neig), auflage = 0, sQuer = 0, sLaengs = 0, sAuf = 0;
+        if (H) {
+          // 3 % der Länge dürfen einsinken (Reifen, Sohlen): sonst schwebte das Modell auf jeder kleinen Kuppe sichtbar
+          const hoch = 0.4 * groesse, sink = 0.03 * groesse;   // höher steigt nichts: ein 300 m großes Modell im Tal schwebte sonst über dem Weg
+          if (istModell) {
+            const h = R && R.hang ? R.hang(art) : { anteil: 1, max: 45 };
+            [quer, laengs] = window.rzHang.begrenzt(H.quer * h.anteil * nah, H.laengs * h.anteil * nah, h.max);
+            const wasser = h.max === 0 && !R.LUFT.has(art);   // Boote bleiben auf dem Wasserspiegel
+            if (!wasser) auflage = Math.max(0, Math.min(hoch, H.auflage(quer, laengs)) - sink);
+          } else if (!rund) [quer, laengs] = window.rzHang.begrenzt(H.quer * nah, laengs, 45);
+          [sQuer, sLaengs] = window.rzHang.begrenzt(H.quer, H.laengs, 60);
+          sAuf = Math.min(hoch, H.auflage(sQuer, sLaengs));
+        }
+        heben = istModell && this._modellUnter > 0 ? Math.max(0, (this._modellUnter + 0.1) * groesse + auflage - agl) : Math.max(0, auflage - agl);
+        // Lage aus zwei Richtungen: vorn (Fahrtrichtung auf der Fläche) und oben (Lot der Fläche). x Ost, y oben, z Süd.
+        const sd = Math.sin(dreh), cd = Math.cos(dreh);
+        const lage = (q, l) => {
+          const v = new T.Vector3(sd, l, -cd), re = new T.Vector3(cd, q, sd), o = new T.Vector3().crossVectors(re, v).normalize();
+          v.normalize();
+          return new T.Matrix4().makeBasis(new T.Vector3().crossVectors(o, v), o, v);
+        };
         this._koerper.position.set(0, heben, 0);
         this._hebenM = heben;   // Prüfstand
-        this._koerper.rotation.set(0, 0, 0);
-        // Fahrtrichtung: Nord = −z; im Uhrzeigersinn von oben gesehen = negative Drehung um y
-        this._koerper.rotation.order = "YXZ";
-        this._koerper.rotation.y = Math.PI - dreh;
-        this._koerper.rotation.x = (form === "kugel" || form === "komet") ? 0 : -neig;   // bergauf: Spitze bzw. Vorderkante hebt sich
+        this._hang = { quer: Math.atan(quer) * 180 / Math.PI, laengs: Math.atan(laengs) * 180 / Math.PI, auflage, gelaende: H ? [Math.atan(H.quer) * 180 / Math.PI, Math.atan(H.laengs) * 180 / Math.PI] : null };   // Prüfstand
+        this._koerper.quaternion.setFromRotationMatrix(lage(quer, laengs));
         this._koerper.scale.setScalar(groesse);
-        // Schatten auf dem Boden: Abstand nach unten, mit der Höhe weicher und größer
-        this._schatten.position.set(0, -agl + Math.max(0.3, groesse * 0.02), 0);
+        // Schatten auf dem Boden: Abstand nach unten, mit der Höhe weicher und größer; er liegt auf dem Hang
+        this._schatten.quaternion.setFromRotationMatrix(lage(sQuer, sLaengs).multiply(new T.Matrix4().makeRotationX(-Math.PI / 2)));
+        this._schatten.position.set(0, -agl + sAuf + Math.max(0.3, groesse * 0.02), 0);
         const aglS = agl + heben;   // Schatten weicher, je höher der Körper wirklich schwebt
         this._schatten.scale.setScalar(groesse * (1.25 + Math.min(1, aglS / Math.max(1, groesse)) * 0.35));
         this._schatten.material.opacity = Math.max(0.25, 0.75 - 0.25 * Math.min(1, aglS / Math.max(1, groesse)));

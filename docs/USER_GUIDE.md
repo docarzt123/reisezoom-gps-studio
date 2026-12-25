@@ -436,17 +436,17 @@ und darunter ihre Bedienung:
   Fotostopp, Ende), atmet der Punkt langsam (Takt 1,6 s); sobald es weiterfährt, hört das sofort auf. Der Schweif ist beim
   Leuchtpunkt im Bildmaß bemessen — gleich lang, egal wie weit gezoomt ist.
   **Zwei Reiter, 2D und 3D (seit 08.11.2026):** über den Kacheln wählst du **2D** (Kugel, Leuchtpunkt, Pfeil, die Fahrzeuge
-  als Bild oder Symbol, eigenes Bild — darunter das Fahrzeug-Aussehen) oder **3D** (die 22 Fahrzeuge als 3D-Modell, mit der
+  als Bild oder Symbol, eigenes Bild — darunter das Fahrzeug-Aussehen) oder **3D** (die 24 Fahrzeuge als 3D-Modell, mit der
   3D-Röhre vorn auch Komet-Pfeil, Komet, 3D-Pfeil und 3D-Puk; Auto-Form, Drohnen-Form und Bewegungstempo im Track-Editor). Ein Klick auf
   den Reiter zeigt nur die Kacheln, gewählt wird mit einer Kachel.
   Die Form wählst du als Bildkachel; darunter steht **„Fahrzeug-Aussehen (alle Fahrzeuge)“** mit zwölf
   Kacheln (nur im Reiter 2D): Plakette (das gezeichnete Symbol), **Symbol** (seit v0.9.792, siehe unten) oder fotorealistisch, Bleistift & Aquarell, Comic,
   Piktogramm, Kupferstich, Neon, Pixel-Art, Blaupause, Papier, Knete. Diese Bilder sind von oben
   gezeichnet, liegen flach auf der Karte und drehen sich mit der Fahrtrichtung — auch auf geplanten
-  Etappen. **Symbole je Bewegungsart (seit v0.9.792):** 22 schlichte Symbole von oben — Auto, Motorrad, Wohnmobil, Bus,
-  Fahrrad, Mountainbike, Wanderer, Läufer, Reiter, Ski, Rentierschlitten (seit v0.9.883), Zug, Boot, Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber,
+  Etappen. **Symbole je Bewegungsart (seit v0.9.792):** 24 schlichte Symbole von oben — Auto, Motorrad, Wohnmobil, Expeditionsmobil (seit v0.9.884), Bus,
+  Fahrrad, Mountainbike, Wanderer, Läufer, Rollstuhl (seit v0.9.884), Reiter, Ski, Rentierschlitten (seit v0.9.883), Zug, Boot, Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber,
   Drohne, Gleitschirm, Heißluftballon. Sie liegen flach auf der Karte und drehen sich mit dem Weg. **3D-Modell (neu, Reiter 3D):** dieselben
-  22 Arten als echte 3D-Fahrzeuge, die auf der Karte stehen, mit der Kamera mitdrehen und sich am Hang neigen; Wanderer,
+  24 Arten als echte 3D-Fahrzeuge, die auf der Karte stehen, mit der Kamera mitdrehen und sich am Hang neigen; Wanderer,
   Läufer, Radfahrer, Reiter, Paddler und Räder bewegen sich mit der gefahrenen Strecke; steht der Punkt (Fotostopp, Ende),
   gehen die Figuren in eine Ruhepose — der Wanderer steht gerade, die Pedale stehen waagrecht, das Paddel ruht. Rotor des
   Hubschraubers, die Rotoren der Drohne und die Brennerflamme des Ballons laufen auch im Stand weiter. **Bewegungstempo (3D-Modelle)** im Track-Editor
@@ -459,7 +459,13 @@ und darunter ihre Bedienung:
   (seit v0.9.883) gibt es zwei Neue: den **Rentierschlitten** als eigene Laufpunkt-Form (Kachel in 2D als Symbol und in 3D
   als Modell: ein Rentier im Schritt, der Weihnachtsmann an den Zügeln, Sack und Geschenke hinten) und beim **Wanderer**
   die Zeile **„Wanderer-Figur“** mit dem **Weihnachtsmann** (roter Mantel, Sack über der Schulter). Der Mantel bleibt
-  rot; deine Farben stecken im Schlitten, in den Kufen und in den Geschenken. Gefärbt
+  rot; deine Farben stecken im Schlitten, in den Kufen und in den Geschenken. Der **Rollstuhl** (seit v0.9.884) ist ein
+  Aktivrollstuhl: Die Person schiebt im Takt der Fahrt an den Greifreifen an, beim Halt liegen die Hände auf den
+  Oberschenkeln; Farbe 1 ist der Rahmen, Farbe 2 die Kleidung. Das **Expeditionsmobil** (seit v0.9.884) ist ein hoher,
+  geländegängiger Lkw mit Wohnkoffer, Reserverad, Sandblechen und Solarmodulen; Farbe 1 sind Fahrerhaus und Koffer, Farbe 2
+  Streifen, Sandbleche und Kanister. **Am Hang (seit v0.9.884)** legen sich alle Laufpunkte auf das Gelände, längs und quer,
+  statt in die Karte zu schneiden: Fahrzeuge bis 45°, wer zu Fuß geht nur halb so weit, Boote und Fluggeräte bleiben
+  waagrecht. Auch die flachen Symbole und Bilder, die sich mit dem Weg drehen, kippen mit. Gefärbt
   werden sie wie die Symbole (Linienfarbe oder feste Farben). Auch in der Luft und auf der 3D-Röhre (Kopf „Wie der
   Laufpunkt“). Braucht die freien Karten — mit Mapbox und bei weiteren Touren steht das Symbol. Darunter wählst du die
   **Farbe der Symbole** (gilt für alle): **Linienfarbe** färbt das Symbol in der Farbe der Tour mit passendem Akzent,
@@ -624,6 +630,9 @@ und ganz nah bleibt sie kräftig. Beim normalen Fahrt-Zoom hat sie genau die ein
 als 1,45× wird sie nie, unsichtbar also auch nicht. Der Bezug ist die Übersicht der ganzen Tour, darum verhalten sich eine
 kurze Wanderung und eine lange Reise gleich. Standard 50 %, **0 = immer gleich dick** wie früher. Gilt für alle Linien
 der Tour (Kontur, Schatten, Glow, weitere Touren, Linie in der Luft); Vorschau und Video sehen gleich aus.
+**Der Laufpunkt zoomt mit (seit v0.9.884):** Im Überblick am Anfang und am Ende wird er mit derselben Einstellung kleiner,
+bei 50 % auf rund zwei Drittel. Unterwegs hat er immer genau die Größe, die du eingestellt hast. Bei 0 bleibt er überall
+gleich groß.
 
 ### Schritt 7 — Mehrere Tagesdateien zu einer Tour verbinden
 
@@ -1553,6 +1562,7 @@ auf, wenn du ihn startest, und braucht einen neuen Track im Eingang.
 - **Track-Check: Fehler aus dem Archiv im Inspektor finden.** Meldet das Archiv bei einer Tour „Fehler im Track“, öffne sie mit „Im Inspektor reparieren“. Oben im Inspektor steht der Track-Check mit jeder Befund-Art, darunter die einzelnen Fundstellen als kleine Knöpfe mit dem Kilometer. Ein Klick springt zur Stelle, markiert sie auf Karte und Höhenprofil und bietet „Reparieren“ an. Nach dem Reparieren und „Im Archiv ersetzen“ verschwindet der Hinweis im Archiv. Stammt das Archiv-Ergebnis noch aus einer älteren Prüfung, prüft GPS Studio die Tour beim Öffnen neu und sagt dir, was sich geändert hat — oft ist dann gar nichts mehr zu reparieren.
 - **Logbuch: Art der Fortbewegung ändern.** Auf der Tour-Seite kannst du im Logbuch über „⋯“ an einem Eintrag unter **„Art ändern“** die Fortbewegung umstellen: Fahrt, Fähre, Wanderung, Spaziergang, Rad, Laufen, Wassersport, Flug oder Pause. Hat GPS Studio eine Art nur vermutet, kannst du sie dort bestätigen. Die Änderung gilt überall — im Inspektor, im Animator, im Video-Assistenten und in der Kurzfassung der Tour. „Rückgängig“ unter der Liste nimmt sie zurück.
 - **Fahrzeug der Etappe zeigen.** Im Etappen-Editor steht unter „Unterwegs mit“ der Schalter **„Fahrzeug der Etappe zeigen“**. Eingeschaltet (Standard) wird der Laufpunkt zum Verkehrsmittel des Abschnitts — Auto, Flugzeug, Boot. Ausgeschaltet behält er die Form, die du unter „Laufpunkt“ eingestellt hast (Kugel, Pfeil, Symbol oder eigenes Bild); das Verkehrsmittel bestimmt dann nur noch, ob die Linie der Straße folgt oder als Bogen fliegt. Ganz ohne Punkt, nur mit der Linie: Knopf „Laufpunkt einstellen …“ direkt darunter, dort den Haken „Laufpunkt zeigen“ entfernen. Der Schalter gilt je Etappe und wirkt sofort.
+- **Laufpunkt der Etappe in 3D (seit v0.9.884).** Im Etappen-Editor schaltest du rechts neben „Unterwegs mit“ zwischen **2D** und **3D** um: Dann fährt das Verkehrsmittel als 3D-Modell, und bei Auto, Drohne, Wohnmobil und Wanderer wählst du darunter die Bauform. 2D oder 3D gilt für alle Fahrzeuge im Projekt. Soll etwas anderes fahren, zum Beispiel der Weihnachtsmann, klick auf „Laufpunkt einstellen …“ und wähl dort im Reiter „3D“ eine Form — „Fahrzeug der Etappe zeigen“ geht dabei von selbst aus. Den Reiter gibt es bei jedem Track; in 3D fahren mehrere Touren, wenn sie nacheinander laufen.
 - **Ortssuche: Stadt vor Dorf.** Gibt es mehrere Orte gleichen Namens, nimmt die Ortssuche die Stadt vor dem Dorf („Lindau“ → Lindau (Bodensee), „Frankfurt“ → Frankfurt am Main). Steht schon eine Nachbar-Station fest, gewinnt der nächstgelegene Ort dieses Namens.
 - **Medien:** Fotos, die du im Finder bzw. Explorer verschiebst oder umbenennst, stehen gleich am neuen Ort, mit dem Datum, das jetzt in der Datei steht (siehe „Von selbst aktuell halten“).
 
@@ -1620,11 +1630,11 @@ und dem Anfang der Tour danach belegt. Die Etappe bekommt eine eigene Zeile (�
 läuft wie jede Tour; der Laufpunkt zeigt das Fahrzeug des gerade laufenden Abschnitts. Die Etappe gehört zum Projekt
 (sie reist auch im `.rzproj` mit) und hat keine Uhrzeit.
 
-**Verkehrsmittel.** Ganz oben im Editor steht die Leiste **„Unterwegs mit“** mit 22 Symbolen (seit v0.9.792, Drohne seit 10.11.2026, Rentierschlitten seit v0.9.883): Auto,
-Motorrad, Wohnmobil, Bus, Fahrrad, Mountainbike, Wanderer, Läufer, Reiter folgen der Straße bzw. dem Weg; Ski, Rentierschlitten, Zug, Boot,
+**Verkehrsmittel.** Ganz oben im Editor steht die Leiste **„Unterwegs mit“** mit 24 Symbolen (seit v0.9.792, Drohne seit 10.11.2026, Rentierschlitten seit v0.9.883, Rollstuhl und Expeditionsmobil seit v0.9.884): Auto,
+Motorrad, Wohnmobil, Expeditionsmobil, Bus, Fahrrad, Mountainbike, Wanderer, Läufer, Rollstuhl, Reiter folgen der Straße bzw. dem Weg; Ski, Rentierschlitten, Zug, Boot,
 Segelboot, Fähre, Kajak, SUP, Flugzeug, Hubschrauber, Drohne, Gleitschirm und Heißluftballon fahren einen Bogen (Ski und Schlitten mit Höhen
 aus dem Gelände, Wasser und Luft flach). Ein Klick gilt für alle Abschnitte — oder, wenn ein Punkt ausgewählt ist, ab
-diesem Punkt. Einzelne Abschnitte stellst du in der Liste zwischen zwei Stationen um; dort schaltest du auch „Straße“
+diesem Punkt. Der Rollstuhl nimmt denselben Weg wie der Wanderer; ob er barrierefrei ist, prüft GPS Studio nicht. Einzelne Abschnitte stellst du in der Liste zwischen zwei Stationen um; dort schaltest du auch „Straße“
 (bei den Bogen-Arten „Bogen“) aus, dann wird der Abschnitt eine freie Kurve. Die kleine Leiste am ausgewählten Punkt bleibt immer in der
 Karte; am Griff ⠿ kannst du sie zur Seite ziehen.
 
@@ -1655,7 +1665,11 @@ Seite der Erde, und bei einer Reise einmal um die Welt dreht sich die Kugel am E
 übernehmen“** macht daraus einen Track für Vorschau und Video (ein Hinweis im Editor erinnert daran — startest du die
 Vorschau mit offenem Editor, übernimmt die App die Etappe selbst). Ändern kannst du sie jederzeit: in der Liste unter
 *Tracks* öffnet der **Stift ✎** an der Etappe denselben Editor wie beim Erstellen, schon ausgefüllt — dort Punkte dazu,
-verschieben, Höhe einstellen, dann wieder übernehmen. Farbe und Laufpunkt erreichst du dort über **„Aussehen der Linie …“**. **Ortssuche:** Die App fragt zwei Kartendienste gleichzeitig (Photon und Nominatim, beide OpenStreetMap) und nimmt
+verschieben, Höhe einstellen, dann wieder übernehmen. Ein anderes **Verkehrsmittel** siehst du bei einer fertigen Etappe
+sofort auf der Karte; den passenden Weg dazu (Fußweg statt Straße, Flugbogen …) rechnet „Etappe übernehmen“. **„Abbrechen“**
+holt das alte Verkehrsmittel zurück. Oben im Editor stehen zwei Reiter: **„Route“** und **„Linie & Laufpunkt“** — dort findest du
+alle Einstellungen wie bei einem normalen GPX-Track (Darstellung flach oder 3D-Röhre, Farbe, Dicke, Nachglühen, Laufpunkt).
+Beim Wechsel übernimmt die App deine Änderungen an der Route. **Ortssuche:** Die App fragt zwei Kartendienste gleichzeitig (Photon und Nominatim, beide OpenStreetMap) und nimmt
 die erste Antwort; beim Suchen kannst du **„Abbrechen“** drücken und den Ort stattdessen auf der Karte anklicken.
 
 **Hochflug — in die Höhe fliegen (seit v0.9.792).** Jeder Abschnitt einer Etappe hat in der Liste den Knopf **„Höhe“**.
@@ -2755,6 +2769,11 @@ Lädt eine GPX-Datei und rendert ein MP4 in dem die Track-Linie animiert über e
   von selbst kleiner, im selben Verhältnis wie die Tour — sonst füllte die Röhre das halbe Bild. Bei Drohnen-Dateien
   erscheint unter **Karte** außerdem der Schalter **✈ Flug in der Luft**, auch wenn die Datei keine „Höhe über Start“ enthält:
   damit hängt die Linie in ihrer echten Flughöhe statt als Röhre knapp über dem Boden.
+- **3D-Röhre aus der Nähe (seit v0.9.884)** — zoomst du nah an die Strecke heran, wird die Röhre ab einem bestimmten Punkt
+  im Bild nicht mehr dicker. Schein, Schatten, Abstand zum Boden und der Komet-Kopf schrumpfen im selben Maß mit; von
+  Weitem ändert sich nichts. Autos, Wanderer, Boote und alle anderen 3D-Modelle, die nicht fliegen, stehen dabei immer auf
+  dem Boden. Flugzeuge und die Komet-Köpfe bleiben oben an der Röhre. Möchtest du gar keine Röhre, stellst du die
+  **Darstellung** auf *Flach*.
 - **3D-Röhre, Komet und Nachglühen (neu, 06.11.2026)** — im Aussehen-Panel des Tracks (✎ an der Tour) wählst du unter
   **Darstellung** zwischen *Flach* (die Linie liegt auf der Karte) und *3D-Röhre*: Der Track schwebt als glänzende Röhre
   knapp über dem Gelände. Vorne läuft als **Kopf** ein glühender **Komet** — eine weiße Kugel, aus der die Röhre

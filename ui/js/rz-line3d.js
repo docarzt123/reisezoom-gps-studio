@@ -61,6 +61,7 @@ uniform float u_pxPerMerc;   // Bildpunkte je Merkator-Einheit (Strichelung)
 uniform float u_pxPerMercRef; // dito zur Zeit des Aufbaus (Bezug für die Strichlänge)
 uniform vec2 u_translate;    // Versatz in Gerätepixeln (Schlagschatten)
 uniform float u_breiteM;     // 02.11.2026 Röhre: Breite in Metern (0 = Breite in Bildpunkten, u_halfw)
+uniform float u_senkM;       // 24.12.2026 Röhre aus der Nähe: so viele Meter tiefer zeichnen (Abstand zum Boden schrumpft mit der Dicke)
 uniform float u_jetzt;       // Videozeit (s) — auch hier: Aufweiten zum Kopf
 uniform vec2 u_kopf;         // 06.11.2026 Komet: (Faktor der Breite direkt am Kopf, Sekunden bis zur normalen Breite); x<=1 = aus
 uniform float u_tiefeHebM;   // 06.11.2026 Tiefe so vergleichen, als läge die Spur so viele Meter höher (gezeichnet am echten Ort)
@@ -95,8 +96,14 @@ vec4 rzProject(vec3 posRel, float elevM) {
 #endif
 }
 void main() {
-  vec4 p = rzProject(a_pos, a_elev);
-  vec4 q = rzProject(a_other, a_elevOther);
+  vec3 pos = a_pos, other = a_other;
+  float elev = a_elev - u_senkM;
+  if (u_senkM > 0.0) {
+    pos.z -= u_senkM * cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
+    other.z -= u_senkM * cosh(3.14159265 * (1.0 - 2.0 * (a_other.y + u_rzOrigin.y))) / 40075016.686;
+  }
+  vec4 p = rzProject(pos, elev);
+  vec4 q = rzProject(other, a_elevOther - u_senkM);
   vec2 sp = p.xy / p.w * u_res * 0.5;
   vec2 sq = q.xy / q.w * u_res * 0.5;
   vec2 dd = sq - sp;
@@ -111,7 +118,7 @@ void main() {
     float lm = length(dm);
     vec2 nm = (lm > 1e-12) ? vec2(-dm.y, dm.x) / lm : vec2(0.0, 1.0);
     float meterMerc = cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
-    vec4 pq = rzProject(a_pos + vec3(nm * (0.5 * u_breiteM * meterMerc), 0.0), a_elev);
+    vec4 pq = rzProject(pos + vec3(nm * (0.5 * u_breiteM * meterMerc), 0.0), elev);
     halfw = max(u_halfw, length(pq.xy / pq.w * u_res * 0.5 - sp));
   }
   // Komet: der Schweif kommt aus dem Kopf — in den letzten Zehntelsekunden vor dem Kopf weitet sich die Spur bis fast
@@ -148,7 +155,7 @@ void main() {
   float mz = cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
   if (u_kopfOrt.z > 0.0) hebT = min(hebT, 0.5 * distance(a_pos.xy, u_kopfOrt.xy) / mz);
   if (hebT > 0.0) {
-    vec4 ph = rzProject(a_pos + vec3(0.0, 0.0, hebT * mz), a_elev + hebT);
+    vec4 ph = rzProject(pos + vec3(0.0, 0.0, hebT * mz), elev + hebT);
     zNdc = clamp(ph.z / ph.w, -1.0, 1.0);
   }
   gl_Position = vec4(sp2 / (u_res * 0.5) * p.w, zNdc * p.w, p.w);
@@ -394,7 +401,7 @@ void main() {
                       transition: U("u_projection_transition"),
                       res: U("u_res"), halfw: U("u_halfw"), ucolor: U("u_color"),
                       feather: U("u_feather"), dash: U("u_dash"), pxPerMerc: U("u_pxPerMerc"), pxPerMercRef: U("u_pxPerMercRef"), translate: U("u_translate"),
-                      rzOrigin: U("u_rzOrigin"), rzMatRel: U("u_rzMatRel"), breiteM: U("u_breiteM"), tiefeHebM: U("u_tiefeHebM"), kopfOrt: U("u_kopfOrt"), kopfPfeil: U("u_kopfPfeil"), kopfSchnittR: U("u_kopfSchnittR"), kopfAltSek: U("u_kopfAltSek"), kopfAus: U("u_kopfAus"), kopf: U("u_kopf"), luecke: U("u_luecke"), roehre: U("u_roehre"), glanz: U("u_glanz"), featherRel: U("u_featherRel"),
+                      rzOrigin: U("u_rzOrigin"), rzMatRel: U("u_rzMatRel"), breiteM: U("u_breiteM"), senkM: U("u_senkM"), tiefeHebM: U("u_tiefeHebM"), kopfOrt: U("u_kopfOrt"), kopfPfeil: U("u_kopfPfeil"), kopfSchnittR: U("u_kopfSchnittR"), kopfAltSek: U("u_kopfAltSek"), kopfAus: U("u_kopfAus"), kopf: U("u_kopf"), luecke: U("u_luecke"), roehre: U("u_roehre"), glanz: U("u_glanz"), featherRel: U("u_featherRel"),
                       zeit: gl.getAttribLocation(p, "a_zeit"), jetzt: U("u_jetzt"), glutSek: U("u_glutSek"), glutN: U("u_glutN"),
                       glutU: U("u_glutU[0]") || U("u_glutU"), glutF: U("u_glutF[0]") || U("u_glutF"), halo: U("u_halo"), kopfFarbe: U("u_kopfFarbe") };
       },
@@ -427,6 +434,7 @@ void main() {
           zeiten: (Array.isArray(t.zeiten) || ArrayBuffer.isView(t.zeiten)) ? t.zeiten : null,
           glut: _glutNorm(t.glut),
           halo: (t.halo && +t.halo.stark > 0) ? { stark: +t.halo.stark } : null,
+          nahHebM: +t.nahHebM > 0 ? +t.nahHebM : 0,   // 24.12.2026 — Höhe über Grund, die aus der Nähe mit der Dicke schrumpft (opts.nah)
           tiefeHebM: (t.tiefeHebM != null && +t.tiefeHebM > 0) ? +t.tiefeHebM : 0,
           kopf: (t.kopf && +t.kopf.faktor > 1 && +t.kopf.sek > 0) ? [+t.kopf.faktor, +t.kopf.sek] : null,
           // Kopffarbe am Röhrenanfang: kopf.farbe "#rrggbb", kopf.farbSek = Übergang in die Glut (s)
@@ -585,7 +593,7 @@ void main() {
           const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
           const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
           this._bufs.push({ vbo, ibo, segs, color: t.color, width: t.width, dash: t.dash, feather: t.feather, translate: t.translate,
-                           roehre: t.roehre, breiteM: t.breiteM, featherRel: t.featherRel, glut: t.glut, halo: t.halo, tiefeHebM: t.tiefeHebM, kopf: t.kopf, kopfFarbe: t.kopfFarbe,
+                           roehre: t.roehre, breiteM: t.breiteM, nahHebM: (t.nahHebM || 0) * ex, featherRel: t.featherRel, glut: t.glut, halo: t.halo, tiefeHebM: t.tiefeHebM, kopf: t.kopf, kopfFarbe: t.kopfFarbe,
                            kopfAus: t.kopfAus, kopfOrtAn: t.kopfOrtAn, lotCoords: t.lot ? c : null, lotK: 1 });
         }
       },
@@ -682,6 +690,10 @@ void main() {
         let jetzt = 0;
         try { jetzt = typeof opts.jetzt === "function" ? (+opts.jetzt() || 0) : 0; } catch (_) { jetzt = 0; }
         this._jetzt = jetzt;   // Prüfstand
+        // 24.12.2026 — Röhre aus der Nähe: Faktor 0…1 auf Dicke und Höhe über Grund, je Bild gefragt (gleich in Vorschau und Video)
+        let nah = 1;
+        try { nah = typeof opts.nah === "function" ? Math.max(0.01, Math.min(1, +opts.nah() || 1)) : 1; } catch (_) { nah = 1; }
+        this._nah = nah;   // Prüfstand
         for (let i = 0; i < this._bufs.length; i++) {
           const b = this._bufs[i];
           let segs = b.segs, first = 0;
@@ -706,7 +718,8 @@ void main() {
           if (L.translate) gl.uniform2f(L.translate, (b.translate ? b.translate[0] : 0) * pr, (b.translate ? b.translate[1] : 0) * pr);
           if (b.dash) gl.uniform2f(L.dash, b.dash[0] * b.width * zf * pr, b.dash[1] * b.width * zf * pr); else gl.uniform2f(L.dash, 0, 0);
           gl.uniform4f(L.ucolor, b.color[0], b.color[1], b.color[2], b.color[3]);
-          if (L.breiteM) gl.uniform1f(L.breiteM, b.breiteM ? b.breiteM * zf : 0);
+          if (L.breiteM) gl.uniform1f(L.breiteM, b.breiteM ? b.breiteM * zf * nah : 0);
+          if (L.senkM) gl.uniform1f(L.senkM, b.nahHebM ? b.nahHebM * (1 - nah) : 0);
           if (L.roehre) gl.uniform1f(L.roehre, b.roehre ? 1 : 0);
           if (L.glanz) gl.uniform1f(L.glanz, b.roehre ? b.roehre.glanz : 0);
           if (L.featherRel) gl.uniform1f(L.featherRel, b.featherRel || 0);

@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Mon, 21 Dec 2026 07:11:33 +0000</lastBuildDate>
+<lastBuildDate>Fri, 25 Dec 2026 07:02:39 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.884</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-884</link>
+<guid isPermaLink="false">gps-studio-v0.9.884</guid>
+<pubDate>Fri, 25 Dec 2026 12:00:00 +0000</pubDate>
+<description>Rollstuhl als Laufpunkt — Neue Form neben dem Läufer, als flaches Symbol und als 3D-Modell eines Aktivrollstuhls. In 3D schiebt die Person im Takt der Fahrt an den Greifreifen an und legt die Hände in den Schoß, wenn der Punkt steht. Rahmen und Kleidung nehmen deine Farben. In geplanten Etappen ist der Rollstuhl ein eigenes Verkehrsmittel und folgt Straßen und Wegen.
+
+Expeditionsmobil als Laufpunkt — Ein hoher Geländelaster mit Wohnkabine, Ersatzrad, Sandblechen, Schnorchel und Solarmodulen, als flaches Symbol und als 3D-Modell mit drehenden Rädern. Auch als Verkehrsmittel in geplanten Etappen.
+
+3D-Laufpunkt und alle Track-Einstellungen für selbst gezeichnete Etappen — Der Etappen-Editor hat jetzt einen Umschalter 2D/3D direkt beim Verkehrsmittel. Der Stift einer Etappe öffnet zwei Reiter: „Route“ und „Linie &amp; Laufpunkt“, dort mit denselben Einstellungen wie bei jedem GPX-Track. Wählst du ein anderes Verkehrsmittel, siehst du es sofort auf der Karte.
+
+Laufpunkte legen sich an den Hang — 3D-Modelle schneiden nicht mehr in die Karte, sondern folgen dem Gelände längs und quer, Fahrzeuge bis 45°. Menschen neigen sich nur halb so stark, Boote und Flugzeuge bleiben gerade. In Vorschau und Video gleich.</description>
+</item>
 <item>
 <title>v0.9.883</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-883</link>
@@ -227,15 +240,6 @@ Fenster startet unter Windows nicht mehr verschoben — Ein maximiertes Fenster 
 Stecknadeln und Sprechblasen zeigen genau auf ihren Ort — Stand der Zeiger links oder rechts, lag die Spitze ein festes Stück neben dem Ort. Frei gesetzte Schilder schienen deshalb zu wandern, wenn sich die Kamerahöhe oder die Fenstergröße änderte. Jetzt ist die Spitze der Ankerpunkt, in Vorschau, Schild-Editor, Video und Höhepunkt-Export. Frei gesetzte Schilder aus älteren Projekten werden beim Öffnen einmal so umgerechnet, dass ihre Spitze bleibt, wo sie war.
 
 Große Renders scharf — Die Karte wurde höchstens 4096 Pixel breit gezeichnet und dann hochgezogen. Das betraf auch 4K-Videos mit „Höchster Qualität“. Jetzt rendert GPS Studio in voller Größe, so weit die Grafikkarte das kann.</description>
-</item>
-<item>
-<title>v0.9.860</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-860</link>
-<guid isPermaLink="false">gps-studio-v0.9.860</guid>
-<pubDate>Thu, 12 Nov 2026 12:00:00 +0000</pubDate>
-<description>Drohnen und Flugzeuge stecken nicht mehr halb im Boden — Lief eine Tour nicht als Flug, etwa eine geplante Route, standen Drohne, Flugzeug, Hubschrauber, Gleitschirm und Ballon mit ihrer Mitte auf dem Boden, und die untere Hälfte verschwand im Gelände. Bei der FPV-Drohne waren die Ringe um die Rotoren dann weg oder nur als lose Bögen zu sehen. Jetzt schweben die Modelle knapp über dem Boden. Im echten Flug ändert sich nichts.
-
-FPV-Drohne ohne schwarze Platte — Unter der Drohne mit den Ringen lag eine dunkle Bodenplatte, die wie ein schwarzer Klotz wirkte. Sie ist weg, schmale Arme verbinden jetzt den Rumpf mit den Motoren.</description>
 </item>
 </channel>
 </rss>

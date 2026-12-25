@@ -210,7 +210,7 @@
     const k = [start[0] + d[0] * a + kd[0] * h, start[1] + d[1] * a + kd[1] * h, start[2] + d[2] * a + kd[2] * h];
     return [k, [start[0] + d[0] * dist, start[1] + d[1] * dist, start[2] + d[2] * dist]];
   };
-  /** o = {x, y, boden (Sohle auf dieser Höhe) | sitz (Hüfthöhe), neig, beine [{h, k, seit} | {ziel}], arme [{h, e, seit} | {ziel}],
+  /** o = {x, y, boden (Sohle auf dieser Höhe) | sitz (Hüfthöhe), neig, beine [{h, k, seit} | {ziel}], arme [{h, e, seit} | {ziel, knick}],
    *       kleid, hose, schuhe, kopf: "haar" | "helm" | "muetze" | "kappe" | "weihnacht" (rote Zipfelmütze, weißer Bart), helm (Rolle),
    *       rucksack (Rolle), dick (Leibesfülle, 1 = normal), guertel (Rolle), saum (Rolle, Fellrand der Jacke), handschuh (Rolle)} → Gelenke */
   Teile.prototype.mensch = function (o) {
@@ -224,7 +224,7 @@
     });
     const arme = (o.arme || [{ h: 0, e: 10 }, { h: 0, e: 10 }]).map((a, i) => {
       const st = plus(chest, R([(i ? -1 : 1) * 0.2, 0, 0.07]));
-      return a.ziel ? [st, ...zweiGlied(st, a.ziel, ARM, [(i ? -1 : 1) * 0.6, -0.3, -1])] : [st, ...glied(st, a.h, a.e, ARM, (i ? -1 : 1) * (a.seit != null ? a.seit : 8), true)];
+      return a.ziel ? [st, ...zweiGlied(st, a.ziel, ARM, a.knick || [(i ? -1 : 1) * 0.6, -0.3, -1])] : [st, ...glied(st, a.h, a.e, ARM, (i ? -1 : 1) * (a.seit != null ? a.seit : 8), true)];
     });
     // Auf den Boden stellen: tiefste Sohle auf o.boden
     let dz = 0;
@@ -298,10 +298,25 @@
   // ── Modelle (Meter) ───────────────────────────────────────────────────────
   const M = {};
   const LUFT = new Set(["flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"]);
+  /** 23.12.2026 — Neigung am Hang (rz-figur3d): Anteil der Hangneigung und größter Winkel. Fahrzeuge und Tiere legen sich ganz
+   *  auf den Hang; wer zu Fuß geht, lehnt sich nur halb (sonst fiele er optisch um); auf dem Wasser und in der Luft bleibt es waagrecht. */
+  const HANG_AUFRECHT = new Set(["wanderer", "wanderer_weihnachtsmann", "laeufer"]), WASSER = new Set(["boot", "segelboot", "faehre", "kajak", "sup"]);
+  const hang = (art) => (LUFT.has(art) || WASSER.has(art)) ? { anteil: 0, max: 0 } : HANG_AUFRECHT.has(art) ? { anteil: 0.5, max: 20 } : { anteil: 1, max: 45 };
+  /** Standfläche (Modelllänge = 1, ab Mitte): halbe Breite, halbe Länge, Versatz nach vorn — aus den Punkten nahe dem Boden,
+   *  in der Luft und auf dem Wasser der ganze Umriss. Immer aus Phase 0, damit sie im Schritt nicht pumpt. */
+  const _fuss = {};
+  function standflaeche(art) {
+    if (_fuss[art]) return _fuss[art];
+    const m = mesh(art, 0), P = m.pos; let hoch = 0, b = 0, v0 = 9, v1 = -9;
+    for (let i = 2; i < P.length; i += 3) hoch = Math.max(hoch, P[i]);
+    const alles = LUFT.has(art) || WASSER.has(art);
+    for (let i = 0; i < P.length; i += 3) if (alles || P[i + 2] < 0.12 * hoch) { b = Math.max(b, Math.abs(P[i])); v0 = Math.min(v0, P[i + 1]); v1 = Math.max(v1, P[i + 1]); }
+    return (_fuss[art] = { b, l: (v1 - v0) / 2, vorn: (v1 + v0) / 2 });
+  }
   /** Dauer eines Bewegungszyklus in Sekunden Fahrt (in der App: Videosekunden, in denen sich der Laufpunkt bewegt). Fehlt = keine Bewegung. */
-  const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, schlitten: 1.3, wanderer_weihnachtsmann: 1.15, kajak: 1.5, sup: 2.2,
+  const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rollstuhl: 1.1, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, schlitten: 1.3, wanderer_weihnachtsmann: 1.15, kajak: 1.5, sup: 2.2,
                    motorrad: 0.4, auto: 0.45, auto_klein: 0.45, auto_limousine: 0.45, auto_suv: 0.45, auto_sport: 0.45, auto_cabrio: 0.45, auto_pickup: 0.45, auto_van: 0.45, auto_gelaende: 0.45,
-                   wohnmobil: 0.6, wohnmobil_kasten: 0.55, wohnmobil_t3: 0.5, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
+                   wohnmobil: 0.6, wohnmobil_kasten: 0.55, wohnmobil_t3: 0.5, expeditionsmobil: 0.6, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
   M.flugzeug = (t) => {   // Mittelstreckenjet ~ 37 m, Spannweite 34 m
     const sw = (w) => Math.sin(w);
     t.rumpf([
@@ -659,6 +674,93 @@
     t.kasten(-0.3, 0.3, -1.2, -0.55, 2.16, 2.19, "glas");
   };
 
+  // 23.12.2026 (Marc: „so ein Expeditions-Mobil“) — ~ 6,1 m lang, 3,5 m hoch, viel
+  // Bodenfreiheit. Fahrerhaus und Koffer in `farbe`; Streifen, Sandbleche und Kanister in `farbe2`; ohne Markenzeichen.
+  M.expeditionsmobil = (t, p) => {
+    const dr = -p * 2 * PI, R = 0.6, BR = 0.4, ACHSEN = [1.9, -1.65];
+    for (const y of ACHSEN) {
+      t.rohr([-0.8, y, 0.78], [0.8, y, 0.78], 0.085, "dunkel", 8); t.kugel([0.12, y, 0.78], [0.2, 0.19, 0.19], "dunkel", 5, 8);   // Achse mit Differenzial
+      for (const sx of [1, -1]) {
+        t.kasten(sx * 0.62, sx * 0.76, y - 0.12, y + 0.12, 0.5, 0.9, "dunkel");                      // Portalgetriebe
+        t.rad(sx * 0.93, y, R, R, BR, "grau", dr);
+        for (let k = 0; k < 18; k++) {   // Stollen, links und rechts versetzt
+          const w = dr + k / 18 * 2 * PI, aussen = k % 2 ? 0 : 1, x0 = 0.93 - BR / 2 + (aussen ? 0.14 : -0.008), x1 = 0.93 + BR / 2 - (aussen ? -0.008 : 0.14);
+          t.rohr([sx * x0, y + Math.cos(w) * (R - 0.022), R + Math.sin(w) * (R - 0.022)], [sx * x1, y + Math.cos(w) * (R - 0.022), R + Math.sin(w) * (R - 0.022)], 0.036, "reifen", 4);
+        }
+        t.rohr([sx * 0.42, y - 0.18, 1.05], [sx * 0.52, y - 0.12, 0.78], 0.055, "grau", 7);         // Stoßdämpfer
+      }
+    }
+    for (const sx of [1, -1]) t.kasten(sx * 0.36, sx * 0.46, -2.85, 2.72, 0.98, 1.14, "dunkel");     // Rahmen
+    for (const y of [-2.6, -0.6, 0.6, 2.6]) t.kasten(-0.4, 0.4, y - 0.05, y + 0.05, 1.0, 1.12, "dunkel");
+    // Fahrerhaus: kurze, abfallende Haube, steile Scheibe, Dach
+    const B = 1.0;
+    t.profil([[0.56, 1.1], [1.27, 1.1], [1.27, 1.42], [2.78, 1.42], [2.78, 1.76], [2.7, 1.84], [1.93, 2.0], [0.56, 2.0]], -B, B, "farbe");
+    t.quader([[-0.965, 0.6, 1.98], [0.965, 0.6, 1.98], [0.965, 1.9, 1.98], [-0.965, 1.9, 1.98], [-0.9, 0.62, 2.62], [0.9, 0.62, 2.62], [0.9, 1.72, 2.62], [-0.9, 1.72, 2.62]], "glas");
+    t.quader([[-0.93, 0.56, 2.6], [0.93, 0.56, 2.6], [0.93, 1.79, 2.6], [-0.93, 1.79, 2.6], [-0.83, 0.62, 2.71], [0.83, 0.62, 2.71], [0.83, 1.66, 2.71], [-0.83, 1.66, 2.71]], "farbe");
+    const saeule = (sx, y0, y1, w) => t.quader([
+      [sx * 0.93, y0, 1.98], [sx * 0.982, y0, 1.98], [sx * 0.982, y0 + w, 1.98], [sx * 0.93, y0 + w, 1.98],
+      [sx * 0.865, y1, 2.62], [sx * 0.917, y1, 2.62], [sx * 0.917, y1 + w, 2.62], [sx * 0.865, y1 + w, 2.62]], "farbe");
+    for (const sx of [1, -1]) {
+      saeule(sx, 1.83, 1.65, 0.09); saeule(sx, 0.57, 0.6, 0.2);
+      t.kasten(sx * 0.98, sx * 1.008, 0.79, 0.805, 1.14, 1.98, "dunkel"); t.kasten(sx * 0.98, sx * 1.008, 1.745, 1.76, 1.46, 1.98, "dunkel");   // Türfugen
+      t.kasten(sx * 0.98, sx * 1.02, 0.86, 1.02, 1.84, 1.885, "dunkel");                              // Türgriff
+      t.kasten(sx * 0.72, sx * 1.04, 0.72, 1.2, 0.72, 0.78, "dunkel"); t.kasten(sx * 0.98, sx * 1.03, 0.76, 0.8, 0.76, 1.12, "dunkel"); t.kasten(sx * 0.98, sx * 1.03, 1.12, 1.16, 0.76, 1.12, "dunkel");   // Trittstufe
+      // Kotflügel vorn
+      t.profil([[1.18, 1.16], [1.27, 1.16], [1.4, 1.4], [2.38, 1.4], [2.62, 1.2], [2.72, 1.2], [2.44, 1.49], [1.35, 1.49]], sx * 0.7, sx * 1.15, "dunkel");
+      t.rohr([sx * 0.98, 1.84, 2.1], [sx * 1.24, 1.92, 2.16], 0.016, "dunkel", 4); t.rohr([sx * 0.98, 1.8, 2.5], [sx * 1.24, 1.92, 2.46], 0.016, "dunkel", 4);
+      t.kasten(sx * 1.15, sx * 1.33, 1.9, 1.94, 2.08, 2.5, "dunkel");                                  // Spiegel
+      t.rohr([sx * 0.79, 2.76, 1.6], [sx * 0.79, 2.812, 1.6], 0.125, "grau", 14); t.rohr([sx * 0.79, 2.8, 1.6], [sx * 0.79, 2.826, 1.6], 0.102, "licht", 12);   // Scheinwerfer
+      t.kasten(sx * 0.93, sx * 1.12, 2.4, 2.52, 1.49, 1.57, "flamme");                                // Blinker auf dem Kotflügel
+      t.kasten(sx * 0.62, sx * 0.76, 2.94, 2.99, 1.0, 1.1, "licht");                                  // Zusatzscheinwerfer im Stoßfänger
+    }
+    t.kasten(-0.6, 0.6, 2.7, 2.794, 1.46, 1.74, "dunkel");                                            // Kühlergrill
+    for (const z of [1.52, 1.6, 1.68]) t.kasten(-0.57, 0.57, 2.75, 2.806, z - 0.014, z + 0.014, "grau");
+    t.quader([[-0.4, 1.96, 1.985], [0.4, 1.96, 1.985], [0.34, 2.66, 1.84], [-0.34, 2.66, 1.84], [-0.36, 1.98, 2.03], [0.36, 1.98, 2.03], [0.3, 2.6, 1.895], [-0.3, 2.6, 1.895]], "farbe");   // Haubenbuckel
+    for (const x of [-0.55, 0.1]) t.rohr([x, 1.925, 2.02], [x + 0.42, 1.88, 2.2], 0.014, "dunkel", 4);   // Wischer
+    t.kasten(-1.08, 1.08, 2.72, 2.95, 0.92, 1.18, "dunkel");                                          // Stoßfänger
+    t.rohr([-0.24, 2.98, 1.05], [0.24, 2.98, 1.05], 0.075, "grau", 10); t.kasten(-0.05, 0.05, 3.02, 3.07, 0.98, 1.06, "rot");   // Seilwinde mit Haken
+    t.kasten(-0.27, 0.27, 2.94, 2.962, 1.12, 1.23, "weiss");                                          // Kennzeichen
+    for (const sx of [1, -1]) t.rohr([sx * 0.55, 2.88, 1.16], [sx * 0.55, 2.9, 1.42], 0.028, "dunkel", 6);
+    t.rohr([-0.55, 2.9, 1.42], [0.55, 2.9, 1.42], 0.028, "dunkel", 6);                                // Rammbügel
+    t.rohr([1.05, 0.67, 1.3], [1.05, 0.67, 2.74], 0.05, "dunkel", 8); t.kasten(0.97, 1.13, 0.6, 0.78, 2.72, 2.92, "dunkel");   // Schnorchel (rechts, an der hinteren Säule)
+    // Dachträger auf dem Fahrerhaus mit Lichtleiste
+    for (const sx of [1, -1]) { t.rohr([sx * 0.82, 0.62, 2.84], [sx * 0.82, 1.72, 2.84], 0.024, "dunkel", 6); for (const y of [0.7, 1.62]) t.rohr([sx * 0.8, y, 2.67], [sx * 0.82, y, 2.84], 0.02, "dunkel", 5); }
+    for (const y of [0.62, 0.9, 1.18, 1.46, 1.72]) t.rohr([-0.82, y, 2.84], [0.82, y, 2.84], 0.02, "dunkel", 5);
+    t.kasten(-0.68, 0.68, 1.74, 1.82, 2.79, 2.9, "dunkel"); for (const x of [-0.51, -0.17, 0.17, 0.51]) t.kasten(x - 0.13, x + 0.13, 1.8, 1.834, 2.805, 2.885, "licht");
+    t.kasten(-0.6, 0.1, 0.74, 1.4, 2.86, 3.08, "grau"); t.kasten(-0.61, 0.11, 0.73, 1.41, 3.0, 3.02, "dunkel");   // Alukiste
+    t.kasten(0.24, 0.42, 0.8, 1.22, 2.86, 3.14, "farbe2"); t.kasten(0.48, 0.66, 0.8, 1.22, 2.86, 3.14, "farbe2");   // zwei Kanister
+    // Wohnkoffer: Heck unten abgeschrägt (Böschungswinkel), oben eine eingezogene Dachkante
+    const X = 1.12, y0 = -2.86, y1 = 0.42, z0 = 1.34, z1 = 3.2;
+    t.profil([[y1, z0], [y1, z1], [y0, z1], [y0, 1.86], [-2.3, z0]], -X, X, "farbe");
+    t.quader([[-X, y0, z1], [X, y0, z1], [X, y1, z1], [-X, y1, z1], [-1.02, y0 + 0.1, 3.3], [1.02, y0 + 0.1, 3.3], [1.02, y1 - 0.1, 3.3], [-1.02, y1 - 0.1, 3.3]], "weiss");
+    t.kasten(-0.42, 0.42, 0.38, 0.6, 1.75, 2.5, "dunkel");                                            // Durchstieg (Faltenbalg)
+    const wand = (sx, a, b, u, o, d, rolle) => t.kasten(sx * (X - 0.03), sx * (X + d), a, b, u, o, rolle);
+    for (const sx of [1, -1]) {
+      wand(sx, y0 + 0.004, y1 - 0.004, 3.13, 3.2, 0.014, "grau"); wand(sx, -2.3, y1 - 0.004, 1.345, 1.41, 0.014, "grau");   // Kantenprofile
+      wand(sx, y1 - 0.07, y1 + 0.008, 1.35, 3.19, 0.016, "grau"); wand(sx, y0 - 0.008, y0 + 0.07, 1.86, 3.19, 0.016, "grau");
+      t.quader([[sx * (X - 0.03), -2.78, 1.96], [sx * (X + 0.008), -2.78, 1.96], [sx * (X + 0.008), 0.34, 1.52], [sx * (X - 0.03), 0.34, 1.52],
+                [sx * (X - 0.03), -2.78, 2.16], [sx * (X + 0.008), -2.78, 2.16], [sx * (X + 0.008), 0.34, 1.66], [sx * (X - 0.03), 0.34, 1.66]], "farbe2");   // Zierstreifen
+      t.profil([[-2.42, 1.2], [-2.3, 1.32], [-1.0, 1.32], [-0.88, 1.2], [-0.8, 1.2], [-0.96, 1.4], [-2.34, 1.4], [-2.5, 1.2]], sx * 0.72, sx * 1.15, "dunkel");   // Kotflügel hinten
+      t.kasten(sx * 0.56, sx * 1.1, -0.72, 0.36, 0.84, 1.3, "grau"); t.kasten(sx * 1.09, sx * 1.112, -0.19, -0.17, 0.86, 1.28, "dunkel");   // Staukästen bzw. Tank
+      for (const y of [-0.46, 0.08]) t.kasten(sx * 1.09, sx * 1.124, y - 0.05, y + 0.05, 1.16, 1.2, "dunkel");
+      t.kasten(sx * 0.7, sx * 1.02, -2.93, -2.84, 1.92, 2.02, "rot"); t.kasten(sx * 0.7, sx * 1.02, -2.93, -2.84, 2.03, 2.09, "flamme");   // Rückleuchten
+    }
+    const fenster = (sx, a, b, u, o) => { wand(sx, a, b, u, o, 0.03, "dunkel"); wand(sx, a + 0.05, b - 0.05, u + 0.05, o - 0.05, 0.036, "glas"); };
+    fenster(1, -2.5, -1.7, 2.35, 2.9); fenster(-1, -2.5, -1.5, 2.35, 2.9); fenster(-1, -0.65, 0.1, 2.35, 2.9);
+    wand(1, -0.72, 0.06, 1.44, 3.04, 0.022, "dunkel"); wand(1, -0.7, 0.04, 1.46, 3.02, 0.03, "farbe"); wand(1, -0.52, -0.14, 2.42, 2.82, 0.038, "glas"); wand(1, -0.66, -0.6, 2.1, 2.26, 0.05, "grau");   // Tür rechts
+    // Sandbleche links an der Wand
+    for (const z of [1.72, 2.04]) { wand(-1, -1.42, 0.14, z, z + 0.26, 0.06, "farbe2"); for (let k = 0; k < 6; k++) wand(-1, -1.3 + k * 0.25, -1.17 + k * 0.25, z + 0.07, z + 0.19, 0.066, "dunkel"); }
+    // Heck: Reserverad, Leiter, Unterfahrschutz
+    t.rohr([-0.42, -2.86, 2.36], [-0.42, -3.2, 2.36], 0.55, "reifen", 16); t.rohr([-0.42, -3.19, 2.36], [-0.42, -3.212, 2.36], 0.34, "dunkel", 14); t.rohr([-0.42, -3.2, 2.36], [-0.42, -3.24, 2.36], 0.13, "grau", 10);
+    for (const x of [0.5, 0.86]) t.rohr([x, -2.96, 1.9], [x, -2.96, 3.42], 0.022, "grau", 6);
+    for (let k = 0; k < 6; k++) t.rohr([0.5, -2.96, 2.16 + k * 0.23], [0.86, -2.96, 2.16 + k * 0.23], 0.018, "grau", 5);
+    t.kasten(-0.98, 0.98, -2.98, -2.86, 1.02, 1.16, "dunkel"); for (const sx of [1, -1]) t.kasten(sx * 0.36, sx * 0.46, -2.92, -2.8, 1.02, 1.2, "dunkel");
+    t.kasten(-0.27, 0.27, -2.992, -2.97, 1.04, 1.15, "weiss");
+    // Dach: Solarmodule, Luke
+    for (const y of [-2.55, -1.55]) { t.kasten(-0.86, 0.86, y, y + 0.92, 3.29, 3.345, "grau"); for (const x of [-0.42, 0.42]) t.kasten(x - 0.4, x + 0.4, y + 0.04, y + 0.88, 3.33, 3.352, "glas"); }
+    t.kasten(-0.36, 0.36, -0.42, 0.18, 3.28, 3.4, "weiss"); t.kasten(-0.3, 0.3, -0.36, 0.12, 3.39, 3.407, "glas");
+  };
+
   M.bus = (t, p) => {   // Reisebus ~ 12 m; Räder drehen
     // 20.12.2026: Radkästen, Tür vorn rechts, Stoßstangen, Rückleuchten, Heckscheibe, Wischer, Klimaanlage, Gepäckklappen
     const dr = -p * 2 * PI;
@@ -730,6 +832,52 @@
     t.mensch({ boden: 0.02 + 0.06 * Math.max(0, Math.sin(4 * PI * p)) * (1 - r), neig: mix(12, 3, r), beine: [L, Rr],
       arme: [{ h: -0.9 * (L.h - mix(12, 1, r)), e: mix(85, 25, r) }, { h: -0.9 * (Rr.h - mix(12, 1, r)), e: mix(85, 25, r) }],
       kleid: "farbe", hose: "dunkel", kopf: "kappe", helm: "farbe2", aermel: false });
+  };
+  // 23.12.2026 (Nutzerfrage: „Rollstuhl als Fahrzeug“) — Aktivrollstuhl ~ 0,9 m lang, Räder leicht gestürzt (oben enger).
+  // Ein Zyklus = ein Schub: 45 % greift die Hand am Greifreifen von hinten oben nach vorn und läuft genau mit dem Rad mit,
+  // danach schwingt sie locker zurück. Je Zyklus eine halbe Umdrehung → das Speichenbild schließt sich ohne Sprung.
+  M.rollstuhl = (t, p, r = 0) => {
+    const R = 0.305, RG = 0.262, STURZ = 5 * PI / 180, SPUR = 0.335, dreh = -PI * p, SCHUB = 0.45;
+    // Punkt am Rad (Seite s, y/z ab Nabe, a = Abstand von der Radebene nach außen) → Lage im Modell, mit Sturz
+    const amRad = (s, y, z, a) => [s * (SPUR + a * Math.cos(STURZ) - z * Math.sin(STURZ)), y, R + z * Math.cos(STURZ) + a * Math.sin(STURZ)];
+    for (const s of [1, -1]) {
+      const w = new Teile(), n = 18, P = Array.from({ length: n }, (_, i) => [0.042, Math.cos(i / n * 2 * PI) * RG, Math.sin(i / n * 2 * PI) * RG]);
+      w.laufrad(0, 0, R - 0.018, 0.018, dreh);
+      for (let i = 0; i < n; i++) w.rohr(P[i], P[(i + 1) % n], 0.011, "weiss", 6);                    // Greifreifen, außen vor dem Rad
+      for (let k = 0; k < 4; k++) { const b = dreh + (k + 0.5) / 4 * 2 * PI, c = Math.cos(b) * RG, q = Math.sin(b) * RG; w.rohr([0.004, c, q], [0.042, c, q], 0.006, "grau", 4); }
+      for (let i = 0; i < w.pos.length; i += 3) {
+        const q = amRad(s, w.pos[i + 1], w.pos[i + 2], w.pos[i]), nx = w.nor[i], nz = w.nor[i + 2];
+        t.pos.push(q[0], q[1], q[2]); t.nor.push(s * (nx * Math.cos(STURZ) - nz * Math.sin(STURZ)), w.nor[i + 1], nz * Math.cos(STURZ) + nx * Math.sin(STURZ)); t.rolle.push(w.rolle[i / 3]);
+      }
+      const x = s * 0.2, vx = s * 0.17;
+      t.rohr([x, -0.17, 0.43], [x, 0.3, 0.47], 0.017, "farbe", 8);                                    // Sitzrohr
+      t.schlauch([[[x, 0.29, 0.47], 0.017], [[x * 0.98, 0.37, 0.45], 0.017], [[vx, 0.43, 0.36], 0.017], [[vx * 0.9, 0.52, 0.13], 0.016]], "farbe", 8);   // vorn hinunter zur Fußraste
+      t.rohr([x, 0.02, 0.44], [x, 0, R], 0.017, "farbe", 8);                                          // Sitz zur Achse
+      t.rohr([x, 0, R], [vx, 0.42, 0.37], 0.014, "farbe", 8);                                         // Strebe
+      t.rohr([x, -0.16, 0.43], [x, -0.21, 0.84], 0.015, "farbe", 8);                                  // Rückenrohr
+      t.rohr([x, -0.205, 0.82], [x, -0.31, 0.83], 0.017, "dunkel", 8);                                // Schiebegriff
+      t.quader([[s * 0.222, -0.13, 0.46], [s * 0.232, -0.13, 0.46], [s * 0.232, 0.2, 0.48], [s * 0.222, 0.2, 0.48],
+                [s * 0.222, -0.15, 0.62], [s * 0.232, -0.15, 0.62], [s * 0.232, 0.06, 0.6], [s * 0.222, 0.06, 0.6]], "farbe");   // Seitenteil (Kleiderschutz)
+      const ly = 0.38, lr = 0.062;                                                                      // Lenkrad vorn, rollt entsprechend schneller
+      t.rohr([s * 0.215, ly + 0.035, 0.36], [s * 0.215, ly + 0.035, 0.17], 0.015, "dunkel", 8);
+      for (const q of [-0.022, 0.022]) t.rohr([s * 0.215 + q, ly + 0.03, 0.18], [s * 0.215 + q, ly, lr], 0.007, "grau", 6);
+      t.rohr([s * 0.215 - 0.015, ly, lr], [s * 0.215 + 0.015, ly, lr], lr, "reifen", 14); t.rohr([s * 0.215 - 0.02, ly, lr], [s * 0.215 + 0.02, ly, lr], lr * 0.55, "grau", 10);
+    }
+    t.rohr([-SPUR, 0, R], [SPUR, 0, R], 0.02, "grau", 8);                                              // Achse
+    t.rohr([-0.2, -0.205, 0.8], [0.2, -0.205, 0.8], 0.012, "farbe", 6);                               // Querrohr hinten
+    t.quader([[-0.19, -0.16, 0.44], [0.19, -0.16, 0.44], [0.19, 0.29, 0.475], [-0.19, 0.29, 0.475], [-0.19, -0.16, 0.495], [0.19, -0.16, 0.495], [0.19, 0.29, 0.53], [-0.19, 0.29, 0.53]], "dunkel");   // Sitzkissen
+    t.quader([[-0.188, -0.185, 0.5], [0.188, -0.185, 0.5], [0.188, -0.16, 0.5], [-0.188, -0.16, 0.5], [-0.188, -0.225, 0.83], [0.188, -0.225, 0.83], [0.188, -0.2, 0.83], [-0.188, -0.2, 0.83]], "dunkel");   // Rückenbespannung
+    t.quader([[-0.14, -0.215, 0.64], [0.14, -0.215, 0.64], [0.14, -0.2, 0.64], [-0.14, -0.2, 0.64], [-0.14, -0.232, 0.76], [0.14, -0.232, 0.76], [0.14, -0.21, 0.76], [-0.14, -0.21, 0.76]], "farbe2");   // Farbfeld hinten
+    t.quader([[-0.155, 0.46, 0.105], [0.155, 0.46, 0.105], [0.155, 0.64, 0.125], [-0.155, 0.64, 0.125], [-0.155, 0.46, 0.125], [0.155, 0.46, 0.125], [0.155, 0.64, 0.145], [-0.155, 0.64, 0.145]], "dunkel");   // Fußplatte
+    // Hände: Winkel am Greifreifen ab vorn (90° = oben). Schub 118° → 37°, zurück über dem Reifen im Bogen
+    const W0 = 118 * PI / 180, W1 = W0 - PI * SCHUB, sch = p < SCHUB, u = sch ? p / SCHUB : (p - SCHUB) / (1 - SCHUB), ue = u * u * (3 - 2 * u);
+    const w = sch ? W0 - (W0 - W1) * u : W1 + (W0 - W1) * ue, ab = sch ? 0 : Math.sin(PI * u);
+    const vor = sch ? Math.sin(PI * 0.5 * u) : Math.cos(PI * 0.5 * ue);                               // Oberkörper geht mit
+    const neig = mix(4 + 13 * vor, 2, r);
+    const hand = (s) => { const q = amRad(s, Math.cos(w) * (RG + 0.03 + 0.05 * ab), Math.sin(w) * (RG + 0.03 + 0.05 * ab), 0.045 + 0.03 * ab), ruh = [s * 0.13, 0.27, 0.71];   // Ruhe: Hände auf den Oberschenkeln
+      return [0, 1, 2].map((k) => mix(q[k], ruh[k], r)); };
+    t.mensch({ y: -0.05, sitz: 0.61, neig, beine: [{ ziel: [0.085, 0.52, 0.195] }, { ziel: [-0.085, 0.52, 0.195] }],
+               arme: [1, -1].map((s) => ({ ziel: hand(s), knick: [s * 0.55, -1, 0] })), kleid: "farbe2", hose: "dunkel", kopf: "kappe", helm: "farbe", handschuh: "dunkel" });
   };
   // 20.12.2026 (Marc: „sollen wir eine Weihnachtsversion machen mit einem 3D-Schlitten als Laufpunkt?“ — „und einen
   // Weihnachtsmann als Wanderer am besten auch gleich“). Der Mantel ist immer rot; die Fahrzeugfarben stecken im Schlitten
@@ -1221,11 +1369,11 @@
     return FEST[rolle] || [0.8, 0.8, 0.8];
   }
   const ARTEN = ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende",
-                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "bus", "rad", "mountainbike", "wanderer", "wanderer_weihnachtsmann", "laeufer", "reiter", "ski", "schlitten",
+                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "expeditionsmobil", "bus", "rad", "mountainbike", "wanderer", "wanderer_weihnachtsmann", "laeufer", "rollstuhl", "reiter", "ski", "schlitten",
                  "zug", "boot", "segelboot", "faehre", "kajak", "sup", "flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"];
   const NAMEN = { auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV",
                   auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß · Wanderer", wanderer_weihnachtsmann: "zu Fuß · Weihnachtsmann",
-                  laeufer: "Laufen", reiter: "Reiten", ski: "Ski", schlitten: "Rentierschlitten", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
+                  laeufer: "Laufen", expeditionsmobil: "Expeditionsmobil", rollstuhl: "Rollstuhl", reiter: "Reiten", ski: "Ski", schlitten: "Rentierschlitten", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
                   sup: "SUP", flugzeug: "Flugzeug", hubschrauber: "Hubschrauber", drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen",
                   drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°", drohne_profi: "Drohne · Profi-Kamera", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const LICHT = (() => { const l = [-0.45, 0.55, 0.75], n = Math.hypot(...l); return l.map((x) => x / n); })();   // Ost, Nord, oben
@@ -1288,5 +1436,5 @@
     _vorschauCache.set(key, c);
     return c;
   }
-  window.rzModelle = { mesh, farbe, vorschau, ARTEN, NAMEN, LUFT, LICHT, ZYKLUS, VARIANTEN };
+  window.rzModelle = { mesh, hang, standflaeche, farbe, vorschau, ARTEN, NAMEN, LUFT, LICHT, ZYKLUS, VARIANTEN };
 })();

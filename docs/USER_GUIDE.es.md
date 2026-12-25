@@ -452,13 +452,13 @@ sombra, brillo, la reducción de puntos en porcentaje y el **punto en movimiento
 bola, flecha en el sentido de la marcha o un vehículo, tamaño; la «calma de la flecha» vale para todas
 las flechas). La forma se elige como mosaico de imagen; debajo, **«Aspecto del vehículo (todos los
 vehículos)»** ofrece doce mosaicos (**dos pestañas, 2D y 3D, desde el 08.11.2026:** en 2D bola, punto luminoso, flecha, los
-vehículos como imagen o símbolo y tu imagen, con el aspecto del vehículo debajo; en 3D los 22 vehículos como modelo 3D y, con el
+vehículos como imagen o símbolo y tu imagen, con el aspecto del vehículo debajo; en 3D los 24 vehículos como modelo 3D y, con el
 tubo 3D, delante flecha cometa, cometa, flecha 3D y disco 3D — la pestaña solo muestra las fichas, se elige con una ficha): insignia (el símbolo dibujado), **símbolo** (desde v0.9.792, ver abajo) o fotorrealista, lápiz y acuarela, cómic,
 pictograma, grabado, neón, pixel art, plano, papel, plastilina. Estas imágenes están dibujadas desde arriba,
 quedan planas sobre el mapa y giran con el sentido de la marcha — también en etapas planificadas. **Símbolos para cada
-forma de moverse (desde v0.9.792):** 22 símbolos sencillos vistos desde arriba — coche, moto, autocaravana, autobús, bici,
-bicicleta de montaña, senderista, corredor, jinete, esquí, trineo con reno (desde v0.9.883), tren, barco, velero, ferri, kayak, SUP, avión, helicóptero,
-dron, parapente, globo aerostático. Quedan planos sobre el mapa y giran con la ruta. **Modelo 3D (nuevo, pestaña 3D):** los mismos 22 tipos
+forma de moverse (desde v0.9.792):** 24 símbolos sencillos vistos desde arriba — coche, moto, autocaravana, camión de expedición (desde v0.9.884), autobús, bici,
+bicicleta de montaña, senderista, corredor, silla de ruedas (desde v0.9.884), jinete, esquí, trineo con reno (desde v0.9.883), tren, barco, velero, ferri, kayak, SUP, avión, helicóptero,
+dron, parapente, globo aerostático. Quedan planos sobre el mapa y giran con la ruta. **Modelo 3D (nuevo, pestaña 3D):** los mismos 24 tipos
 como vehículos 3D de verdad que están sobre el mapa, giran con la cámara y se inclinan en las cuestas; senderistas,
 corredores, ciclistas, jinetes, palistas y ruedas se mueven con el recorrido (según la distancia recorrida; cuando el punto se para — parada de foto, final — las figuras pasan a una postura de
 reposo: el senderista de pie, los pedales horizontales, el remo quieto; el rotor del helicóptero, los rotores del dron y la llama del globo siguen). **Ritmo del movimiento (modelos 3D)** en el editor del track
@@ -470,7 +470,7 @@ rotores, FPV de carreras, dron 360° (una lente arriba y otra abajo) y dron de c
 (desde v0.9.872) es **«Forma de autocaravana»**: capuchina, furgoneta camper de techo alto o (desde v0.9.875) una furgoneta cuadrada estilo T3 con techo elevable.
 Para Navidad (desde v0.9.883) hay dos novedades: el **trineo con reno** como forma propia del punto móvil (una casilla en 2D
 como símbolo y en 3D como modelo: un reno al paso, Papá Noel a las riendas, saco y regalos detrás) y, en el **senderista**,
-la fila **«Figura de senderista»** con **Papá Noel** (abrigo rojo, saco al hombro). El abrigo sigue rojo; tus colores van en el trineo, los patines y los regalos.
+la fila **«Figura de senderista»** con **Papá Noel** (abrigo rojo, saco al hombro). El abrigo sigue rojo; tus colores van en el trineo, los patines y los regalos. La **silla de ruedas** (desde v0.9.884) es una silla activa: la persona impulsa los aros al ritmo del recorrido y, al parar, apoya las manos en los muslos; el color 1 es el chasis y el color 2 la ropa. El **camión de expedición** (desde v0.9.884) es un camión todoterreno alto con célula vivienda, rueda de repuesto, planchas de arena y paneles solares; el color 1 es la cabina y la célula, el color 2 la franja, las planchas y los bidones. **En las laderas (desde v0.9.884)** todos los puntos móviles se apoyan en el terreno, a lo largo y de lado, en vez de cortar el mapa: los vehículos hasta 45°, quien va a pie solo la mitad, los barcos y las aeronaves siguen horizontales. También se inclinan los símbolos e imágenes planos que giran con la ruta. **Al alejarse la cámara (desde v0.9.884)** hasta ver toda la ruta, el punto móvil se hace más pequeño, igual que la línea del track: a unos dos tercios con **«Escalar con el zoom»** al 50 % (panel de aspecto de la ruta principal). Durante el recorrido tiene siempre exactamente el tamaño que has ajustado; con 0 queda igual en todas partes.
 Se colorean como los símbolos (color de la línea o colores fijos). También en el aire y sobre el tubo 3D (cabeza «Como el
 punto móvil»). Necesita los mapas libres — con Mapbox y en los demás recorridos se ve el símbolo. Debajo eliges el **color de los símbolos**
 (para todos): **Color de la línea** usa el color del recorrido con un acento a juego, **Colores fijos** dos colores a tu
@@ -1458,6 +1458,7 @@ de importación…**. Solo se abre cuando lo inicias y necesita un track nuevo e
 - **Comprobación del track: encontrar en el inspector los errores del archivo.** Si el archivo marca una ruta con «errores en el track», ábrela con «Reparar en el inspector». Arriba, el inspector muestra cada tipo de hallazgo y, debajo, los puntos concretos como botones pequeños con su kilómetro. Un clic salta allí, lo marca en el mapa y en el perfil y ofrece «Reparar». Tras reparar y «Reemplazar en el archivo», el aviso del archivo desaparece. Si el resultado del archivo viene de una comprobación antigua, GPS Studio vuelve a comprobar la ruta al abrirla y te dice qué ha cambiado; a menudo ya no queda nada que reparar.
 - **Diario: cambiar la forma de desplazarse.** En la página de la ruta, el menú «⋯» de una entrada del diario tiene **«Cambiar tipo»**: trayecto, ferry, senderismo, paseo, bici, carrera, deportes acuáticos o pausa. Un tipo que GPS Studio solo suponía se puede confirmar ahí. El cambio vale en todas partes: inspector, Animator, asistente de vídeo y resumen de la ruta. «Deshacer» bajo la lista lo revierte.
 - **Mostrar el vehículo de la etapa.** En el editor de etapas, bajo «Viajando en», está el interruptor **«Mostrar el vehículo de la etapa»**. Activado (por defecto), el punto móvil se convierte en el medio de transporte del tramo: coche, avión, barco. Desactivado, conserva la forma que elegiste en «Punto móvil» (bola, flecha, símbolo o imagen propia); el medio de transporte solo decide si la línea sigue la carretera o vuela en arco. Sin punto, solo la línea: botón «Ajustar el punto móvil …» justo debajo y quitar «Mostrar el punto». El interruptor vale por etapa y actúa al momento.
+- **Punto móvil de la etapa en 3D (desde v0.9.884).** En el editor de etapas cambias entre **2D** y **3D** a la derecha de «Viajando en»: el medio de transporte se mueve entonces como modelo 3D y, con coche, dron, autocaravana y senderista, eliges debajo la forma. 2D o 3D vale para todos los vehículos del proyecto. Si quieres que se mueva otra cosa, por ejemplo Papá Noel, pulsa «Ajustar el punto móvil …» y elige una forma en la pestaña «3D»: «Mostrar el vehículo de la etapa» se desactiva solo. Todos los recorridos tienen esta pestaña; varios recorridos se mueven en 3D cuando van uno tras otro.
 - **Búsqueda de lugares: ciudad antes que pueblo.** Si varios lugares se llaman igual, la búsqueda elige la ciudad antes que el pueblo («Lindau» → Lindau (Bodensee), «Frankfurt» → Frankfurt am Main). Si ya hay una estación vecina, gana el lugar de ese nombre más cercano.
 - **Medios:** las fotos que mueves o renombras en el Finder o el Explorador aparecen enseguida en su nuevo sitio, con la fecha que ahora tiene el archivo (ver «Mantener al día por sí solo»).
 
@@ -1524,8 +1525,8 @@ salida y el destino ya vienen con el final de la ruta anterior y el inicio de la
 fila (🗺, con ✎ la vuelves a editar) y va como cualquier ruta; el punto muestra el vehículo del tramo actual. La etapa
 pertenece al proyecto (también viaja en el `.rzproj`) y no tiene hora.
 
-**Medio de transporte.** Arriba del todo en el editor está la fila **«Viajando en»** con 22 símbolos (desde v0.9.792, dron desde el 10.11.2026, trineo con reno desde v0.9.883): coche,
-moto, autocaravana, autobús, bici, bicicleta de montaña, senderista, corredor y jinete siguen carreteras y caminos; esquí, trineo con reno,
+**Medio de transporte.** Arriba del todo en el editor está la fila **«Viajando en»** con 24 símbolos (desde v0.9.792, dron desde el 10.11.2026, trineo con reno desde v0.9.883, silla de ruedas y camión de expedición desde v0.9.884): coche,
+moto, autocaravana, camión de expedición, autobús, bici, bicicleta de montaña, senderista, corredor, silla de ruedas y jinete siguen carreteras y caminos (la silla toma el mismo camino que el senderista; GPS Studio no comprueba si es accesible); esquí, trineo con reno,
 tren, barco, velero, ferri, kayak, SUP, avión, helicóptero, dron, parapente y globo van en arco (el esquí y el trineo con alturas del
 terreno, agua y aire planos). Un clic vale para todos los tramos — o, con un punto seleccionado, desde ese punto. Cada
 tramo se cambia en la lista entre dos paradas; ahí también desactivas «Carretera» («Arco» en los de arco) y el tramo pasa a ser
@@ -1556,8 +1557,11 @@ en un viaje alrededor del mundo, el globo ya no da una vuelta entera al final.
 **Aplicar una etapa y cambiarla después.** Mientras el editor está abierto, la etapa es un boceto; solo **«Aplicar
 etapa»** la convierte en un track para la vista previa y el vídeo (un aviso en el editor lo recuerda — si inicias la vista
 previa con el editor abierto, la app aplica la etapa sola). Puedes cambiarla cuando quieras: en la lista de *Tracks* el **lápiz ✎**
-de la etapa abre el mismo editor que al crearla, ya rellenado — añade o mueve puntos, ajusta la altura y vuelve a aplicar. El
-color y el punto móvil están allí en **«Aspecto de la línea …»**. **Búsqueda de lugares:** la app
+de la etapa abre el mismo editor que al crearla, ya rellenado — añade o mueve puntos, ajusta la altura y vuelve a aplicar. En una
+etapa ya aplicada, otro **medio de transporte** se ve al instante en el mapa; el recorrido adecuado (sendero en vez de carretera, arco de
+vuelo …) lo calcula «Aplicar etapa». **«Cancelar»** recupera el medio anterior. Arriba en el
+editor hay dos pestañas: **«Ruta»** y **«Línea y punto móvil»**; en esta última están todos los ajustes de un track GPX normal (línea plana
+o tubo 3D, color, grosor, resplandor, punto móvil). Al cambiar de pestaña se aplican tus cambios en la ruta. **Búsqueda de lugares:** la app
 consulta dos servicios a la vez (Photon y Nominatim, ambos de OpenStreetMap) y toma la primera respuesta; mientras busca
 puedes pulsar **«Cancelar»** y hacer clic en el lugar del mapa.
 
@@ -2599,6 +2603,10 @@ Carga un archivo GPX y renderiza un MP4 en el que la línea del track se dibuja 
 - **Sombra bajo el track** (desde v0.4) — hace que el track parezca una línea flotante sobre el mapa. Intensidad 0–10 px (por defecto 4). Con el terreno 3D activo, la sombra permanece en el suelo mientras el track se renderiza 150 m por encima → aspecto 3D más plástico.
 - **Dirección de la sombra (global, desde v0.9.478)** — justo debajo de la intensidad de la sombra, con el control **«Dirección de la sombra»** (0–360°) decides de dónde viene la luz: **0° = derecha, 90° = abajo, 180° = izquierda, 270° = arriba**. Es **una fuente de luz común**: vale a la vez para la **sombra del track** y para la **sombra proyectada de todos los carteles** (carteles de waypoint), para que todo parezca iluminado por el mismo sol.
 - **Aspecto de la línea y estela (nuevo)** — en el panel de aspecto del track (✎ junto a la ruta): **Aspecto de la línea** *Clásico*, *Brasa* o *Neón*. Brasa y Neón hacen que la línea brille por sí misma — un halo suave por fuera y un núcleo claro, casi blanco, por dentro; al cambiar se preselecciona un color a juego (luego puedes cambiarlo) y se quita el contorno oscuro. Queda mejor sobre imagen aérea y al atardecer. **Estela** (0–15 % de la ruta): el último tramo detrás de la cabeza brilla más y se desvanece hacia atrás — igual en la vista previa, en la prueba y en el vídeo.
+- **Tubo 3D de cerca (desde v0.9.884)** — si acercas mucho la cámara a la ruta, a partir de cierto punto el tubo ya no se
+  ve más grueso. El resplandor, la sombra, la distancia al suelo y la cabeza del cometa se reducen en la misma medida; de
+  lejos no cambia nada. Los coches, senderistas, barcos y todos los demás modelos 3D que no vuelan están siempre en el
+  suelo. Los aviones y las cabezas de cometa se quedan arriba, en el tubo. Si no quieres tubo, elige la línea plana.
 - **Rutas cortas y vuelos de dron (desde v0.9.870)** — las medidas del tubo 3D son metros en el paisaje. En rutas de
   menos de 500 m (un vuelo de dron sobre un campo, una vuelta a la casa) el grosor, la distancia al suelo y la cabeza se
   reducen solos, en proporción a la ruta; si no, el tubo llenaba media imagen. Con archivos de dron aparece además en

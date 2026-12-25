@@ -10,7 +10,7 @@
  *   karte: false  aufrecht zur Kamera, feste Bildpunktgröße — wie `…-alignment: viewport` (Fahrzeugfoto, eigenes Bild)
  *
  *   const p = rzPunkt3d.create("flug-3d-laufpunkt"); map.addLayer(p);
- *   p.setPunkt({ lng, lat, agl, bild, bildKey, cssPx, drehung, karte, deckkraft });   // bild: {width,height,data} | Image | Canvas
+ *   p.setPunkt({ lng, lat, agl, bild, bildKey, cssPx, drehung, karte, deckkraft, bahn });   // bahn s. rz-hang.js, bild: {width,height,data} | Image | Canvas
  *   p.setPunkt(null);                                                                  // ausblenden
  *
  * Projektion wie rz-line3d (MapLibre-Prelude, auch Globus); keine Tiefenprüfung im Shader.
@@ -34,7 +34,9 @@ uniform mat4 u_rzMatRel;     // Projektionsmatrix × Verschiebung um die Mitte
 uniform float u_hoehe;       // Höhe der Mitte in Metern (Globus)
 uniform float u_halbMerc;    // halbe Kantenlänge in Merkator-Einheiten (karte)
 uniform float u_halbPx;      // halbe Kantenlänge in Gerätepixeln (kamera)
-uniform float u_dreh;        // Drehung im Bogenmaß, im Uhrzeigersinn ab Nord
+uniform vec3 u_rechts;       // Bild-rechts und Bild-oben als Richtungen (x Ost, y Süd, z oben; Länge 1): Fahrtrichtung und
+uniform vec3 u_oben;         // Hangneigung sind darin verrechnet (karte)
+uniform float u_mProMerc;    // Meter je Merkator-Einheit (Globus)
 uniform float u_karte;       // 1 = flach in der Karte, 0 = aufrecht zur Kamera
 uniform vec2 u_res;
 out vec2 v_uv;
@@ -51,10 +53,8 @@ void main() {
   v_uv = vec2((a_ecke.x + 1.0) * 0.5, (1.0 - a_ecke.y) * 0.5);
   if (u_karte > 0.5) {
     // Merkator-y wächst nach Süden: „oben“ im Bild = Norden = −y, gedreht im Uhrzeigersinn
-    float s = sin(u_dreh), c = cos(u_dreh);
-    vec2 rechts = vec2(c, s), oben = vec2(s, -c);
-    vec2 off = (rechts * a_ecke.x + oben * a_ecke.y) * u_halbMerc;
-    gl_Position = rzProject(vec3(off, 0.0), u_hoehe);
+    vec3 off = (u_rechts * a_ecke.x + u_oben * a_ecke.y) * u_halbMerc;
+    gl_Position = rzProject(off, u_hoehe + off.z * u_mProMerc);
   } else {
     vec4 p = rzProject(vec3(0.0), u_hoehe);
     gl_Position = p + vec4(a_ecke * u_halbPx / (u_res * 0.5) * p.w, 0.0, 0.0);
@@ -90,7 +90,7 @@ void main() {
         try { if (this._tex) gl.deleteTexture(this._tex); if (this._vbo) gl.deleteBuffer(this._vbo); if (this._prog) gl.deleteProgram(this._prog); } catch (_) {}
         this._tex = this._vbo = this._prog = null;
       },
-      /** p = {lng, lat, agl (m über Grund), bild, bildKey, cssPx (Kantenlänge in CSS-Pixeln), drehung, karte, deckkraft} | null */
+      /** p = {lng, lat, agl (m über Grund), bild, bildKey, cssPx (Kantenlänge in CSS-Pixeln), faktor (Funktion, je Bild gefragt: × cssPx), drehung, karte, deckkraft} | null */
       setPunkt(p) {
         this._punkt = p || null;
         try { this._map && this._map.triggerRepaint(); } catch (_) {}
@@ -107,7 +107,7 @@ void main() {
         const U = (n) => gl.getUniformLocation(p, n);
         this._loc = { ecke: gl.getAttribLocation(p, "a_ecke"), matrix: U("u_projection_matrix"), fallback: U("u_projection_fallback_matrix"),
                       tileMerc: U("u_projection_tile_mercator_coords"), clip: U("u_projection_clipping_plane"), transition: U("u_projection_transition"),
-                      mitte: U("u_mitte"), rzMatRel: U("u_rzMatRel"), hoehe: U("u_hoehe"), halbMerc: U("u_halbMerc"), halbPx: U("u_halbPx"), dreh: U("u_dreh"),
+                      mitte: U("u_mitte"), rzMatRel: U("u_rzMatRel"), hoehe: U("u_hoehe"), halbMerc: U("u_halbMerc"), halbPx: U("u_halbPx"), rechts: U("u_rechts"), oben: U("u_oben"), mProMerc: U("u_mProMerc"),
                       karte: U("u_karte"), res: U("u_res"), bild: U("u_bild"), deckkraft: U("u_deckkraft") };
         if (!this._vbo) {
           this._vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this._vbo);
@@ -149,7 +149,7 @@ void main() {
         try { if (m.getTerrain && m.getTerrain() && m.queryTerrainElevation) { const e = m.queryTerrainElevation({ lng: p.lng, lat: p.lat }); if (typeof e === "number" && isFinite(e)) boden = e; } } catch (_) {}
         let aglMin = 0;
         try { aglMin = 3 * 78271.517 * Math.cos(p.lat * Math.PI / 180) / Math.pow(2, m.getZoom()); } catch (_) {}
-        return boden + Math.max(aglMin, Math.max(0, +p.agl || 0) * this._ueberhoehung());
+        return boden + Math.max(aglMin, Math.max(0, +p.agl || 0) * this._ueberhoehung() * nahK(p));
       },
       /** 1 = frei, sonst Deckkraft-Faktor nach `this.sicht()` (s. oben); h = Höhe der Mitte in m */
       sichtBei(p, h) {
@@ -163,6 +163,28 @@ void main() {
         const unten = modus === "durch" ? Math.max(0, Math.min(1, w && w.durch != null ? +w.durch : 0.4)) : 0;
         this._sicht = unten + (1 - unten) * s;   // Prüfstand
         return this._sicht;
+      },
+      /** 23.12.2026 (Marc: „dass er kippt, wenn's steil wird … gilt eigentlich für alle Laufpunkte“) — flache Laufpunkte liegen auf
+       *  dem Hang statt waagrecht (rz-hang.js). halb = halbe Kantenlänge in Metern. Vom Betrachter weg kippt das Bild nur so
+       *  weit, dass es höchstens ein Viertel schmaler wirkt als waagrecht — sonst wäre es an der Rückseite eines Hangs ein Strich. */
+      _kippung(p, halb) {
+        const d = (+p.drehung || 0) * Math.PI / 180, s = Math.sin(d), c = Math.cos(d);
+        let q = 0, l = 0;
+        const H = p.karte !== false && window.rzHang ? window.rzHang.ebene(this._map, p.lng, p.lat, p.drehung, halb * 0.7, halb * 0.7, 0, p.bahn) : null;
+        if (H) {
+          const nah = window.rzHang.bodennah((+p.agl || 0) * this._ueberhoehung() * nahK(p), 2 * halb);
+          [q, l] = window.rzHang.begrenzt(H.quer * nah, H.laengs * nah, 45);
+          let pi = 0, b = 0; try { pi = this._map.getPitch() * Math.PI / 180; b = this._map.getBearing() * Math.PI / 180; } catch (_) {}
+          const zuR = -Math.sin(pi) * Math.sin(b - d), zuV = -Math.sin(pi) * Math.cos(b - d), zuO = Math.cos(pi);   // Richtung zur Kamera: rechts, vorn, oben
+          const breit = (k) => (zuO - k * (q * zuR + l * zuV)) / Math.sqrt(1 + k * k * (q * q + l * l));
+          if (breit(1) < 0.75 * zuO) { let a = 0, z = 1; for (let i = 0; i < 14; i++) { const k = (a + z) / 2; if (breit(k) < 0.75 * zuO) z = k; else a = k; } q *= a; l *= a; }
+        }
+        this._hang = { quer: Math.atan(q) * 180 / Math.PI, laengs: Math.atan(l) * 180 / Math.PI };   // Prüfstand
+        // oben = Fahrtrichtung auf der Fläche, rechts = senkrecht dazu auf der Fläche (Kreuzprodukt mit dem Lot)
+        const lo = Math.hypot(1, l), o = [0, 1 / lo, l / lo], n = 1 / Math.hypot(1, q, l), N = [-q * n, -l * n, n];
+        const r = [o[1] * N[2] - o[2] * N[1], o[2] * N[0] - o[0] * N[2], o[0] * N[1] - o[1] * N[0]];   // vorn × oben = rechts
+        const welt = (v) => [v[0] * c + v[1] * s, v[0] * s - v[1] * c, v[2]];   // rechts/vorn/oben → Ost/Süd/oben
+        return { rechts: welt(r), oben: welt(o) };
       },
       render(gl, args) {
         const p = this._punkt, MC = window.maplibregl && window.maplibregl.MercatorCoordinate;
@@ -179,7 +201,7 @@ void main() {
         const pr = (this._map.getPixelRatio) ? this._map.getPixelRatio() : (window.devicePixelRatio || 1);
         let welt = 512 * Math.pow(2, this._map.getZoom());   // Weltbreite in CSS-Pixeln
         try { const t = this._map.transform; if (t && t.worldSize) welt = t.worldSize; } catch (_) {}
-        const L = this._loc, px = Math.max(1, +p.cssPx || 24);
+        const L = this._loc, px = this._px = Math.max(1, (+p.cssPx || 24) * (typeof p.faktor === "function" ? +p.faktor() || 1 : 1));
         gl.uniformMatrix4fv(L.matrix, false, m);
         const pd = args && args.defaultProjectionData;
         if (pd) {
@@ -198,7 +220,10 @@ void main() {
         gl.uniform1f(L.hoehe, h);
         gl.uniform1f(L.halbMerc, (px / 2) / welt);
         gl.uniform1f(L.halbPx, (px / 2) * pr);
-        gl.uniform1f(L.dreh, (+p.drehung || 0) * Math.PI / 180);
+        const mProMerc = 1 / mc.meterInMercatorCoordinateUnits(), K = this._kippung(p, (px / 2) / welt * mProMerc);
+        gl.uniform3f(L.rechts, K.rechts[0], K.rechts[1], K.rechts[2]);
+        gl.uniform3f(L.oben, K.oben[0], K.oben[1], K.oben[2]);
+        gl.uniform1f(L.mProMerc, mProMerc);
         gl.uniform1f(L.karte, p.karte === false ? 0 : 1);
         gl.uniform2f(L.res, gl.canvas.width, gl.canvas.height);
         gl.uniform1i(L.bild, 0);
@@ -214,6 +239,9 @@ void main() {
     };
     return layer;
   }
+
+  /** 24.12.2026 — auf der Röhre sinkt der Punkt aus der Nähe mit ihr (p.nah = Funktion → 0…1) */
+  function nahK(p) { return typeof p.nah === "function" ? Math.max(0.01, Math.min(1, +p.nah() || 1)) : 1; }
 
   const api = { create };
   if (typeof window !== "undefined") window.rzPunkt3d = api;

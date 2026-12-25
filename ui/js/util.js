@@ -3839,8 +3839,17 @@ window.createUndoController = function(opts) {
   let redoStack = [];
   let lastSnapAt = 0;
   let isApplying = false;  // Reentrancy-Guard: während apply() KEINE Pushes
+  let gebuendelt = false;
+  /** 24.12.2026 — mehrere Änderungen eines Klicks als EIN Schritt: vorher sichern, währenddessen keine weiteren Stände
+   *  (dauerte der Umbau länger als die 800-ms-Bremse, entstand ein halber Stand). `fn` läuft synchron. */
+  function zusammen(label, fn) {
+    if (gebuendelt || isApplying) return fn();
+    pushSnap(label, { force: true });
+    gebuendelt = true;
+    try { return fn(); } finally { gebuendelt = false; lastSnapAt = performance.now(); }
+  }
   function pushSnap(label, options) {
-    if (isApplying) return;
+    if (isApplying || gebuendelt) return;
     options = options || {};
     const now = performance.now();
     if (!options.force && now - lastSnapAt < THROTTLE_MS) return;
@@ -3942,7 +3951,7 @@ window.createUndoController = function(opts) {
     return true;
   }
   return {
-    push: pushSnap,
+    push: pushSnap, zusammen,
     undo, redo, reset, applyState,
     // 11.10.2026 (Video-Assistent als schwebendes Fenster) — einen Stand anwenden OHNE ⌘Z-Schritt: jede Stufe wirkt
     // sofort, der ganze Lauf wird am Ende EIN Schritt (applyState mit dem Ausgangsstand).
