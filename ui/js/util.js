@@ -335,6 +335,8 @@ window.rzOrthoSchatten = rzOrthoSchatten; window.RZ_SCHATTEN_MAX = RZ_SCHATTEN_M
 // dieser Zone kippt der Sichtkegel-Test der Kachelwahl je Bild → gröbere Kachel blitzt ein Bild lang auf.
 // Kopflos gemessen (Masca): globe 40 Rücksprünge, dieser Ausdruck 3. Spiegel: core/mapstyles.PROJECTION.
 const RZ_PROJECTION = { type: ["interpolate", ["linear"], ["zoom"], 7, "vertical-perspective", 9, "mercator"] };
+// 25.12.2026 (Nutzerwunsch: „platte Landkartenansicht“ statt Weltkugel) — je Karte: map.__rzFlach (createMap opts.flach, danach applyMapStyle)
+const RZ_PROJECTION_FLACH = { type: "mercator" };
 const RZ_TILE_DENSITY_MAX_STEPS = 2;
 // 16.12.2026 (Marc: „Weg 1“) — Vorschau zeigt die Kachelstufe des VIDEOS: Animator/Tour-Map setzen
 // window.__rzKachelStufeVorschau = round(log2(Videobreite ÷ Kartenbreite)) (updateAnimatorViewport, Spiegel von
@@ -1063,6 +1065,7 @@ function createMap(opts) {
   // Gelände IMMER mit auflösen (spec.terrain) — `opts.terrain` sagt nur, ob es
   // hier gleich angehängt wird; der Animator hängt es selbst an (applyTerrain).
   const spec = resolveMapStyle(key, opts.bbox || null, true, opts.labels || null, opts.ortho, opts.look);
+  if (opts.flach && spec.engine === "maplibre" && spec.style) spec.style.projection = RZ_PROJECTION_FLACH;
   let map, lib;
   if (spec.engine === "mapbox") {
     _mapMode = "mapbox";
@@ -1082,6 +1085,7 @@ function createMap(opts) {
     map = new maplibregl.Map(Object.assign({ container: opts.container, style: spec.style, maxZoom: 20, maxPitch: 85, fadeDuration: 0 }, _pq, opts.common || {}));   // maxPitch 85: MapLibre-Standard ist 60 → Keyframes mit 76° wurden geklemmt (04.09.2026)   // fadeDuration 0: Symbol-Ebenen (Pfeil) folgen sofort statt 300 ms Überblendung (04.09.2026)
   }
   map.__rzEngine = spec.engine;
+  map.__rzFlach = !!opts.flach;   // 25.12.2026 — flache Karte statt Weltkugel
   // 15.09.2026 (Marc: „bei allen Karten unten der Hinweis, wo es herkommt, wie im Inspektor: klein, aber
   // da und über die ganze Breite"). Nicht in der Animator-/Tour-Map-/Reiseroute-Vorschau: dort ist die
   // Quellenzeile Teil des Videos und wird in den Render-Einstellungen gestaltet (quellenleiste: false).
@@ -1151,7 +1155,19 @@ function createMap(opts) {
  *  im JSON. Dazu ein dunkler Hintergrund, sonst schwebt die Kugel vor Weiß. */
 function rzGlobeForMapLibre(map) {
   try {
-    if (!map || map.__rzEngine !== "maplibre") return;
+    if (!map) return;
+    if (map.__rzEngine === "mapbox") {   // Mapbox: ausdrücklich flach; sonst entscheidet der Stil (null = wieder dessen Vorgabe)
+      if (map.__rzFlach && map.setProjection) map.setProjection("mercator");
+      else if (map.__rzFlachWar && map.setProjection) map.setProjection(null);
+      map.__rzFlachWar = !!map.__rzFlach;
+      return;
+    }
+    if (map.__rzEngine !== "maplibre") return;
+    if (map.__rzFlach) {   // flache Karte (steht schon im Stil): dahinter kein Sternenhimmel
+      const cf = map.getContainer && map.getContainer();
+      if (cf) { if (window.rzStarsApply) rzStarsApply(cf, { enabled: false }); else cf.style.background = "#05070d"; }
+      return;
+    }
     // Kopflose Prüfstände ohne GPU: der Globus kostet dort Sekunden je Bild und
     // blockiert die Klick-Prüfungen — selftest_ui.py setzt die Flagge.
     if (window.__rzNoGlobe) return;
@@ -1182,6 +1198,9 @@ function rzSeatMapLibreCenter(map) {
   if (!map || map.__rzEngine !== "maplibre" || typeof map.setCenterElevation !== "function") return;
   // halten: nach einer Kamerabewegung die Kamera stehen lassen (s. unten); beim ersten Sitz nach dem Einschalten des
   // Geländes NICHT — da soll der Ausschnitt gleich bleiben, also wie bisher heben
+  // 26.12.2026 — der erste Sitz wartet auf `idle`. Spielt inzwischen die ruhige Kamera, kam er erst nach dem Stopp dran und
+  // hob sie doch (gemessen 7–77 m). Hat die ruhige Kamera die Stellung schon mit genau diesem Gelände (gleiche Überhöhung)
+  // gesetzt, bleibt sie stehen; ohne Gelände oder mit anderer Überhöhung gesetzt → wie bisher heben.
   const seat = (halten) => {
     try {
       if (map.isMoving && map.isMoving()) return;
@@ -1214,7 +1233,7 @@ function rzSeatMapLibreCenter(map) {
         // eine Stellung der ruhigen Kamera, die seitdem niemand bewegt hat, wie sie ist — Kamera, Mitte und Zoom. Erst nach
         // Ziehen, Zoomen oder einem Keyframe-Sprung sitzt die Mitte wieder auf. Steckt die Kamera im Gelände (Seebensee:
         // Mitte auf 0 m), wird wie bisher gehoben.
-        const fest = halten === true && map.__rzFestStellung === stellung;
+        const fest = map.__rzFestStellung === stellung && (halten === true || map.__rzFestUeberhoehung === map.getTerrain().exaggeration);
         if (!(fest && window.rzMlCamFrei && window.rzMlCamFrei(map, have))) map.setCenterElevation(e);
         if (map.triggerRepaint) map.triggerRepaint();
       }
@@ -1279,6 +1298,8 @@ function applyMapStyle(map, styleKey, bbox, opts) {
   try { if (map.stop) map.stop(); } catch (_) {}
   try { if (map.getTerrain && map.getTerrain()) map.setTerrain(null); } catch (_) {}
   map.__rzStyleReady = false;
+  // Kartenform gleich im Stil: nach dem Laden umgeschaltet blieben Höhenkacheln auf „reloading“ hängen → schwarze Flächen
+  if (map.__rzFlach && spec.engine === "maplibre" && spec.style) spec.style.projection = RZ_PROJECTION_FLACH;
   try { map.setStyle(spec.style, { diff: false }); } catch (e) { try { applog("warn", "[map] setStyle: " + e); } catch (_) {} }
   if (opts.terrain === true) rzApplyMapTerrain(map, spec, opts.exaggeration);
   return { needsRemount: false, spec };

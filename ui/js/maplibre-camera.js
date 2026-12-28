@@ -102,6 +102,7 @@
     // 01.11.2026 — Stellung merken, wenn die Mitte mit FESTER Höhe (ruhige Kamera) gesetzt wurde: nur dann darf der
     // Mittelpunkt-Sitz danach die Kamera festhalten (rzSeatMapLibreCenter). Jede andere Bewegung ändert die Stellung.
     try { map.__rzFestStellung = fixed ? rzMlStellung(map) : null; } catch (_) {}
+    try { const g = map.getTerrain && map.getTerrain(); map.__rzFestUeberhoehung = g ? g.exaggeration : null; } catch (_) {}
   }
   /** Kamerastellung als Text (Mitte, Zoom, Neigung, Drehung) — derselbe Schlüssel wie im Mittelpunkt-Sitz. */
   function rzMlStellung(map) {

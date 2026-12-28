@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Fri, 25 Dec 2026 07:02:39 +0000</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 22:06:41 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.885</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-885</link>
+<guid isPermaLink="false">gps-studio-v0.9.885</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Flache Karte statt Weltkugel — Neuer Schalter im Bereich „Karte“, im Animator und in der Tour-Map. Die Karte bleibt damit auch weit herausgezoomt flach wie im Atlas. Das passt gut zu langen Reisen über einen ganzen Kontinent, weil Anfang und Ende gleich gut zu sehen sind. Vorschau, Video und Bild sehen gleich aus.
+
+„Als Tour-Map öffnen“ nimmt mehr mit — Die Farben der einzelnen Etappen und der gewählte Kartenlook (zum Beispiel die Nachtkarte) bleiben jetzt erhalten. Vorher war die Linie einfarbig, und aus jedem Look wurde der Reiseatlas.
+
+Die Kamera bleibt nach dem Stopp stehen — War das Gelände gerade erst geladen, rutschte das Bild nach dem Anhalten der Vorschau manchmal ein kleines Stück hoch oder runter.
+
+Kein alter Ausschnitt mehr in der Tour-Map — Wer „Als Tour-Map öffnen“ gedrückt hat und sofort zurückgegangen ist, bekam beim nächsten Öffnen der Tour-Map manchmal noch den alten Kartenausschnitt.</description>
+</item>
 <item>
 <title>v0.9.884</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-884</link>
@@ -229,17 +242,6 @@ Video-Assistent merkt sich deine Wahl — Wer den Assistenten in einem Projekt n
 Tourtitel lässt sich wieder bearbeiten — Nach einer kurzen Tipppause verlor das Titelfeld im Archiv den Cursor. Löschen ging, alles danach Getippte landete nirgends. Das Feld behält jetzt Text, Cursor und Fokus.
 
 Fenster startet unter Windows nicht mehr verschoben — Ein maximiertes Fenster kam beim nächsten Start übergroß und ragte über den Bildschirmrand. GPS Studio merkt sich jetzt, dass es maximiert war, und öffnet es wieder so. Eine gemerkte Position auf einem Bildschirm, der nicht mehr da ist, landet in der Mitte.</description>
-</item>
-<item>
-<title>v0.9.861</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-861</link>
-<guid isPermaLink="false">gps-studio-v0.9.861</guid>
-<pubDate>Fri, 13 Nov 2026 12:00:00 +0000</pubDate>
-<description>Bilder in Druckauflösung — Für Standbilder aus der Tour-Map bietet das Export-Fenster jetzt die Stufe „Druck“ mit rund 20 Megapixeln in jedem Seitenverhältnis, im Format 3:2 also 5472 × 3648 Pixel wie bei einer 20-MP-Kamera. Neu sind die Formate 3:2 und 2:3 (Seitenleiste „Format“ → „Weitere …“), passend für Fotobücher und Abzüge. Breite und Höhe lassen sich für Bilder frei bis 8192 Pixel eintippen.
-
-Stecknadeln und Sprechblasen zeigen genau auf ihren Ort — Stand der Zeiger links oder rechts, lag die Spitze ein festes Stück neben dem Ort. Frei gesetzte Schilder schienen deshalb zu wandern, wenn sich die Kamerahöhe oder die Fenstergröße änderte. Jetzt ist die Spitze der Ankerpunkt, in Vorschau, Schild-Editor, Video und Höhepunkt-Export. Frei gesetzte Schilder aus älteren Projekten werden beim Öffnen einmal so umgerechnet, dass ihre Spitze bleibt, wo sie war.
-
-Große Renders scharf — Die Karte wurde höchstens 4096 Pixel breit gezeichnet und dann hochgezogen. Das betraf auch 4K-Videos mit „Höchster Qualität“. Jetzt rendert GPS Studio in voller Größe, so weit die Grafikkarte das kann.</description>
 </item>
 </channel>
 </rss>

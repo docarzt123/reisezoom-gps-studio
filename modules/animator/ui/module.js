@@ -462,6 +462,10 @@ function mountAnimator(body, headerActions, opts) {
             </div>
             <label class="checkbox-row" style="margin-top:6px"><input type="checkbox" id="anim-vignette"> <span>${t("animator.vignette", "Vignette (dunklere Ränder)")}</span></label>
           </div>
+          <!-- 25.12.2026 (Nutzerwunsch: „platte Landkartenansicht“) — flache Karte statt Weltkugel, Animator und Tour-Map -->
+          <div class="field" id="anim-flach-field">
+            <label class="checkbox-row" title="${t("animator.karte_flach_tip", "Zeigt die Karte auch weit herausgezoomt flach wie einen Atlas statt als Weltkugel. In Vorschau, Video und Bild gleich. Der Sternenhimmel entfällt dann.")}"><input type="checkbox" id="anim-karte-flach"> <span>${t("animator.karte_flach", "Flache Karte statt Weltkugel")}</span></label>
+          </div>
           <div class="field" id="anim-style-field">
             <!-- 08.10.2026 (Marc: „die Basiskarte zu ändern … das ist gerade noch ein bisschen wild“) — statt einer Liste mit
                  22 Stilen nur Kacheln: acht Looks + „Weitere Karten“; die Luftbild-Quelle und die weiteren Karten wählt man
@@ -3236,6 +3240,7 @@ function mountAnimator(body, headerActions, opts) {
   bindSetting("anim-farblook", _MODKEY, "farblook", { type: "string", onLoad: _spaeter(() => _farblookAnwenden()), onChange: () => _farblookAnwenden() });
   bindSetting("anim-farblook-staerke", _MODKEY, "farblook_staerke", { type: "number", onLoad: _spaeter(() => _farblookAnwenden()), onChange: () => _farblookAnwenden() });
   bindSetting("anim-vignette", _MODKEY, "vignette", { type: "bool", onLoad: _spaeter(() => _farblookAnwenden()), onChange: () => _farblookAnwenden() });
+  bindSetting("anim-karte-flach", _MODKEY, "karte_flach", { type: "bool", onLoad: _spaeter(() => _karteFlachAnwenden()), onChange: () => _karteFlachAnwenden() });
   bindSetting("anim-linien-look", _MODKEY, "linien_look", { type: "string",
     onLoad: _spaeter(() => { applyGlowToLayers(); applyKonturToLayers(); applyLinienLook(); }),
     onChange: () => { applyGlowToLayers(); applyKonturToLayers(); applyLinienLook(); _gradStand = null; try { refreshPreviewTrackData(); } catch (_) {} } });
@@ -7423,7 +7428,7 @@ function mountAnimator(body, headerActions, opts) {
     let best = id, a = f.a;
     for (const n of _gebNachbarn([f.m[0], f.m[1], f.m[0], f.m[1]])) {
       const g = _gebFlaechen.get(n);
-      if (n === id || !g || g.a <= a) continue;
+      if (n === id || !g || !g.da || g.a <= a) continue;   // !da: Umriss einer entladenen Kachel wird nicht gezeichnet
       if (f.m[0] < g.bb[0] || f.m[0] > g.bb[2] || f.m[1] < g.bb[1] || f.m[1] > g.bb[3]) continue;
       if (_gebInnen(f.m, g.ring)) { best = n; a = g.a; }
     }
@@ -7461,13 +7466,18 @@ function mountAnimator(body, headerActions, opts) {
       const s = stuecke.get(f.id);
       if (!s || flaeche > s.flaeche) stuecke.set(f.id, { f, ring, bb, flaeche });
     }
-    const neu = [];
+    const neu = [], alteBb = [];
+    // 27.12.2026 (test_gebaeude_3d: 1 von 151 ungleich) — der zusammengefasste Häuserblock einer gröberen Kachel blieb Wirt,
+    // auch wenn die Kachel längst entladen war; das Haus darin trug seine Farbe, das gezeichnete Nachbarhaus eine andere.
+    // Wirt kann nur sein, was gerade geladen ist. Verschwindet oder ändert sich ein Umriss, werden die Häuser darunter neu geprüft.
+    for (const [id, f] of _gebFlaechen) if (f.da && !stuecke.has(id)) { f.da = false; alteBb.push(f.bb); }
     for (const { f, ring, bb, flaeche } of stuecke.values()) {
       const alt = _gebFlaechen.get(f.id);
-      if (alt && alt.a === flaeche) continue;
+      if (alt && alt.a === flaeche) { if (!alt.da) { alt.da = true; neu.push(f.id); } continue; }
+      if (alt) alteBb.push(alt.bb);
       const m = _gebMitte(f.geometry); if (!m) continue;
       _gebFlaechen.set(f.id, { m, ring, bb, a: flaeche, wirt: alt ? alt.wirt : null, wurzel: alt ? alt.wurzel : undefined,
-                               aus: f.properties && f.properties.hide_3d === true });
+                               aus: f.properties && f.properties.hide_3d === true, da: true });
       _gebZellen(bb, z => { if (!_gebRaster.has(z)) _gebRaster.set(z, new Set()); _gebRaster.get(z).add(f.id); });
       neu.push(f.id);
     }
@@ -7475,6 +7485,8 @@ function mountAnimator(body, headerActions, opts) {
     // kann Wirt schon gefärbter Teile werden
     const pruefen = new Set(neu);
     for (const id of neu) for (const n of _gebNachbarn(_gebFlaechen.get(id).bb)) pruefen.add(n);
+    for (const bb of alteBb) for (const n of _gebNachbarn(bb)) pruefen.add(n);
+    for (const id of pruefen) if (!_gebFlaechen.get(id)?.da) pruefen.delete(id);   // nicht geladen → nicht gezeichnet, behält seinen Stand
     // 05.10.2026 (F-5, test_gebaeude_3d am Potsdamer Platz: 4–5 von 237 Teilen ungleich) — Wirt-KETTEN auflösen: liegt
     // Teil A in B und B in einem noch größeren Umriss C (der A selbst nicht enthält), bekam A die Farbe von B, B aber die
     // von C → A und B flimmerten gegeneinander. Jetzt färbt jedes Teil nach dem obersten Wirt seiner Kette.
@@ -7484,7 +7496,7 @@ function mountAnimator(body, headerActions, opts) {
       const w = _gebWirtVon(id);
       if (w !== f.wirt) { f.wirt = w; geaendert.add(id); }
     }
-    if (geaendert.size) for (const [id, f] of _gebFlaechen) if (geaendert.has(f.wirt)) pruefen.add(id);   // Teile geänderter Wirte
+    if (geaendert.size) for (const [id, f] of _gebFlaechen) if (f.da && geaendert.has(f.wirt)) pruefen.add(id);   // Teile geänderter Wirte
     for (const id of pruefen) {
       const f = _gebFlaechen.get(id); if (!f || f.wirt == null) continue;
       let w = f.wirt;
@@ -12868,7 +12880,7 @@ function mountAnimator(body, headerActions, opts) {
       const p = getActiveProject && getActiveProject();
       const a = (p && p[_MODKEY]) || {};
       return JSON.stringify([p && p.id, map && map.__rzStyleKey, currentCoords && currentCoords.length, a.duration_s, a.keyframes_enabled,
-        a.camera_follow_track, (a.timeline_events || []).length, document.getElementById("anim-zoom")?.value,
+        a.camera_follow_track, !!a.karte_flach, (a.timeline_events || []).length, document.getElementById("anim-zoom")?.value,
         document.getElementById("anim-pitch")?.value, map && map.getContainer().clientWidth]);
     } catch (_) { return ""; }
   }
@@ -12908,7 +12920,7 @@ function mountAnimator(body, headerActions, opts) {
         if (!lib) { _vw.laeuft = false; box.remove(); return; }
         // Gelände NICHT über den Stil mitgeben: dort stehen unsere Zusatzfelder (meshSize, skirts), die die Stilprüfung
         // als Fehler meldet („unknown property meshSize“) — setTerrain danach nimmt sie wie bei der Hauptkarte.
-        const stil = map.getStyle(); if (stil) delete stil.terrain;
+        const stil = map.getStyle(); if (stil) { delete stil.terrain; if (map.__rzFlach && map.__rzEngine === "maplibre") stil.projection = { type: "mercator" }; }
         const opt = { container: box, style: stil, maxZoom: 20, maxPitch: 85, fadeDuration: 0, interactive: false, attributionControl: false };
         try { opt.pixelRatio = map.getPixelRatio(); } catch (_) {}
         _vw.box = box;
@@ -15534,12 +15546,32 @@ function mountAnimator(body, headerActions, opts) {
       else rzApplyRasterAdjust(map, _currentMapAdjust(), { sat: 0, con: 0, bri: 0, hue: 0 });
     } catch (_) {}
   }
+  /** 25.12.2026 — flache Karte oder Weltkugel. Der passende Zoom für „ganze Tour“ ist in beiden Formen verschieden
+   *  (cameraForBounds), also nach einem Wechsel neu einpassen — sonst rechnen Keyframes und Fahrt mit der alten Basis. */
+  function _karteFlachAnwenden() {
+    if (!map) return;
+    const flach = !!document.getElementById("anim-karte-flach")?.checked, war = !!map.__rzFlach;
+    if (flach === war) return;
+    map.__rzFlach = flach;
+    const m0 = map;
+    applyStyle(document.getElementById("anim-style")?.value || _currentStyleKey);   // Stil neu aufbauen (s. applyMapStyle)
+    if (map !== m0) return;
+    map.once("style.load", () => setTimeout(() => {
+      if (map !== m0 || !currentCoords || currentCoords.length < 2) return;
+      try {
+        fitTrackPreview._lastFitTs = 0;
+        if (_extraTours.length) _animFitAllTours(); else fitTrackPreview(false);
+        if (!_isStaticFrame) scrubPreview(_tlBar ? (_tlBar.getScrubber() || 0) : 0, { skipSelectionSync: true });
+      } catch (e) { applog("warn", "[kartenform] Einpassen: " + e); }
+    }, 0));
+  }
   function _applyStars() {
     try {
       const o = _currentStars();
       window.__rzStarsOpts = o;
       const opts = document.getElementById("anim-stars-opts"); if (opts) opts.hidden = !o.enabled;
-      if (map && map.__rzEngine === "maplibre" && window.rzStarsApply) rzStarsApply(map.getContainer(), o);
+      const hk = document.getElementById("anim-stars"); if (hk) hk.disabled = !!(map && map.__rzFlach);   // flache Karte: kein Himmel
+      if (map && map.__rzEngine === "maplibre" && window.rzStarsApply) rzStarsApply(map.getContainer(), map.__rzFlach ? { enabled: false } : o);
     } catch (_) {}
   }
   function _labelsFromConfig() {
@@ -15988,6 +16020,7 @@ function mountAnimator(body, headerActions, opts) {
       labels: _labelsFromConfig(),   // 04.09.2026: Orte/Straßen/… auch über Rasterkarten
       ortho: _currentOrtho(),
       look: _currentKartenlook(),
+      flach: !!(_styleProj?.[_MODKEY]?.karte_flach),   // 25.12.2026 — aus dem Projekt wie der Stil
       // 03.10.2026 (Marc: „die Häuser flimmern zum Teil") — Kantenglättung (MSAA): ohne sie springen die Kanten
       // ferner 3D-Häuser bei jeder Kamerabewegung zwischen Pixeln hin und her. Nur beim Anlegen setzbar.
       // 04.10.2026 (Marc: „die Vorschau ist ganz schön langsam") — MSAA nur im Render: auf einem Retina-Bildschirm
@@ -32632,6 +32665,11 @@ function mountAnimator(body, headerActions, opts) {
       // hätte die Karte neu montiert und die übergebene Kamera verloren).
       const patch = { static_bearing: bearing };
       if (styleKey && styleKey !== "alpha") patch.map_style = styleKey;
+      patch.karte_flach = !!document.getElementById("anim-karte-flach")?.checked;
+      // 25.12.2026 — der Kartenlook selbst muss mit: nur „kartenlook“ als Stil zeigte immer den Reiseatlas
+      if (patch.map_style === "kartenlook") { const kl = _keAktuell(); if (kl) patch.kartenlook = _keKopie(kl); }
+      // 25.12.2026 (Test mit einer Reise aus 15 Touren) — die Farbe je Etappe ging verloren, die Linie war einfarbig
+      const tf = _tourFarben(); if (tf && Object.keys(tf).length) patch.tour_colors = Object.assign({}, tf);
       try { saveProjectSettings("tourmap", patch); } catch (_) {}
     } catch (_) { toast(t("animator.snapshot.no_cam", "Karte nicht bereit."), "warn", 3000); return; }
     try { if (typeof switchMod === "function") switchMod("tourmap"); }

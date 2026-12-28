@@ -6527,6 +6527,8 @@
   "animator.farblook.staerke": "Intensidad",
   "animator.farblook.hilfe": "Colorea toda la imagen del mapa como una corrección de color en un programa de edición — contraste, saturación, calidez, sombras y luces. Los rótulos y textos no cambian. Vale en la vista previa y en el vídeo.",
   "animator.vignette": "Viñeta (bordes más oscuros)",
+  "animator.karte_flach": "Mapa plano en lugar del globo",
+  "animator.karte_flach_tip": "Muestra el mapa plano como un atlas incluso muy alejado, en lugar del globo terráqueo. Igual en la vista previa, el vídeo y la imagen. El cielo estrellado se desactiva.",
   "animator.farbe_je_tag": "Color por día",
   "animator.farbe_je_tag.tip": "Ruta de varios días: cada día recibe su propio color (día 1 = color del track, después de la paleta del aspecto de la línea).",
   "animator.lane.schilder_halt": "Parar en todos los carteles de fotos — otro clic: en ninguno",

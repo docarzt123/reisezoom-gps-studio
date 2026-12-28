@@ -14,6 +14,23 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.885] – 2026-12-28
+
+### Added
+- **Flat map instead of the globe.** A new switch in the *Map* section of the Animator and the Tour Map keeps the map flat
+  like an atlas, however far out the camera is. Preview, video and image match; the starry sky is off then. "Open as Tour
+  Map" takes the switch along.
+
+### Fixed
+- "Open as Tour Map" now keeps the colours of the individual stages and the chosen map look (Night map, Treasure map, own
+  looks …). Before, the line became one colour and every look turned into the travel atlas.
+- Going back to the Animator right after "Open as Tour Map" no longer leaves the old view behind for the next time the Tour
+  Map is opened from its tab.
+- The camera no longer shifts slightly up or down after stopping the preview when the terrain had only just finished
+  loading.
+- 3D buildings: parts of a building no longer keep the colour of a coarser outline that is not drawn any more. Walls lying
+  on top of each other could flicker in two colours.
+
 ## [0.9.884] – 2026-12-25
 
 ### Added

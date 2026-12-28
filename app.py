@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.884"
+APP_VERSION = "0.9.885"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -781,6 +781,7 @@ DEFAULT_SETTINGS = {
         "map_sharp": 0.0, "ortho_schaerfe": 100.0,   # 26.10.2026 — Luftbild nachschärfen je Kachel (100 % = Stärke 1,0)
         "ortho_relief": 0.0, "map_haze": 0.0,
         "stars_enabled": True, "stars_density": 50.0, "stars_size": 50.0, "stars_twinkle": True,
+        "karte_flach": False,   # 25.12.2026 — flache Karte statt Weltkugel
         "enable_terrain": True,
         "show_overlays": True,
         "line_color": "#ff6b35",
@@ -898,6 +899,7 @@ DEFAULT_SETTINGS = {
         "map_sharp": 0.0, "ortho_schaerfe": 100.0,   # 26.10.2026 — Luftbild nachschärfen je Kachel (100 % = Stärke 1,0)
         "ortho_relief": 0.0, "map_haze": 0.0,
         "stars_enabled": True, "stars_density": 50.0, "stars_size": 50.0, "stars_twinkle": True,
+        "karte_flach": False,   # 25.12.2026 — flache Karte statt Weltkugel
         "enable_terrain": True,
         "line_color": "#ff6b35",
         "line_width": 4.5,

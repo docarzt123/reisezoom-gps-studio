@@ -3693,6 +3693,7 @@ function mountLibrary(body, headerActions) {
         // Farbe je Tour ins (frisch angelegte) Projekt des zusammengeführten Tracks.
         if (ok !== false && r.farben && typeof saveProjectSettings === "function") {
           try { saveProjectSettings("animator", { tour_colors: r.farben }); } catch (_) {}
+          try { saveProjectSettings("tourmap", { tour_colors: r.farben }); } catch (_) {}   // 25.12.2026 — auch im Bild der Tour-Map
           try { if (window.__animEtappenFarbenZeichnen) window.__animEtappenFarbenZeichnen(); } catch (e) { applog("warn", "[etappenfarbe] nach Zusammenführen: " + e); }
         }
         if (ok !== false && typeof switchMod === "function") switchMod("animator");

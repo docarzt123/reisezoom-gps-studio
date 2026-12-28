@@ -3293,6 +3293,12 @@ Stützstellen-Takt (Probelauf-Zähler «Zoom-Richtungswechsel» 30 → 2) und ki
 MapLibres `_elevateCameraIfInsideTerrain` war es nicht (0 Anhebungen gemessen).
 
 **Projektion (08.09.2026, Marc: „flackert immer noch, egal in welcher Qualität"):**
+**Flache Karte (25.12.2026).** Einstellung `karte_flach` (Animator und Tour-Map). Die Form steht je Karte in
+`map.__rzFlach` (`createMap({flach})`) und wird **in den Stil** geschrieben (`RZ_PROJECTION_FLACH` in `createMap` und
+`applyMapStyle`); umgeschaltet wird mit einem Stil-Neuaufbau (`_karteFlachAnwenden` → `applyStyle` → neu einpassen).
+Nicht zur Laufzeit `setProjection` rufen: dabei blieben Höhenkacheln auf `reloading` stehen und Flächen schwarz. Nur
+Mapbox wird in `rzGlobeForMapLibre` per `setProjection("mercator")` umgestellt. Test: `tests/test_karte_flach.py`.
+
 `core/mapstyles.PROJECTION` = `ui/js/util.js RZ_PROJECTION` = `["interpolate",["linear"],["zoom"],7,
 "vertical-perspective",9,"mercator"]` statt `globe`. MapLibres «globe» ist «vertical-perspective» mit
 Wanduhr-Übergang auf Mercator zwischen Zoom 11 und 12 (plus Fehlerkorrektur, s. `rz-patch globeerr`);

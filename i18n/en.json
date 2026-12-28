@@ -6527,6 +6527,8 @@
   "animator.farblook.staerke": "Strength",
   "animator.farblook.hilfe": "Grades the whole map picture like colour correction in an editing program — contrast, saturation, warmth, shadows and highlights. Overlays and text stay unchanged. Applies in the preview and the video.",
   "animator.vignette": "Vignette (darker edges)",
+  "animator.karte_flach": "Flat map instead of globe",
+  "animator.karte_flach_tip": "Keeps the map flat like an atlas even when zoomed far out, instead of showing the globe. Same in preview, video and image. The starry sky is off then.",
   "animator.farbe_je_tag": "Colour per day",
   "animator.farbe_je_tag.tip": "Multi-day tour: each day gets its own colour (day 1 = track colour, then from the palette of the line look).",
   "animator.lane.schilder_halt": "Stop at every photo sign — click again: at none",

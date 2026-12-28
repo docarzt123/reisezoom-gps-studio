@@ -326,7 +326,8 @@ def main() -> int:
         try:
             # 23.10.2026 — über scripts/test_tempo_start.py: feste Wartezeiten der Browser-Tests × RZ_TEST_TEMPO (Fremdlast)
             r = subprocess.run([sys.executable, str(REPO / "scripts" / "test_tempo_start.py"), str(d)], cwd=str(REPO),
-                               env=dict(os.environ, RZ_SETTINGS_DATEI=str(einst), RZ_TEST_TEMPO=f"{tempo:.2f}",
+                               # PYTHONUNBUFFERED: bei „Zeitlimit“ steht sonst nicht im Log, wo der Test wirklich hing (26.12.2026)
+                               env=dict(os.environ, PYTHONUNBUFFERED="1", RZ_SETTINGS_DATEI=str(einst), RZ_TEST_TEMPO=f"{tempo:.2f}",
                                         TMPDIR=str(test_tmp) + "/", RZ_TEST_VORLAGEN=tempfile.gettempdir()),
                                capture_output=True, text=True, timeout=int(ZEITLIMIT_S * min(2.0, tempo)))
         except subprocess.TimeoutExpired as e:

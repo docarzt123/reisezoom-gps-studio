@@ -6527,6 +6527,8 @@
   "animator.farblook.staerke": "Stärke",
   "animator.farblook.hilfe": "Färbt das ganze Kartenbild wie eine Farbkorrektur im Schnittprogramm — Kontrast, Sättigung, Wärme, Schatten und Lichter. Einblendungen und Schrift bleiben unverändert. Gilt in der Vorschau und im Video.",
   "animator.vignette": "Vignette (dunklere Ränder)",
+  "animator.karte_flach": "Flache Karte statt Weltkugel",
+  "animator.karte_flach_tip": "Zeigt die Karte auch weit herausgezoomt flach wie einen Atlas statt als Weltkugel. In Vorschau, Video und Bild gleich. Der Sternenhimmel entfällt dann.",
   "animator.farbe_je_tag": "Farbe je Tag",
   "animator.farbe_je_tag.tip": "Mehrtagestour: jeder Tag bekommt seine eigene Farbe (Tag 1 = Track-Farbe, danach aus der Palette des Linien-Looks).",
   "animator.lane.schilder_halt": "An allen Foto-Schildern anhalten — noch ein Klick: an keinem",

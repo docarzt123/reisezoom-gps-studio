@@ -153,6 +153,9 @@ function switchMod(slug) {
   // 11.09.2026 — Vorschaubild des Projekts aus dem letzten Stand, bevor das Modul geht.
   try { if (typeof rzProjektVorschauAufnehmen === "function") rzProjektVorschauAufnehmen("wechsel"); } catch (_) {}
   if (typeof activeCleanup === "function") activeCleanup();
+  // 26.12.2026 — „Als Tour-Map öffnen“ gedrückt und zurückgesprungen, bevor die Tour-Map den Ausschnitt übernommen hat:
+  // sonst galt er noch 15 s lang für das nächste Öffnen über den Reiter.
+  if (slug !== "tourmap") window.__pendingCameraForTourMap = null;
   activeMod = slug;
   saveSettings({ active_module: slug });
   // 02.09.2026 (Marc: „Öffnen geht beim Projekt immer in den Animator, aber
