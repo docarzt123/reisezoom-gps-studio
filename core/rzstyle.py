@@ -31,7 +31,8 @@ ANIMATOR_SCHLUESSEL = ("line_color", "line_width", "kontur_breite", "kontur_farb
                        "ghost_track_opacity_pct", "linien_look", "schweif_pct", "highlights_farbe", "highlights_stil",
                        "marker_dot_style", "bergnamen_an",
                        # 06.11.2026 — Röhre, Kopf, Nachglühen
-                       "linie_3d", "roehre_glanz", "roehre_breite_m", "roehre_abstand_m", "kopf_3d", "nachgluehen_sek", "glut_look")
+                       "linie_3d", "roehre_glanz", "roehre_breite_m", "roehre_abstand_m", "kopf_3d", "nachgluehen_sek", "glut_look", "spur_art",
+                       "spur_weg_sek", "spur_rest")
 # 09.11.2026 (Audit) — Werte einer fremden Datei prüfen, nicht nur ihre Schlüssel: eine Farbe wie
 # `"\"/><img onerror=…>"` landete sonst ungeprüft im HTML des Video-Assistenten (Code-Ausführung), NaN/Infinity in
 # settings.json brachten das Einlesen der Einstellungen zum Scheitern.
@@ -40,8 +41,8 @@ _WORT = re.compile(r"^[A-Za-z0-9_:\-]{1,40}$")
 _ANIM_FARBEN = ("line_color", "kontur_farbe", "ghost_track_color", "highlights_farbe")
 _ANIM_JA_NEIN = ("ghost_track_enabled", "bergnamen_an")
 _ANIM_ZAHLEN = {"line_width": (0, 100), "kontur_breite": (0, 50), "ghost_track_opacity_pct": (0, 100), "schweif_pct": (0, 100),
-                "roehre_glanz": (0, 1), "roehre_breite_m": (0, 200), "roehre_abstand_m": (0, 500), "nachgluehen_sek": (0, 30)}
-_ANIM_WOERTER = ("linien_look", "highlights_stil", "marker_dot_style", "linie_3d", "kopf_3d", "glut_look")
+                "roehre_glanz": (0, 1), "roehre_breite_m": (0, 200), "roehre_abstand_m": (0, 500), "nachgluehen_sek": (0, 30), "spur_weg_sek": (0, 60)}
+_ANIM_WOERTER = ("linien_look", "highlights_stil", "marker_dot_style", "linie_3d", "kopf_3d", "glut_look", "spur_art", "spur_rest")
 _PLATZHALTER = re.compile(r"\{(t:[A-Za-z0-9_.\-]+|title|subtitle|kicker)\}", re.IGNORECASE)
 _KEY = re.compile(r"^[a-z0-9_.\-]{1,120}$")
 

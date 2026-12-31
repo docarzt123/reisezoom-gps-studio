@@ -23,6 +23,21 @@
   const FOV_STD = 36.8699;   // MapLibre: 2·atan(0,75)·180/π
   // Stufen: [weniger Neigung in Grad, weniger Zoom] — erst steiler, dann höher (Marc, Grilling 29.10.2026: Q4 d, Q10)
   const STUFEN = [[0, 0], [5, 0], [10, 0], [15, 0], [20, 0], [20, 0.25], [20, 0.5], [20, 0.75], [20, 1]];
+  // 28.12.2026 — ruhiger Flug: die Kamera dreht dort nicht mit in die Schlucht hinein und schaut deshalb öfter quer auf eine
+  // Kante (Masca: 19 von 38 Stellen blieben verdeckt). Der Laufpunkt soll sichtbar bleiben → bis fast senkrecht, dafür länger
+  // und sanfter eingeblendet (opt.rampeS). Die freie Zone rechnet mit diesem steilsten Blick (ruhebahn.js zone).
+  const STUFEN_RUHIG = [[0, 0], [5, 0], [10, 0], [15, 0], [20, 0], [27, 0], [34, 0], [41, 0], [41, 0.25], [41, 0.5]];
+  // 30.12.2026 — sehr flacher Blick („Dicht hinterher“, Neigung über 70°): die Kamera steht nur gut 100 m über dem Boden und
+  // gerät in jeden Hang, 20° reichen in engen Tälern nicht → weiter aufrichten, langsamer eingeblendet (JE_S)
+  const FLACH_AB = 70;
+  // Reihenfolge: erst etwas steiler, dann näher heran (negativer Zoomwert, höchstens halber Abstand — der Blick bleibt flach),
+  // erst danach weiter aufrichten
+  const STUFEN_FLACH = [[0, 0], [5, 0], [10, 0], [10, -0.25], [10, -0.5], [12, -0.75], [15, -1], [20, -1], [25, -1], [30, -1], [35, -1], [40, -1], [45, -1], [50, -1], [55, -1]];
+  const JE_S = 8;            // höchstens so viel Grad je Sekunde Rampe
+  const HALT_S = 1;          // jede Anhebung wird davor und danach so lange gehalten (sonst pendelt der Blick)
+  const KLAR_FLACH_M = 0, EIGEN_FLACH_M = 40;   // flach: nur der Laufpunkt selbst muss frei sein, ohne Reserve — die Linie dahinter liegt
+                             // ohnehin fast in der Blickachse; mit den strengen Regeln wäre es kein flacher Flug mehr
+  const KAM_UEBER_M = 40;    // so hoch bleibt die Kamera immer über dem Gelände unter ihr
   // frei heißt: das Gelände bleibt KLAR_M unter der Sichtlinie (Masca: mit 8 m fehlte noch ein Stück) (MapLibre zeichnet das Gelände als Dreiecksnetz — streift der
   // Blick die Falte nur knapp, fehlt dort trotzdem ein Stück Linie); nah am Ziel weniger (15 % des Abstands), dort läuft
   // die Sichtlinie ohnehin auf den Boden zu
@@ -48,19 +63,20 @@
 
   /** Größter Überstand (m) des Geländes über der Sichtlinie Kamera → Ziel, Sicherheitsabstand eingerechnet (> 0 = verdeckt);
    *  `hoehe(lng, lat)` liefert m (überhöht). */
-  function ueberstand(kam, ziel, zielH, hoehe) {
+  function ueberstand(kam, ziel, zielH, hoehe, klar, eigen) {
+    const klarM = klar != null ? klar : KLAR_M;
     const cos = Math.max(0.05, Math.cos(ziel[1] * Math.PI / 180));
     const dx = (ziel[0] - kam.lng) * M_GRAD * cos, dy = (ziel[1] - kam.lat) * M_GRAD;
     const waag = Math.hypot(dx, dy);
     let schlimm = -Infinity;
     // vom Ziel rückwärts in festen Metern: nah alle SCHRITT_M, weiter weg wachsend (Falten liegen meist nah davor;
     // gleichmäßige Anteile übersprangen 60 m breite Grate)
-    for (let s = EIGEN_M; s < waag; s += Math.max(SCHRITT_M, s * SCHRITT_WACHS)) {
+    for (let s = eigen || EIGEN_M; s < waag; s += Math.max(SCHRITT_M, s * SCHRITT_WACHS)) {
       const t = 1 - s / waag;
       const lng = kam.lng + (ziel[0] - kam.lng) * t, lat = kam.lat + (ziel[1] - kam.lat) * t;
       const h = kam.alt + (zielH - kam.alt) * t;
       const g = hoehe(lng, lat);
-      const u = (g != null && isFinite(g)) ? g - h + Math.min(KLAR_M, 0.15 * s) : -Infinity;
+      const u = (g != null && isFinite(g)) ? g - h + Math.min(klarM, 0.15 * s) : -Infinity;
       if (u > schlimm) schlimm = u;
     }
     return schlimm;
@@ -72,46 +88,58 @@
    * → { t: [...], dp: [...], dz: [...], verdeckt, geloest } (dp in Grad, dz in Zoomstufen)
    */
   function plan(proben, opt) {
-    const n = proben.length, hoehe = opt.hoehe, H = opt.hoehePx || 1080;
+    const n = proben.length, hoehe = opt.hoehe, H = opt.hoehePx || 1080, STUFEN_ = opt.ruhig ? STUFEN_RUHIG : STUFEN;
     const need = proben.map(() => [0, 0]);
-    let verdeckt = 0, geloest = 0;
+    let verdeckt = 0, geloest = 0, gehoben = 0;
     for (let i = 0; i < n; i++) {
       const p = proben[i];
       if (!p || !p.mitte || !p.ziele || !p.ziele.length) continue;
       const mitteH = hoehe(p.mitte[0], p.mitte[1]);
       if (mitteH == null || !isFinite(mitteH)) continue;
       const zielH = p.ziele.map((z) => { const h = hoehe(z[0], z[1]); return (h == null || !isFinite(h)) ? null : h + 2; });
+      const kamBei = (dp, dz) => kameraPos(p.mitte, mitteH, p.zoom - dz, Math.max(0, p.neigung - dp), p.richtung, H, opt.fov);
+      const drueber = (kam) => { const g = hoehe(kam.lng, kam.lat); return g == null || !isFinite(g) || kam.alt >= g + KAM_UEBER_M; };
+      const flach = p.neigung > FLACH_AB, leiter = flach ? STUFEN_FLACH : STUFEN_, nZ = flach ? 1 : p.ziele.length;
       const frei = (dp, dz) => {
-        const kam = kameraPos(p.mitte, mitteH, p.zoom - dz, Math.max(0, p.neigung - dp), p.richtung, H, opt.fov);
-        for (let k = 0; k < p.ziele.length; k++) {
+        const kam = kamBei(dp, dz);
+        if (!drueber(kam)) return false;
+        for (let k = 0; k < nZ; k++) {
           if (zielH[k] == null) continue;
-          if (ueberstand(kam, p.ziele[k], zielH[k], hoehe) > UEBERSTAND_M) return false;
+          if (ueberstand(kam, p.ziele[k], zielH[k], hoehe, flach ? KLAR_FLACH_M : KLAR_M, flach ? EIGEN_FLACH_M : EIGEN_M) > UEBERSTAND_M) return false;
         }
         return true;
       };
       if (frei(0, 0)) continue;
       verdeckt++;
-      for (let s = 1; s < STUFEN.length; s++) {
-        const [dp, dz] = STUFEN[s];
+      let fertig = false;
+      for (let s = 1; s < leiter.length; s++) {
+        const [dp, dz] = leiter[s];
         if (dp > p.neigung + 1e-6 && dz === 0) continue;   // schon fast senkrecht: gleich zur Höhe
-        if (frei(dp, dz)) { need[i] = [Math.min(dp, p.neigung), dz]; geloest++; break; }
+        if (frei(dp, dz)) { need[i] = [Math.min(dp, p.neigung), dz]; geloest++; fertig = true; break; }
+      }
+      // 30.12.2026 — keine Stufe zeigt den Punkt, aber die Kamera stünde IM Gelände (weiße Fläche, Blick von unten): dann
+      // wenigstens die kleinste Stufe, bei der sie darüber steht
+      if (!fertig && !drueber(kamBei(0, 0))) {
+        const st = leiter.find(([dp, dz]) => drueber(kamBei(dp, dz))) || leiter[leiter.length - 1];
+        need[i] = [Math.min(st[0], p.neigung), st[1]]; gehoben++;
       }
       // keine Stufe reicht → bleibt verdeckt (Marc: Vorgabe „verdeckt“, kein wildes Ausweichen)
     }
     // weich verteilen: früh anfangen, sanft zurück
-    const rampe = Math.max(1e-6, (opt.rampeS != null ? opt.rampeS : 3) / Math.max(1e-6, opt.dauerS || 1));
+    const rampeS = opt.rampeS != null ? opt.rampeS : 3;
     const dp = new Array(n).fill(0), dz = new Array(n).fill(0);
     for (let j = 0; j < n; j++) {
       if (!need[j][0] && !need[j][1]) continue;
-      const tj = proben[j].t;
+      const tj = proben[j].t, rampe = Math.max(1e-6, Math.max(rampeS, need[j][0] / JE_S) / Math.max(1e-6, opt.dauerS || 1));
+      const halt = proben[j].neigung > FLACH_AB ? HALT_S / Math.max(1e-6, opt.dauerS || 1) : 0;
       for (let i = 0; i < n; i++) {
-        const w = glatt(1 - Math.abs(proben[i].t - tj) / rampe);
+        const w = glatt(1 - Math.max(0, Math.abs(proben[i].t - tj) - halt) / rampe);
         if (w <= 0) continue;
         if (need[j][0] * w > dp[i]) dp[i] = need[j][0] * w;
-        if (need[j][1] * w > dz[i]) dz[i] = need[j][1] * w;
+        if (Math.abs(need[j][1] * w) > Math.abs(dz[i])) dz[i] = need[j][1] * w;
       }
     }
-    return { t: proben.map((p) => p.t), dp, dz, verdeckt, geloest };
+    return { t: proben.map((p) => p.t), dp, dz, verdeckt, geloest, gehoben };
   }
 
   function wert(kurve, t) {

@@ -44,6 +44,9 @@ werden. `git show <commit> -- ui/vendor/maplibre-gl.js` zeigt jeweils die Stelle
 | `45c3f3d`, `18be6b7`, `8a47733`, `4e1e9ed`, `10371d3` | 08.09.2026 | Terrain-Vorschau: pixelRatio, LOD-Hysterese, abgedeckte Kacheln, Culling-Box |
 | `f960176` | 09.09.2026 | LOD-Hysterese hält nur eine Nachbarstufe |
 | `1a2f658` | 04.10.2026 | 3D-Häuser: Tiefenversatz je Gebäude gegen Z-Fighting |
+| 0.9.886 | 30.12.2026 | Himmel: `u_horizon` berücksichtigt den Kartenrand (`centerOffset.y`); Sky-Shader setzt unterhalb der Horizontlinie `u_horizon_color` (vorher undefiniert → schwarzes Band) |
+| 0.9.886 | 30.12.2026 | 3D-Häuser: Höhe sinkt weich auf null, bevor die Kachel am äußeren Rand wegfällt (`rz-patch extrusionfern`, `u_rz_fern`) |
+| 0.9.886 | 30.12.2026 | 3D-Häuser: Farbtopf, Fenster und Stockwerke im Shader (`rz-patch fassaden`, `u_rz_fas/licht/luft/m`), Mittelpunkt je Haus auch ohne Gelände, Kennzeichen für Häuser am Kachelrand |
 
 ## Aktualisieren
 

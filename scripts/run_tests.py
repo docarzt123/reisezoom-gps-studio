@@ -98,6 +98,29 @@ FARBE_GRAU = "\033[2m"
 FARBE_AUS = "\033[0m"
 
 ZEITLIMIT_S = int(os.environ.get("RZ_TEST_ZEITLIMIT_S", "1800"))   # je Testdatei
+HAENGER_S = int(os.environ.get("RZ_TEST_HAENGER_S", "720"))   # ab dann Diagnose schreiben (der längste Test braucht ~6 min)
+
+
+def haenger_diagnose(name: str) -> None:
+    """31.12.2026 — ein Test hängt: festhalten, woran (Speicher, größte Prozesse, Stapel der Test-Browser), solange er
+    noch hängt. Nur lesen, nichts beenden; Datei im Temp-Ordner, der Pfad steht im Protokoll. Nur macOS."""
+    if sys.platform != "darwin":
+        return
+    def lies(*cmd, zeit=30):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=zeit).stdout
+        except Exception as e:  # noqa: BLE001
+            return f"({cmd[0]}: {e})\n"
+    ziel = Path(tempfile.gettempdir()) / f"haenger-{Path(name).stem}-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+    ps = lies("ps", "-Ao", "pid,ppid,pcpu,rss,etime,command", "-m")
+    teile = [name, lies("uptime"), lies("sysctl", "vm.swapusage"), lies("vm_stat"), "\n".join(z[:180] for z in ps.splitlines()[:25])]
+    for z in [z for z in ps.splitlines() if "ms-playwright" in z][:6]:
+        teile.append("== " + z[:200] + "\n" + lies("sample", z.split()[0], "2", "-mayDie"))
+    try:
+        ziel.write_text("\n\n".join(teile), encoding="utf-8")
+        print(f"  ⏱ {name} hängt seit {HAENGER_S // 60} min — Diagnose: {ziel}", flush=True)
+    except OSError:
+        pass
 #: Vorlage für die Einstellungs-Kopie je Test (16.10.2026): was die Tests ohne Kopie benutzt hätten — der App-Ordner
 #: ohne gebaute App ist das Repo (app.py: APP_SUPPORT = ROOT), mit RZ_APP_ORDNER dieser Ordner
 EINSTELLUNGEN_VORLAGE = (Path(os.environ["RZ_APP_ORDNER"].strip()).expanduser() if (os.environ.get("RZ_APP_ORDNER") or "").strip()
@@ -323,6 +346,9 @@ def main() -> int:
                 shutil.copy2(EINSTELLUNGEN_VORLAGE, einst)
         except OSError:
             pass
+        uhr = threading.Timer(HAENGER_S, haenger_diagnose, args=(d.name,))
+        uhr.daemon = True
+        uhr.start()
         try:
             # 23.10.2026 — über scripts/test_tempo_start.py: feste Wartezeiten der Browser-Tests × RZ_TEST_TEMPO (Fremdlast)
             r = subprocess.run([sys.executable, str(REPO / "scripts" / "test_tempo_start.py"), str(d)], cwd=str(REPO),
@@ -336,6 +362,7 @@ def main() -> int:
             r = subprocess.CompletedProcess(e.cmd, 124, _txt(e.stdout) + f"\n⏱ Zeitlimit {ZEITLIMIT_S // 60} min überschritten — abgebrochen\n",
                                             _txt(e.stderr))
         finally:
+            uhr.cancel()
             shutil.rmtree(einst_ordner, ignore_errors=True)   # eigener Temp-Ordner dieses Laufs
         return d, r, time.time() - t0
 

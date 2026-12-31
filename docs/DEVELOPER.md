@@ -4973,6 +4973,12 @@ dem Track“ am Keyframe setzt den Versatz zurück. Ohne ausgewählten Keyframe 
 Auswahl (`syncScrubberSelection`), Abspielen, Snapshot, Editor aus. Prüfstand `window.__rzAnsichtHinweis()`, Test
 `tests/test_ansicht_geaendert.py`.
 
+**Stufenloses Ende (30.12.2026).** `setRanges([[von, bis]])` nimmt für `bis` auch Bruchteile (12.4 = 40 % des Wegs von
+Punkt 12 zu 13). Die ganzen Segmente kommen aus dem Eckenpuffer, das angefangene aus einem eigenen kleinen Puffer
+(`teilSegment` kürzt Lage, Höhe, Farbe und Zeit auf den Anteil). Im Animator setzt `_flugPunkt` das Ende auf
+`segJ + segT`, also genau unter den Laufpunkt; nur mit Nachglühen bleibt es beim nächsten ganzen Punkt, dort kürzt der
+Shader nach der Zeit. Test: `test_roehre_stufenlos.py`.
+
 ## Seitenleisten + rechte Detail-Spalte — `ui/js/seitenleisten.js` (06.10.2026)
 
 **Gotcha (06.10.2026):** `anwenden()` vergleicht den zuletzt GESETZTEN Spaltenwert (`b.__rzSpalten`), nie `b.style.gridTemplateColumns` — der Browser liest `minmax(0, 1fr)` als `minmax(0px, 1fr)` zurück. Mit dem alten Vergleich lief eine Dauerschleife (`karteNachziehen` → `resize` → `anwenden` → …, ~40/s): Karte vermaß sich dauernd, Tooltips (`resize` → weg) schlossen sofort, WebKit fror unter Last ein. `test_seitenleisten` prüft „keine resize-Schleife im Leerlauf“.
@@ -5252,6 +5258,23 @@ alle 2 s `fotos_ordner`); Klassen `.foto-lw-da|weg|haengt|anders`. Test `tests/t
   baut die Flugspur neu, wenn der Geist an/aus geht.
 - **Punktgröße nach Zoomsprung (14.10.2026):** `_flugPunkt` misst beim `setData` — also vor `jumpTo`. Ein `move`-Haken
   (`map.__rzFlugZoomHaken`) misst neu, wenn sich der Zoom um > 0,15 geändert hat (`_flug.punktZoom`, `_flug.letztPos`).
+
+
+### Schilder an der Fluglinie (30.12.2026, `ui/js/rz-schild3d.js`)
+
+- Symbole sitzen in MapLibre immer auf dem Gelände. Schilder mit dem Feld `am_flug: true` zeichnet deshalb die eigene Ebene
+  `anim-signs-luft` (Foto-Pins am Fotostopp: `fs-pins-luft`) mit denselben Bildern, Größen und Blenden in Flughöhe:
+  Gelände + `_flugAglBei(luftF)` × Überhöhung, wie Linie und Laufpunkt. Sicht hinter Bergen: `rzSignSicht` mit dieser Höhe.
+- `am_flug` setzt, wer das Schild anlegt: Highlights (`_hlSchilderAbgleichen`, nur bei `_luftFlug()`), Fotos und Clips mit
+  Aufnahmezeit im Flug (`core/highlights.waehrend_der_tour`, Zeit-Anker 0 < f < 1). Ohne Feld = Boden. Von Hand verschoben → Feld weg.
+  Nicht am Schlüssel `auto` erkennen. Röhre ist kein Flug.
+- `map.__rzSignInLuft(i)` (gesetzt beim Anlegen der Ebene) nimmt diese Schilder in `rzSignApplyFrame` aus Filter und Deckkraft;
+  `window.__rzSignsLuft.neu()` nach jedem Umschalten von „Flug in der Luft“. Klicks: `treffer()`, weil
+  `queryRenderedFeatures` eigene Ebenen nicht kennt. Editor-Schild (HTML) bekommt den Versatz in `_animSignDomRand`.
+- „Höchster Punkt“: Flughöhe; Gipfelname nur bis `HL_GIPFEL_NAH_M`. Test `test_flug_schilder`.
+- IGC: `schnellvideo.js` schreibt `flug_3d` schon beim Anlegen ins Projekt (`_flugAuto` kommt erst Sekunden nach dem Öffnen, zu
+  spät für einen sofortigen Render); `core/cli.py` reicht die `.igc` im Original weiter, als GPX wäre der Flug nicht erkennbar.
+- Grenzen: nicht mit Mapbox; der Export der Highlights für fremde 3D-Programme (`core/szene.py`) rechnet weiter mit Bodenhöhe.
 
 ## Hochflug (14.10.2026, v0.9.792)
 
@@ -7797,7 +7820,7 @@ Größenprüfung beim ersten Bild, sonst `page.screenshot`). WebCodecs gemessen 
 - `schnellvideo.js` `tempoRegie(punkte)`: Bereiche ±`REGIE_BREITE` (0,025) um Höhepunkte, Bild-im-Bild- und
   Sofortbild-Fotos (`w.pip`, `w.regieFotos`), zusammengelegt, `faktor` `REGIE_FAKTOR` (0,55), `quelle: "regie"` →
   `tempo_eintraege` im Patch (gehört zu `ABLAUF`). Schalter `w.tempoRegie` / `letzte.tempo_regie` (Standard an).
-- **Gipfel-Shot** (`gipfelShot(regie, zNah, neigung, animS)`): 4 Kamerapunkte um `regie.hoechster` (±2·d, d = min(0,04; 2,5 s/animS)), Zoom zNah−1,1, Neigung 62°; nur mit Tempo-Regie und nicht am Rand (≤ 2 %/≥ 98 %).
+- **Gipfel-Shot** (`gipfelShot(regie, zNah, neigung, animS)`): 4 Kamerapunkte um `regie.hoechster` (±2·d, d = min(0,04; 2,5 s/animS)), Zoom zNah−1,1, Neigung 62°; nur mit Tempo-Regie, nicht beim ruhigen Flug (`fs.ruhe`; im Assistenten ist „Höchster Punkt“ dort `ruhig` voreingestellt) und nicht am Rand (≤ 2 %/≥ 98 %).
 - **Ortszeile:** `schnellvideo_fotos` gibt `ort` (Foto-Bestand, Spalte `ort`) je Foto mit; Sofortbild-Schild `text` = Ortsname (erster Teil), Bild-im-Bild-Container bekommt eine Textzeile darunter. Logbuch-Texte (`logbuchAnwenden`) überschreiben den Text.
 
 ### Einfache Ansicht (v0.9.782)
@@ -7910,6 +7933,54 @@ Abschnitt], abschnitte:[{art, von, bis}], km}`. Sie läuft durch dieselbe Reise 
   seiner `web.html` (gps-studio-web `scripts/build_engine.py`). `tests/test_web_schlank.py` lädt die Seite ohne sie (MapLibre,
   Animator, Laufpunkt, Abspielen). **Neue Dateien, die nur die App braucht, ebenso markieren** — nie etwas aus `ui/js/`, MapLibre
   oder den Animator (der Test prüft das).
+- **AWS-Höhenkacheln ausbessern (28.12.2026):** `core/hoehenreparatur.py` füllt Gräben und Löcher und verschleift Stufen
+  (Vorlage: HoehenReparatur.swift der iOS-App). Nur AWS, ab Zoom 11: als Ersatz, wo Mapterhorn 404 liefert (Island, Patagonien ab z14),
+  im klassischen Render und in `_terrarium_raw` (Kamerahöhen, Schnee). **Nie auf Mapterhorn anwenden** — dort sind die Treffer echte
+  Schluchten (Masca, Dolomiten, Chamonix gemessen). Anders als iOS: Gräben bis zum Kachelrand, Steilküsten (eine Seite ≤ 0 m)
+  bleiben, ganz leere Kacheln (Pyrenäen z14/8191/6039) kommen aus der Elternkachel. Cache-Schlüssel `AWS_KEY_SUFFIX`; `terrain-aws-roh`
+  (Meerestiefen) bleibt unverändert. Test `test_hoehenreparatur.py`.
+- **Flugstil „Dicht hinterher“ (`verfolger`, CLI `chaser`, 30.12.2026):** `FLUGSTILE.verfolger.nah` = Vorgaben der drei Regler
+  (`abstand` Faktor 0,5–3 · `blick` Grad unter der Waagerechten, Neigung = 90 − blick · `punkt` Höhe im Bild in %), `nahVon(w)`
+  klemmt. `kamerafahrt` markiert die Zoom-Keyframes der Fahrt mit `nah` (Zoomstufen gegenüber dem Abstand); `__rzSchnellKamera`
+  mit `abstand_f` macht daraus feste `value_absolute`: `_abstandMeter` = max(600 m, 2,2 s Fahrt) × Faktor, `_abstandZoom` aus
+  Bildwinkel, Breitengrad und Bezugsbreite (unabhängig von der Fenstergröße). Blickrichtung `_kursKeyframes` `modus: "voraus"`:
+  Fenster ~5 s Fahrt, 0,75 s voraus, Gauß σ 1…7 s, bis ≤ `dreh_max` (10°/s); der Rest wird vorwärts und rückwärts gedeckelt und
+  gemittelt. Test `test_dicht_hinterher.py`.
+  Gelände: über 70° Neigung nimmt `sichtausweichen.js` die Leiter `STUFEN_FLACH` (etwas steiler → bis halber Abstand, `dz` negativ
+  → weiter aufrichten bis 55°), nur der Laufpunkt muss frei sein, jede Anhebung 1 s gehalten, höchstens 8°/s. Für alle Stile gilt:
+  die Kamera bleibt `KAM_UEBER_M` = 40 m über dem Boden unter ihr; ist der Punkt gar nicht zu befreien, zählt nur das (`gehoben`).
+- **Höhe des Laufpunkts im Bild (`camera_punkt_y`, 50–75 %, 30.12.2026):** `_kamPadding(interp, zoom)` in module.js ist die EINE
+  Stelle für den Kartenrand (Scrubben, Probelauf, Video): Bildlage der Keyframes (Zoom 4…8 auslaufend) + Punkthöhe ×
+  `interp.folge` (`_folgeAnteil`: 1 = Mitte folgt, 0 = feste Mitte). Der Rand ist eine Objektivverschiebung, die Kamera bleibt
+  stehen — ein Kamera-Export (Position/Winkel) enthält ihn deshalb nicht. `_paddingFreiEinpassen(map)`: MapLibre zählt einen
+  stehen gebliebenen Rand in `cameraForBounds` mit, das verfälschte den Einpass-Zoom.
+- **Himmel (`himmel_an`, 30.12.2026):** `_himmel()` liefert `sky-color`/`horizon-color` als Zoom-Ausdruck (unter z7 durchsichtig,
+  ab z9 deckend → Sternenhimmel hinter der Weltkugel), dunkle Karten eigene Farben; gesetzt in `_applyFerne()` auch ohne Dunst
+  oder Gelände. Transparenter Export unverändert (`_applyFerne` steigt vorher aus). Braucht zwei Patches in `maplibre-gl.js`
+  (NOTICE.md): Horizontlinie mit Kartenrand, Farbe unterhalb der Horizontlinie.
+- **3D-Häuser im flachen Blick (30.12.2026):** `calculateTileZoom` der Häuser-Quelle erzwingt z14,5 nur bis zum 10-Fachen des
+  Kameraabstands (`HAEUSER_FERN`), dahinter ≤ z12 = keine Häuser. Ehrwald, Neigung 79°: 305 statt 5300 Kacheln.
+  Am Rand sinken die Häuser vorher weich auf null (Shader-Patch `extrusionfern`: Tiefe / Kameraabstand 6 → 8,4,
+  `window.__rzHaeuserFern`), damit keine Kachel aufploppt. **Kartenstile mit eigener Häuser-Ebene** (OFM Liberty): deren Ebene
+  bleibt aus, `rz-gebaeude-3d` zeichnet an ihrer Stelle und in ihrer Farbe — sonst greift die Kachelwahl nicht und hinten
+  springen ganze Blöcke. Raster unter z12 (Natural Earth) zählen nicht als Luftbild für Dachfarben. Mapbox unverändert.
+- **Farben und Fassaden (`gebaeude_art`: fassade · farbig · einfarbig, 30.12.2026):** `_gebaeudeAnwenden` setzt `map.__rzHausModus`
+  (0/1/2), `__rzHausLuft` (Luftbild: Farbe vom Dach), `__rzHausNacht` (Kartenhintergrund dunkel). Farbe aus dem Kachelfeld `colour`;
+  ohne Angabe steht `rgb(0,0,8)` als Zeichen, der Shader wählt dann einen Ton je Viertel und Haus aus dem Mittelpunkt des Hauses
+  (`a_centroid` — kachelweise zusammengefasste Häuser haben keine eigene Kennung). Fenster: Fragment-Shader aus Wandlänge
+  (`a_normal_ed.w`) und Höhe über Grund, in der Ferne weich zum Mittelwert (`fwidth`) gegen Flimmern. Häuser über den Kachelrand
+  tragen Bit 0 in der z-Normale: fester Ton in beiden Kacheln, jede zeichnet nur ihren Teil. Gilt nur für `rz-gebaeude-3d`.
+- **Röhre dicht an der Kamera (30.12.2026):** `rz-line3d.js` schneidet Segmente bei `wNah` ab (w ≤ 0 oder zu nah → Breite unendlich).
+- **Ruhiger Flug / Flugstil „Albatros“ (28.12.2026):** `ui/js/ruhebahn.js` (`window.rzRuheBahn`) rechnet die Kameramitte als
+  Linie kleinster Beschleunigung über die **Videozeit** (Anker-Achse, 8 Stützstellen/s, höchstens 1600), unter der Bedingung,
+  dass der Laufpunkt in der freien Zone bleibt (ADMM, fünfbandige Matrix per LDLᵀ, ~10 ms). `zone(W,H,fov,neigung,h,dh)` rechnet
+  den Bildanteil `anteil(ruhe) = 0.06 + 0.18·ruhe` (Voreinstellung 70 % → 0,19) in Welt-Bildpunkte um — auch für 20° und 41° steileren Blick (Sicht-Ausweichen; beim ruhigen Flug `STUFEN_RUHIG` bis 41°, Rampe 5 s) und
+  den Höhenunterschied Punkt ↔ Mitte. Sprünge zwischen Etappen werden als getrennte Stücke gelöst. In module.js: `_ruheRechnen`
+  (Merker), `_ruheBereit` (zweiter Durchgang mit Geländehöhen aus `dem_hoehen`; vor Sicht-Ausweichen und Kamerapfad abwarten),
+  `_folgePunkt(frac, anker)` — der Anker ist nötig, weil die Bahn im Halt weiterläuft. Einstellung `camera_follow_ruhe` (0 = aus … 100);
+  Trägheit/`glatt` gelten dann nicht. Richtung: `_kursKeyframes` `modus: "ruhig"` → `richtung()` (Toleranz 15+45·ruhe°, Solllinie mit
+  Gauß σ 2,5 s vorgerundet). Fotostopp (`_haltKeyframes`): keine Mitte-Keyframes, Heranzoomen × (1 − ruhe). Prüfstand
+  `__rzRuheProbe(anker)`, `__rzRuheStand()`; Test `test_ruhiger_flug.py`.
 - **Flugstile der Kamerafahrt (14.10.2026):** `ui/js/schnellvideo.js FLUGSTILE` (begleiter = bisher, tiefflieger,
   schwalbe, kranschwenk, thermik, reiseflughoehe, pusteblume, falke, orbit): `dz` Zoom gegenüber dem Begleiter, `p`
   Neigung, `glatt` Faktor auf `camera_follow_glatt_m`, `kurs` = Optionen für `__rzSchnellKamera` → module.js
@@ -10201,3 +10272,61 @@ Neuzeichnen direkt auf dem Zieltag. Gilt für Tourseite und GPX-Inspektor (gemei
 - Köpfe der Röhre behalten `neigung` längs und kippen quer dazu. `rz-punkt3d` (`_kippung`) legt flache Bilder an den Hang; vom
   Betrachter weg nur so weit, dass sie mindestens 3/4 so breit wirken wie waagrecht. In der Luft läuft beides weich aus (`bodennah`).
 - Prüfstand: `_hang`, `_hebenM`. Test: `test_laufpunkt_hang` (nachgestelltes Gelände, ohne Netz).
+
+## Spur des Laufpunkts — `ui/js/rz-spur.js` (28.12.2026)
+
+Dritte Darstellung neben flach und 3D-Röhre (`linie_3d: "spur"`, dazu `spur_art`: `auto` oder ein Mustername aus `SPUR_ARTEN`).
+Läuft über dieselbe Schiene wie die Röhre: `_roehre()` liefert `{ spur: true, hebFaktor: 0, … }`, `_flugAnwendenKern` hängt statt
+`rz-line3d` die Ebene `rzSpur.create("flug-3d", …)` ein (unter die Laufpunkt-Ebenen), Wachstum über `_flugBereich`/`_flugPunkt`,
+Farben über `_flugSegFarben`, Nachglühen über `_glutDaten`/`_glutZeiten`. „Flug in der Luft“ geht vor (`_spurAn`).
+
+- **Geometrie:** Band quer zur Strecke in Weltkoordinaten (nicht in Bildpunkten): Abdrücke liegen dadurch perspektivisch
+  richtig auf dem Boden. Mittellinie über ± 0,13 Modelllängen gemittelt (Integral der Lage, O(1) je Punkt), Quergefälle aus zwei
+  Höhenabfragen, Tiefe um bis zu 120 m angehoben verglichen (wie `u_tiefeHebM` der Röhre).
+- **Maße** sind Modelllängen (`_spurLaenge()` = 58 px × Laufpunkt-Größe × `_dotZoomFaktor`). `MUSTER` je Bauform: `lin`
+  `[Mitte, halbe Spurweite, halbe Dicke, Profil]`, `druck`/`stock` `[Art, halbe Länge, seitlicher Abstand, Abstand]`; `GRUND` =
+  Muster je Grundform. Neue Bauform ohne Eintrag erbt das der Grundform.
+- **Zoomen ohne Sprung:** Stufe `k` = Zweierpotenz der Modelllänge, `t` = Lage dazwischen. Abdrücke sitzen auf Vielfachen des
+  Abstands, mit `t` blendet der Satz genau dazwischen ein; zusammen ergeben sie die Vielfachen der nächsten Stufe. Deshalb müssen
+  alle Abstände in `MUSTER` Zweierpotenzen sein (Test), ebenso die Profilteilung. Auch die Glättung mischt zwei Stufen.
+- **Ende:** `setRanges` nimmt Bruchteile von Punktindizes; die Spur endet genau unter dem Laufpunkt.
+- **Wechsel unterwegs:** `_spurAbschnitte()` fragt bei Etappe, Reiseroute und Logbuch je Punkt; jeder Lauf gleicher Art ist ein
+  eigener `drawElements`-Aufruf.
+- **Verblassen** (`spur_weg_sek`, `spur_rest`: `linie`/`wechsel`/`nichts`): `_spurWeg()` → `track.weg`, Shader `u_weg`; Alter =
+  Videosekunde − Passage (`_glutZeiten`, wie Nachglühen), läuft also auch am Halt weiter. Die Linie darunter zeichnet derselbe
+  Shader in der Breite der flachen Linie; bei `linie` sind die Abdrücke zur Hälfte nach Weiß gemischt. Standbild: aus. Test
+  `test_spur_verblassen`.
+- **Höhen nachziehen** (synchron in `rz-spur.js` und `rz-line3d.js`): Jede neue Geländekachel macht die Höhen ungültig. Ist die
+  Quelle geladen, wird nach 200 ms neu gebaut. Hängt eine einzelne Kachel, meldet MapLibre die Quelle nie als geladen; dann wird
+  nach 800 ms vorläufig mit den vorhandenen Höhen gebaut und noch einmal genau, sobald alles da ist. Test
+  `test_line3d_hoehen_nachladen`.
+- Mapbox und mehrere Touren hintereinander: flache Linie wie bei der Röhre. Prüfstand `window.__rzSpurlinie()`, Test `test_spur`.
+
+## Bauformen und Gruppen der Laufpunkte (28.12.2026)
+
+`MODELL_FORMEN` im Animator (Tabelle je Grundform, Feld `anim-dot-modell-<art>`, gespeichert als `marker_dot_modell_<art>`) muss
+gleich `VARIANTEN` in `rz-modelle.js` sein; `FZ_GRUPPEN` ordnet jede Grundform genau einem Bereich zu (beides prüft
+`test_laufpunkt_bauformen`). Die Auswahl ist EIN Baustein für Track- und Etappen-Editor: `_fzWahlHtml(opt)` / `_fzWahlVerdrahten`,
+Reiter `FZ_REITER`, Seiten `[data-seite]`, Bauformen `.fz-arten` direkt darunter; `FZ_SONDER` = eigene Kachel für eine Bauform
+(Weihnachtsmann, gespeichert weiter als `wanderer` + `wanderer_weihnachtsmann`).
+
+`FZ_UNTER` (28.12.2026) = eigene Form, die in 3D Bauform einer anderen ist (`mountainbike` → `rad`): keine eigene 3D-Kachel; Projekte
+und Etappen mit `mountainbike` gelten weiter, eine andere Bauform macht daraus `rad`. In 2D bleibt das eigene Symbol.
+
+**Figuren** (`rz-modelle.js`): Gehende stehen über `schreiten()` (weiche Hüfte, Füße als Ziel); Beine mit Ziel nehmen `knick`
+(Knierichtung) und `hoch` (Zehen nach oben, im Liegen). `segelbogen()` zeichnet Kite und Wing. Test `test_laufpunkt_unterformen`.
+
+**Große Vorschau** unter der Auswahl: `ui/js/rz-modellbuehne.js` (`rzModellBuehne.zeigen(kasten, fn)`), eine einzige WebGL-Fläche,
+die in den sichtbaren Kasten `.fz-buehne[data-buehne-modell]` umzieht; ~30 Bilder/s, still, wenn außer Sicht oder solange die
+Vorschau spielt (`_previewRaf`). Netze aus `rzModelle.mesh`, beim Wechsel `rzModelle.vergessen(art)`. Flache Formen: CSS
+(`[data-buehne-form]`). Test `test_laufpunkt_buehne`.
+
+**Tour-Map:** `_fzAmZiel()` setzt Fahrzeuge ans Ende (`dotSetzen` nimmt den letzten Punkt), der Zielpunkt entfällt, bei
+`_istRundtour()` auch der Startpunkt; `_tmZielInsBild()` zoomt heraus, bis das Fahrzeug Rand hat. Test `test_tourmap_ziel`.
+**Ortssuche auf Karten:** `attachOrtSuche(el, { getMap, getLib, onOrt })` in `util.js`, bisher im Geotagger (`route_geocode`). Übersetzungen: `animator.dot.<art>_form`, `animator.dot.<art>_<bauform>`, `animator.dot.gruppe_<name>`.
+
+Unter reinen Abdrücken (Schuhe, Hufe, Pfoten) zeichnet der Shader einen zarten, durchgehenden Pfad (`pfad`), damit der
+Wegverlauf aus der Ferne lesbar bleibt. Tempo bei 50 000 Punkten: 16 ms je Bild (wie die Röhre). Der Video-Assistent kennt
+die Spur als dritte Darstellung (`w.ls.spur`, `r3Stand().spur`). „Zeig mir“ (`fragen.js`, `sucheLabel`) findet auch Titel
+der Bauformen (`[data-form-titel]`) und hebt dann den ganzen Kasten hervor. „Als Tour-Map öffnen“ nimmt die Darstellung der
+Linie nicht mit (gilt auch für die Röhre).

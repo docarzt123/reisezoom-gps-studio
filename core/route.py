@@ -1012,7 +1012,7 @@ def map_match(
 # 13.10.2026 (Marc: „neue Verkehrsarten wie Wohnmobil, Fähre und Gleitschirm“) — eine Art je Symbol (ui/img/bewegung/).
 # Motorrad stand vorher nicht in der Liste und wurde in der Reiseroute still zum Auto.
 ARTEN_STRASSE = {"auto": "driving", "motorrad": "driving", "wohnmobil": "driving", "expeditionsmobil": "driving", "bus": "driving",
-                 "rad": "cycling", "mountainbike": "cycling",
+                 "rad": "cycling", "mountainbike": "cycling", "skates": "cycling",
                  "wanderer": "walking", "laeufer": "walking", "rollstuhl": "walking", "reiter": "walking"}   # 23.12.2026 + Rollstuhl, Expeditionsmobil
 ARTEN_GERADE = ("flugzeug", "hubschrauber", "drohne", "gleitschirm", "heissluftballon",   # 10.11.2026 + Drohne
                 "boot", "segelboot", "faehre", "kajak", "sup", "zug", "ski", "schlitten")

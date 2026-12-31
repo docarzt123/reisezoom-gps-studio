@@ -144,12 +144,22 @@
     orbit:          { dz: -2.6, p: 0,  glatt: 2,   kurs: { modus: "kreisen", grad_s: 3 } },
     // 14.10.2026 (Marc: „so eine Art Orbit, was langsam immer um den Trackpunkt kreist“) — nah und schräg, eine Runde ≈ 20 s
     karussell:      { dz: 0.2,  p: 52, glatt: 1.2, kurs: { modus: "kreisen", grad_s: 18 } },
+    // 28.12.2026 (Marc: „ein neuer Kameramodus, der wirklich nur grob mitfliegt … damit die Kamera super ruhig fliegt“) —
+    // die Kamera gleitet, der Laufpunkt wandert durchs Bild (ui/js/ruhebahn.js). `ruhe` = Vorgabe des Reglers 0…1; mit
+    // mehr Ruhe fliegt sie auch etwas höher (dzRuhe je Einheit)
+    albatros:       { dz: 0.15, dzRuhe: -0.8, p: 45, glatt: 1.5, ruhe: 0.7, kurs: { modus: "ruhig", tol_grad: 0.3, max_s: 2 } },
+    // 30.12.2026 (Marc: „schöner Himmel … den Winkel der Kamera einstellen … etwas tiefer, oben bis 60 % frei“) — flach und
+    // dicht hinter dem Punkt. `nah` = Vorgaben der drei Regler: Abstand (Faktor auf den passenden Abstand, module.js
+    // _abstandMeter), Blick (Grad unter der Waagerechten), Punkt (Höhe im Bild in %). p folgt aus dem Blick.
+    verfolger:      { dz: 1.5,  p: 79, glatt: 3.4, nah: { abstand: 1, blick: 11, punkt: 60 }, kurs: { modus: "voraus", dreh_max: 10, tol_grad: 0.3, max_s: 1 } },
   };
   const FLUGSTIL_NAMEN = Object.keys(FLUGSTILE);
   // 01.11.2026 (Marc: „zu viele Kamerapositionen … nur ein Video dazu“; Web-Version: klar verschieden sind nur wenige) —
   // der Assistent zeigt vier, jeder mit Stichpunkten. Die übrigen kennt weiter die Kommandozeile (`--camera …`).
-  const VA_FLUGSTILE = ["begleiter", "falke", "orbit", "karussell"];
+  const VA_FLUGSTILE = ["begleiter", "verfolger", "albatros", "falke", "orbit", "karussell"];
   const VA_FLUG_PUNKTE = {
+    verfolger: ["Flach und dicht hinter dir", "Blick nach vorn bis zum Horizont, mit Himmel", "Dreht langsam und schon vor der Kurve", "Für Berge, Städte und Küsten"],
+    albatros: ["Gleitet ganz ruhig, fliegt nur grob mit", "Dein Punkt wandert durchs Bild, bleibt aber immer drin", "Kehren und Kurven schütteln die Kamera nicht", "Für kurvige Touren und Städte"],
     begleiter: ["Fliegt hinter dir her", "Schräger Blick nach vorn", "Folgt weich jeder Kurve", "Passt zu jeder Tour"],
     falke: ["Hoch über der Strecke", "Fast senkrecht von oben", "Kreist langsam (eine Runde ≈ 1 min)", "Zeigt Gelände und Kurven"],
     orbit: ["Sehr hoch, senkrecht von oben", "Viel Umgebung im Bild", "Dreht sich ganz langsam (≈ 2 min je Runde)", "Für lange Strecken und Reisen"],
@@ -166,11 +176,25 @@
     falke: ["Falke", "Hoch von oben, kreist langsam"],
     orbit: ["Orbit", "Senkrecht aus großer Höhe, langsame Umkreisung"],
     karussell: ["Karussell", "Kreist nah und langsam um deinen Punkt"],
+    verfolger: ["Dicht hinterher", "Flach hinter dir, mit Himmel und Horizont"],
+    albatros: ["Albatros", "Gleitet ganz ruhig, dein Punkt wandert durchs Bild"],
   };
   const flugstil = (w) => FLUGSTILE[(w && (w.flugFahrt || w.flug)) || "begleiter"] || FLUGSTILE.begleiter;   // flugFahrt: Assistent, Begleiter + Hoch = Reiseflughöhe
+  /** 28.12.2026 — Ruhe 0…1 des Flugstils „Albatros“ (Regler „Nah dran … Ganz ruhig“), sonst 0. */
+  const ruheVon = (w) => { const f = flugstil(w); return f.ruhe == null ? 0 : (w && isFinite(+w.ruhe) && w.ruhe != null) ? Math.max(0.05, Math.min(1, +w.ruhe)) : f.ruhe; };
+  /** 30.12.2026 — Regler des Flugstils „Dicht hinterher“ {abstand, blick, punkt}, bei allen anderen null. */
+  const NAH_GRENZEN = { abstand: [0.5, 3], blick: [5, 45], punkt: [50, 75] };
+  const nahVon = (w) => {
+    const V = flugstil(w).nah; if (!V) return null;
+    const n = (w && w.nah) || {}, o = {};
+    for (const k of Object.keys(NAH_GRENZEN)) { const [a, b] = NAH_GRENZEN[k]; o[k] = (n[k] != null && isFinite(+n[k])) ? Math.max(a, Math.min(b, +n[k])) : V[k]; }
+    return o;
+  };
   /** Optionen für die Blickrichtung (window.__rzSchnellKamera) aus dem gewählten Flugstil. */
   const kursOpts = (w) => {
     const o = Object.assign({}, flugstil(w).kurs);
+    if (o.modus === "ruhig") o.ruhe = ruheVon(w);
+    const nah = nahVon(w); if (nah) o.abstand_f = nah.abstand;
     // 14.10.2026 — Momente „umkreisen“ (Assistent): eine volle Runde um die Stelle, Bereich wie momentShots (±2d der Strecke)
     const mo = (w && w.kamOpt && Array.isArray(w.kamOpt.momente)) ? w.kamOpt.momente.filter(m => m && m.bewegung === "umkreisen" && isFinite(+m.bei)) : [];
     if (mo.length && o.modus !== "kreisen" && o.modus !== "fest") {
@@ -179,6 +203,31 @@
     }
     return o;
   };
+  /** 28.12.2026 — Regler „Wie ruhig?“ des Flugstils „Albatros“ (Assistent und Schnell-Video), nur bei diesem Stil sichtbar. */
+  const ruheFeld = (w) => `<div class="va-ruhe" data-ruhe-feld${flugstil(w).ruhe == null ? " hidden" : ""}>
+      <div class="va-feld-kopf"><span>${esc(T("va.ruhe", "Wie ruhig?"))}</span></div>
+      <input type="range" class="va-regler" data-ruhe min="0.1" max="1" step="0.05" value="${w.ruhe || FLUGSTILE.albatros.ruhe}" aria-label="${esc(T("va.ruhe", "Wie ruhig?"))}">
+      <div class="va-regler-enden"><span>${esc(T("va.ruhe_nah", "Nah dran"))}</span><span>${esc(T("va.ruhe_ganz", "Ganz ruhig"))}</span></div></div>`;
+  const ruheZeigen = (box, w) => { const f = box && box.querySelector("[data-ruhe-feld]"); if (!f) return;
+    f.hidden = flugstil({ flug: w.flug }).ruhe == null; const r = f.querySelector("[data-ruhe]"); if (r && w.ruhe) r.value = w.ruhe; };
+  /** 30.12.2026 — die drei Regler von „Dicht hinterher“ (Assistent, Schnell-Video, „Fahrt neu erzeugen“). Der Abstand ist
+   *  logarithmisch: halber und doppelter Weg gleich weit von der Mitte. */
+  const nahFeld = (w) => {
+    const n = nahVon(w) || FLUGSTILE.verfolger.nah;
+    const r = (k, titel, min, max, step, wert, l, re) => `<div class="va-feld-kopf"><span>${esc(titel)}</span></div>
+      <input type="range" class="va-regler" data-nah="${k}" min="${min}" max="${max}" step="${step}" value="${wert}" aria-label="${esc(titel)}">
+      <div class="va-regler-enden"><span>${esc(l)}</span><span>${esc(re)}</span></div>`;
+    return `<div class="va-ruhe va-nah" data-nah-feld${flugstil(w).nah ? "" : " hidden"}>`
+      + r("abstand", T("va.nah_abstand", "Abstand der Kamera"), Math.log2(NAH_GRENZEN.abstand[0]), 1.6, 0.05, Math.log2(n.abstand).toFixed(2), T("va.nah_dicht", "Dicht dran"), T("va.nah_weit", "Weiter weg"))
+      + r("blick", T("va.nah_blick", "Blickwinkel"), 5, 45, 1, n.blick, T("va.nah_flach", "Flach, viel Himmel"), T("va.nah_steil", "Steil von oben"))
+      + r("punkt", T("va.nah_punkt", "Höhe des Punkts im Bild"), 50, 75, 1, n.punkt, T("va.nah_mitte", "Bildmitte"), T("va.nah_unten", "Weiter unten"))
+      + `</div>`;
+  };
+  const nahZeigen = (box, w) => { const f = box && box.querySelector("[data-nah-feld]"); if (!f) return;
+    const n = nahVon({ flug: w.flug, nah: w.nah }); f.hidden = !n; if (!n) return;
+    f.querySelectorAll("[data-nah]").forEach(r => { r.value = r.dataset.nah === "abstand" ? Math.log2(n.abstand) : n[r.dataset.nah]; }); };
+  /** Reglerwert → Einstellung (Abstand: logarithmisch). */
+  const nahSetzen = (w, r) => { w.nah = Object.assign({}, w.nah || {}, { [r.dataset.nah]: r.dataset.nah === "abstand" ? Math.round(Math.pow(2, +r.value) * 100) / 100 : +r.value }); };
   const FOTO_ARTEN = ["gross", "sofortbild", "pip"];
   /** Kartenstil des Looks einer Vorlage (Q2 a). */
   function vorlageStil(n) {
@@ -274,8 +323,12 @@
     // näher und 45° statt 55°: steiler von oben, kaum Horizont. Getestet: +1 Stufe war im steilen Gelände zu nah.
     const leb = (opt && isFinite(+opt.lebendig)) ? Math.max(0, Math.min(1, +opt.lebendig)) : 0.5;
     const fs = FLUGSTILE[(opt && opt.flug) || "begleiter"] || FLUGSTILE.begleiter;   // 14.10.2026 — Flugstil
-    const zNah = Math.max(0.4, Math.max(1.5, Math.min(5, Math.log2(Math.max(0.5, diagonaleKm(bbox)) / 2) + 0.5)) + (leb - 0.5) * 1.2 + fs.dz);
-    const NEIGUNG = Math.max(0, Math.min(70, Math.round(fs.p + (leb - 0.5) * 24)));
+    const zNah = Math.max(0.4, Math.max(1.5, Math.min(5, Math.log2(Math.max(0.5, diagonaleKm(bbox)) / 2) + 0.5)) + (leb - 0.5) * 1.2 + fs.dz
+      + (fs.dzRuhe ? fs.dzRuhe * ((opt && opt.ruhe > 0) ? Math.min(1, +opt.ruhe) : fs.ruhe) : 0));
+    // 30.12.2026 — „Dicht hinterher“: Neigung aus dem Blickwinkel; die Zoomwerte der Fahrt gelten gegenüber dem Kameraabstand
+    // (`nah`), der Animator rechnet sie nach dem Öffnen um (module.js __rzSchnellKamera). value_offset ist nur der Ersatzwert.
+    const nah = nahVon({ flug: (opt && opt.flug) || "begleiter", nah: opt && opt.nah });
+    const NEIGUNG = nah ? Math.round(90 - nah.blick) : Math.max(0, Math.min(70, Math.round(fs.p + (leb - 0.5) * 24)));
     // 23.10.2026 (Marc: „bessere Kartendarstellungen") — Schlussbild als Kulisse: flacher und aus der Richtung, aus der die
     // Strecke am besten zu sehen ist (Backend core/sichtkurs.py; ohne Höhen wie bisher 25° nach Norden)
     const kul = opt && isFinite(+opt.sichtkurs) && isFinite(+opt.kulisse_neigung);
@@ -304,7 +357,8 @@
       { a: 1, c: null, z: zNah, p: NEIGUNG, b: 0, e: "linear" },                         // Ziel
       // 05.10.2026 (Auto-Regie §8.4 „Gipfel-Shot") — am höchsten Punkt kurz aufziehen und zum Horizont neigen:
       // Panorama statt Draufsicht, dann zurück in die Verfolgung (die Tempo-Regie verweilt dort)
-      ...((opt && Array.isArray(opt.momente)) ? momentShots(opt.momente, zNah, NEIGUNG, animS) : gipfelShot(regie, zNah, NEIGUNG, animS)),
+      ...((opt && Array.isArray(opt.momente)) ? momentShots(opt.momente, zNah, NEIGUNG, animS)
+        : (fs.ruhe || nah) ? [] : gipfelShot(regie, zNah, NEIGUNG, animS)),   // ruhiger Flug: kein Aufziehen am höchsten Punkt (Marc 28.12.2026)
       // Schluss 0 s: keine Rückfahrt in die Gesamtsicht, das Video endet am Ziel
       ...(hold > 0.05 ? schlussPunkte(schlussArt, intro + animS, hold, { mitteEnde, endP, endB, zNah, NEIGUNG, endKurs: +(opt && opt.end_kurs) || 0 }) : []),
     ];
@@ -313,7 +367,7 @@
       const a = Math.round((k.a != null ? k.a : anker(k.s)) * 1e6) / 1e6;
       ev.push({ kind: "pitch", anchor: a, value: k.p, easing: k.e });
       if (k.b != null) ev.push({ kind: "bearing", anchor: a, value: k.b, easing: k.e });   // null = Richtung läuft weiter
-      ev.push(k.za != null ? { kind: "zoom", anchor: a, value_absolute: k.za, value_offset: 0, easing: k.e } : { kind: "zoom", anchor: a, value_offset: k.z, easing: k.e });
+      ev.push((nah && k.c === null && k.za == null) ? { kind: "zoom", anchor: a, value_offset: k.z, nah: Math.round((k.z - zNah) * 1e3) / 1e3, easing: k.e } : k.za != null ? { kind: "zoom", anchor: a, value_absolute: k.za, value_offset: 0, easing: k.e } : { kind: "zoom", anchor: a, value_offset: k.z, easing: k.e });
       ev.push({ kind: "center", anchor: a, value: k.c ? k.c.slice() : null, easing: k.e });
     }
     return ev.sort((x, y) => x.anchor - y.anchor);
@@ -672,11 +726,11 @@
       intro_s: introS(w), hold_s: holdS(w), duration_s: animS,
       keyframes_enabled: true,
       kamera_vorgabe: "fahrt",   // 07.10.2026 (Klicktest) — Kamera-Pille zeigt „Kamerafahrt“, nicht ein altes „Start → Ziel“
-      timeline_events: kamerafahrt(v.bbox, animS, w.tempoRegie ? v.regie : null, Object.assign({}, w.kamOpt || {}, { flug: w.flugFahrt || w.flug || "begleiter", intro_s: introS(w), hold_s: holdS(w), intro_flug: w.introFlug || (w.erdkugel ? "erdkugel" : "ueberblick"), schluss_flug: w.schlussFlug || "gesamtsicht",
+      timeline_events: kamerafahrt(v.bbox, animS, w.tempoRegie ? v.regie : null, Object.assign({}, w.kamOpt || {}, { flug: w.flugFahrt || w.flug || "begleiter", ruhe: ruheVon(w), nah: w.nah, intro_s: introS(w), hold_s: holdS(w), intro_flug: w.introFlug || (w.erdkugel ? "erdkugel" : "ueberblick"), schluss_flug: w.schlussFlug || "gesamtsicht",
         end_kurs: w.schlussFlug === "kreisen" ? endKurs() : 0, sichtkurs: v.sichtkurs, kulisse_neigung: v.kulisse_neigung }), v.linie),
       camera_follow_track: true,
       // 08.10.2026 (Video-Assistent, Seite „Kamera“) — Folgen / Fest statt der Kamerafahrt
-      ...(w.kamera === "folgen" ? { keyframes_enabled: false, kamera_vorgabe: "folgen", timeline_events: [], camera_follow_track: true } : {}),
+      ...(w.kamera === "folgen" ? { keyframes_enabled: false, kamera_vorgabe: "folgen", timeline_events: [], camera_follow_track: true, camera_follow_ruhe: 0 } : {}),
       ...(w.kamera === "fest" ? { keyframes_enabled: false, kamera_vorgabe: "fest", timeline_events: [], camera_follow_track: false } : {}),
       // 29.09.2026 (Marc: „mach als Trackpunkt den Pfeil und flieg die Kamera immer dem Pfeil hinterher,
       // reduziere den Track, dass der Pfeil ruhig bleibt") — Pfeil mit größter Ruhe, geglättete Spur,
@@ -693,6 +747,8 @@
       marker_dot_rueckblick_m: Math.round(0.75 * spurGlattM(v.bbox)),
       camera_follow_glatt_m: Math.round(Math.max(50, Math.min(4000, 0.35 * mProS(v, animS) * flugstil(w).glatt)) / 25) * 25,
       smooth_camera_3d: true,
+      camera_follow_ruhe: Math.round(ruheVon(w) * 100),   // 28.12.2026 — Flugstil „Albatros“, sonst 0
+      camera_punkt_y: (nahVon(w) || { punkt: 50 }).punkt,   // 30.12.2026 — „Dicht hinterher“: Punkt tiefer im Bild, sonst Mitte
       // 29.09.2026 (Marc: „Straßen, Orte, Grenzen usw. alles ausblenden beim Schnell-Video") — nur Landschaft
       // und Strecke. Dieselben Schalter wie Karte → „Alle aus" im Animator (Straßen-/Bahnlinien inklusive).
       show_place_labels: false, show_road_labels: false, show_poi_labels: false,
@@ -842,7 +898,7 @@
     const wahl = (fotos || []).slice().sort((a, b) => (b.wert || 0) - (a.wert || 0) || a.bei - b.bei).slice(0, max)
       .sort((a, b) => a.bei - b.bei);
     return wahl.map(f => ({
-      text: String(f.text || "").trim(), imageSrc: f.path, lat: f.lat, lon: f.lon, anchorMode: "track", style: "callout", imageSize: 44,
+      text: String(f.text || "").trim(), imageSrc: f.path, lat: f.lat, lon: f.lon, anchorMode: "track", style: "callout", imageSize: 44, ...(f.am_flug ? { am_flug: true } : {}),
       // kleines Foto-Schild: kurz vorher auf, nach dem Stopp wieder weg — sonst stehen am Ende alle Karten
       // auf der Gesamtsicht und verdecken die Schlusskarte (01.10.2026, Teide-Demo). 18.10.2026 (Marc: „beim
       // Schnell-Video würde ich die Fotopins stehen lassen“) — „mini“: die Karte schrumpft zum runden Foto-Pin, der
@@ -863,7 +919,7 @@
     const dauer = Math.round(Math.min(CLIP_S, lang) * 10) / 10;
     const ab = Math.round(Math.max(0, (lang - dauer) * 0.25) * 10) / 10;
     return {
-      text: "", imageSrc: c.standbild, lat: c.lat, lon: c.lon, anchorMode: "track", style: "callout", imageSize: 44,
+      text: "", imageSrc: c.standbild, lat: c.lat, lon: c.lon, anchorMode: "track", style: "callout", imageSize: 44, ...(c.am_flug ? { am_flug: true } : {}),
       entry: "pop", before: 0.6, after: 1.5, exit: "mini", exit_s: 0.4,   // 18.10.2026 — Pin bleibt stehen (wie Fotos)
       stopp: true, stopp_s: dauer, stopp_anflug_s: STOPP.anflug, stopp_abflug_s: STOPP.abflug, stopp_zoom: 1.5, stopp_schwenk: 1.5, stopp_ken: 0,
       stopp_ortzeit: true, stopp_exif: false,
@@ -964,7 +1020,7 @@
     // 07.10.2026 (F-5) — eigene Unterschrift je Foto (`text`) gilt so, wie sie ist (kein Kürzen am Komma), und bleibt
     const eigen = String(k.f.text || "").trim();
     const ort = String(k.f.ort || "").split(",")[0].trim();
-    return { text: eigen || ort, imageSrc: k.f.path, lat: k.f.lat, lon: k.f.lon, anchorMode: "track", style: "sofortbild",
+    return { text: eigen || ort, imageSrc: k.f.path, lat: k.f.lat, lon: k.f.lon, anchorMode: "track", style: "sofortbild", ...(k.f.am_flug ? { am_flug: true } : {}),
              imageSize: sofortGroesse(groesse),
              entry: "pop", entry_s: 0.5, before: 0.4, after: 2.5, exit: "mini", exit_s: 0.8, visible: true, __bei: k.bei,
              ...(eigen ? { __eigenText: true } : {}),
@@ -1058,7 +1114,7 @@
                   "ton_musik_an", "ton_musik", "ton_musik_laut", "ton_musik_ein", "ton_musik_aus", "ton_klick_an", "ton_klick_laut", "ton_klick_klang",
                   "marker_dot_show", "marker_dot_style", "marker_dot_size", "marker_dot_smooth", "marker_dot_rueckblick_m",
                   "marker_dot_bild", "marker_dot_bild_form", "marker_dot_bild_drehen",
-                  "spur_glaetten_m", "camera_follow_glatt_m", "smooth_camera_3d"];
+                  "spur_glaetten_m", "camera_follow_glatt_m", "camera_follow_ruhe", "camera_punkt_y", "smooth_camera_3d"];
   function nurAblauf(patch) {
     const o = {};
     for (const k of ABLAUF) if (k in patch) o[k] = patch[k];
@@ -1445,6 +1501,8 @@
       collage: !!L.collage,                                         // 15.11.2026 — mehrere Fotos einer Stelle als Collage
       angepasst: !!L.angepasst,
       tempoRegie: true,   // 06.10.2026 — immer an, kein Haken mehr
+      ruhe: L.ruhe > 0 ? Math.min(1, +L.ruhe) : FLUGSTILE.albatros.ruhe,   // 28.12.2026 — Regler des Flugstils „Albatros“
+      nah: (L.nah && typeof L.nah === "object") ? Object.assign({}, L.nah) : null,   // 30.12.2026 — Regler von „Dicht hinterher“
       flug: FLUGSTILE[L.flug] ? L.flug : "begleiter",   // 14.10.2026 — Flugstil der Kamerafahrt
       fotoKreisen: !!L.foto_kreisen,                      // 14.10.2026 — Kamera kreist im Fotostopp einmal ums Foto
       drohne: !!v.drohne,                                 // 10.11.2026 — Drohnenflug: Laufpunkt Drohne (vaDrohneHalten)
@@ -1735,8 +1793,8 @@ ${mehrAuf(1)}
           ["k:pfeil", "", T("animator.kopf3d.pfeil", "3D-Pfeil")], ["k:puk", "", T("animator.kopf3d.puk", "3D-Puk")], ["arrow", "navigation", T("va.w.lp_pfeil", "Pfeil")], ["dot", "", T("va.w.lp_kugel", "Kugel")], ["leucht", "", T("va.lp_leucht", "Leuchtpunkt")], ["fahrzeug", "car", T("va.w.lp_fahrzeug", "Fahrzeug")], ["aus", "x", T("va.w.lp_aus", "Aus")]], w.lp)}
         <div class="va-lp-fz" id="va-lp-fz-zeile" hidden><select id="va-lp-fz" class="lib-select"></select></div>
         <!-- 06.11.2026 — Röhre + Nachglühen -->
-        ${feldKopf("sparkles", T("va.r3_darstellung", "Darstellung"), q(T("va.r3_tip", "3D-Röhre: der Track schwebt als leuchtende Röhre knapp über dem Gelände, vorne läuft ein Komet. Geht nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet.")))}
-        ${wahl('id="va-r3"', "data-va-r3", [["flach", "", T("animator.linie3d.flach", "Flach")], ["roehre", "", T("animator.linie3d.roehre", "3D-Röhre")]], "")}
+        ${feldKopf("sparkles", T("va.r3_darstellung", "Darstellung"), q(T("va.r3_tip", "3D-Röhre: der Track schwebt als leuchtende Röhre knapp über dem Gelände, vorne läuft ein Komet. Spur: Reifen, Schuhe, Hufe … passend zum Laufpunkt. Beides geht nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet.")))}
+        ${wahl('id="va-r3"', "data-va-r3", [["flach", "", T("animator.linie3d.flach", "Flach")], ["roehre", "", T("animator.linie3d.roehre", "3D-Röhre")], ["spur", "", T("animator.linie3d.spur_kurz", "Spur")]], "")}
         ${schalter("va-glut", false, T("animator.nachgluehen", "Nachglühen"), T("va.glut_tip", "Die frisch gelaufene Strecke glüht hinter dem Laufpunkt kurz nach und kühlt dann zur Linienfarbe ab."))}
         ${mehrAuf(4, T("va.linie_mehr", "Mehr zur Linie"), "chevron-down")}
         <div id="va-r3-mehr">
@@ -1772,6 +1830,7 @@ ${mehrAuf(1)}
           <div class="va-karten va-karten-2 va-flug" id="va-flug">${VA_FLUGSTILE.map(k => `<button type="button" class="va-bk${k === w.flug ? " is-on" : ""}" data-va-flug="${k}">`
             + `<span class="va-bk-bild"><video class="va-k-clip va-clip-hover" src="${(window.__rzAssetBase || "")}media/kamera/flug_${k}.mp4" loop muted playsinline preload="auto" aria-hidden="true"></video><span class="va-haken">${I("check", 13)}</span></span>`
             + `<b>${esc(T("schnell.flug." + k, FLUGSTIL_TEXT[k][0]))}</b><ul class="va-flug-punkte">${VA_FLUG_PUNKTE[k].map((x, i) => `<li>${esc(T("va.flug." + k + "_" + (i + 1), x))}</li>`).join("")}</ul></button>`).join("")}</div>
+          ${ruheFeld(w)}${nahFeld(w)}
         </div>
         ${mehrAuf(2)}
         <div id="va-hoehe-feld">
@@ -1927,6 +1986,7 @@ ${mehrAuf(1)}
         ${knopfReihe("laenge", [["kurz", T("schnell.kurz", "Kurz") + " · 20 s"], ["normal", T("schnell.normal", "Normal") + " · 40 s"], ["lang", T("schnell.lang", "Lang") + " · 60 s"]], w.laenge)}
         <label class="field-label">${esc(T("schnell.flugstil", "Flugstil der Kamera"))}</label>
         <div class="sv-reihe sv-flug" data-sv-gruppe="flug">${FLUGSTIL_NAMEN.map(k => `<button type="button" class="btn btn-small sv-wahl${k === w.flug ? " is-on" : ""}" data-sv-wert="${k}" title="${esc(T("schnell.flug." + k + "_k", FLUGSTIL_TEXT[k][1]))}">${esc(T("schnell.flug." + k, FLUGSTIL_TEXT[k][0]))}</button>`).join("")}</div>
+        ${ruheFeld(w)}${nahFeld(w)}
         <label class="field-label" for="sv-titel">${esc(T("schnell.titel", "Titel"))}</label>
         <input type="text" id="sv-titel" class="lib-input" value="${esc(w.titel)}">
         <div class="sv-titel-vorschlaege" id="sv-titel-vorschl"></div>
@@ -1995,6 +2055,10 @@ ${mehrAuf(1)}
     if (VORL) { try { await api().projekt_herkunft_setzen(P.id, "assistent"); } catch (e) { try { applog("warn", "[assistent] vorläufig markieren: " + e); } catch (_) {} } }   // warte-ok: Millisekunden
     const box = (m && m.body) || document.getElementById("modal-body");
     const vorschau = svVorschau(box, v, w);
+    // 28.12.2026 — „Wie ruhig?“ (Flugstil Albatros): Assistent zeigt es sofort auf der Karte
+    box.addEventListener("change", (e) => { const r = e.target.closest("[data-nah]"); if (!r) return; nahSetzen(w, r); if (ASS) { kamOptSetzen(); vaLive(); } });
+    box.addEventListener("change", (e) => { const r = e.target.closest("[data-ruhe]"); if (!r) return; w.ruhe = +r.value; if (ASS) { kamOptSetzen(); vaLive(); } });
+    box.querySelector('[data-sv-gruppe="flug"]')?.addEventListener("click", () => setTimeout(() => { ruheZeigen(box, w); nahZeigen(box, w); }, 0));
     box.querySelectorAll("[data-sv-gruppe]").forEach(r => r.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sv-wert]"); if (!b) return;
       w[r.dataset.svGruppe] = b.dataset.svWert;
@@ -2590,7 +2654,7 @@ ${mehrAuf(1)}
       const fz = box.querySelector("#va-lp-fz-zeile"); if (fz) fz.hidden = w.lp !== "fahrzeug" || !(sel && sel.options.length);
       // 06.11.2026 — Röhre + Nachglühen: eigene Wahl (w.ls) oder sonst, was im Projekt steht
       const roehre = r3Stand().roehre, glutSek = r3Stand().sek;
-      box.querySelectorAll("[data-va-r3]").forEach(b => b.classList.toggle("is-on", b.dataset.vaR3 === (roehre ? "roehre" : "flach")));
+      box.querySelectorAll("[data-va-r3]").forEach(b => b.classList.toggle("is-on", b.dataset.vaR3 === (roehre ? "roehre" : r3Stand().spur ? "spur" : "flach")));
       setz("va-glut", glutSek > 0);
       const gl = r3Stand().glanz, gle = box.querySelector("#va-r3-glanz"); if (gle) gle.value = String(gl);
       const glv = box.querySelector("#va-r3-glanz-v"); if (glv) glv.textContent = Math.round(gl * 100) + " %";
@@ -2606,6 +2670,7 @@ ${mehrAuf(1)}
       const ls = w.ls || {}, wert = (id, std) => { const e = document.getElementById(id); return e ? e.value : std; };
       const pSek = parseFloat(wert("anim-nachgluehen", "0")) || 0;
       return { roehre: typeof ls.roehre === "boolean" ? ls.roehre : wert("anim-linie-3d", "flach") === "roehre",
+               spur: typeof ls.roehre === "boolean" ? !ls.roehre && ls.spur === true : wert("anim-linie-3d", "flach") === "spur",   // 28.12.2026
                sek: typeof ls.glut === "boolean" ? (ls.glut ? (+ls.glutSek > 0 ? +ls.glutSek : (pSek > 0 ? pSek : 1.5)) : 0) : pSek,
                kopf: ls.kopf || (["komet", "kometpfeil", "pfeil", "puk", "punkt"].includes(wert("anim-kopf-3d", "kometpfeil")) ? wert("anim-kopf-3d", "kometpfeil") : "kometpfeil"),
                glanz: ls.glanz != null && isFinite(+ls.glanz) ? +ls.glanz : (parseFloat(wert("anim-roehre-glanz", "0.35")) || 0),
@@ -2651,7 +2716,7 @@ ${mehrAuf(1)}
     function kamMomente() {
       const raus = [];
       const hoch = (v.regie || []).find(r => r && r.art === "hoechster" && isFinite(+r.bei));
-      if (hoch && (w.hlArten ? w.hlArten.has("hoechster") : box.querySelector("#sv-highlights")?.checked)) raus.push({ key: "hoch", bei: +hoch.bei, name: T("va.g_hoch", "Höchster Punkt"), standard: "panorama" });
+      if (hoch && (w.hlArten ? w.hlArten.has("hoechster") : box.querySelector("#sv-highlights")?.checked)) raus.push({ key: "hoch", bei: +hoch.bei, name: T("va.g_hoch", "Höchster Punkt"), standard: ((FLUGSTILE[w.flug] || {}).ruhe || (FLUGSTILE[w.flug] || {}).nah) ? "ruhig" : "panorama" });   // ruhiger Flug zieht dort nicht auf
       if (w.lbWahl) w.lb.forEach((x, i) => { if (w.lbWahl.has(i)) raus.push({ key: String(i), bei: +x.bei, name: x.text, standard: x.icon === "uebernachtung" ? "ruhig" : "nah" }); });
       w.kamBew = w.kamBew || {};
       return raus.sort((a, b) => a.bei - b.bei).map(m => ({ ...m, bewegung: w.kamBew[m.key] || m.standard }));
@@ -2667,7 +2732,7 @@ ${mehrAuf(1)}
     }
     function vaKamera() {
       const fahrt = box.querySelector("#va-k-fahrt"); if (fahrt) fahrt.hidden = w.kamera !== "fahrt";
-      const hf = box.querySelector("#va-hoehe-feld"); if (hf) hf.hidden = w.kamera === "fest";
+      const hf = box.querySelector("#va-hoehe-feld"); if (hf) hf.hidden = w.kamera === "fest" || (w.kamera === "fahrt" && !!(FLUGSTILE[w.flug] || {}).nah);
       const liste = box.querySelector("#va-k-momente");
       if (liste) {
         const ms = kamMomente(), BT = BEW_TEXT();
@@ -2685,9 +2750,9 @@ ${mehrAuf(1)}
         box.__vaKamGebunden = true;
         box.querySelector("#va-k-leb")?.addEventListener("change", (e) => { w.kamLeb = +e.target.value; kamOptSetzen(); vaLive(); });
         box.querySelectorAll("[data-va-flug]").forEach(b => b.addEventListener("click", () => {   // 14.10.2026 — Flugstil
-          w.flug = b.dataset.vaFlug;
+          w.flug = b.dataset.vaFlug; ruheZeigen(box, w); nahZeigen(box, w);
           box.querySelectorAll("[data-va-flug]").forEach(x => x.classList.toggle("is-on", x === b));
-          kamOptSetzen(); vaLive();
+          vaKamera(); vaLive();
         }));
       }
       kamOptSetzen();
@@ -3100,7 +3165,7 @@ ${mehrAuf(1)}
       try { werteLesen(); } catch (_) {}
       const mu = box.querySelector("#sv-musik");
       return { vorlage: w.vorlage, format: w.format, laenge: w.laenge, eigen_s: w.eigenS, look: w.look || null, zahlen: an("sv-zahlen"), profil: an("sv-profil"),
-               uebersicht: an("sv-uebersicht"), felder: w.felder.slice(), musik: mu ? mu.value : w.musik, kamera: w.kamera || null, flug: w.flug || null, foto_kreisen: !!w.fotoKreisen,
+               uebersicht: an("sv-uebersicht"), felder: w.felder.slice(), musik: mu ? mu.value : w.musik, kamera: w.kamera || null, flug: w.flug || null, ruhe: w.ruhe, nah: w.nah, foto_kreisen: !!w.fotoKreisen,
                kam_leb: isFinite(+w.kamLeb) ? +w.kamLeb : null, halte_dauer: w.halteDauer || null, halte_alle: typeof w.halteAlle === "boolean" ? w.halteAlle : null,
                text_menge: w.fotoText ? (w.fotoText === "aus" && w.kapitelAn === false ? "wenige" : w.fotoText === "exif" ? "viele" : "normal") : (w.textMenge || null),
                foto_text: w.fotoText || null, kapitel_an: typeof w.kapitelAn === "boolean" ? w.kapitelAn : null,   // 16.11.2026
@@ -3131,7 +3196,9 @@ ${mehrAuf(1)}
         if (st.kamera) { w.kamera = st.kamera; box.querySelectorAll("[data-va-kamera]").forEach(b => b.classList.toggle("is-on", b.dataset.vaKamera === w.kamera)); }
         if (st.kam_leb != null) { w.kamLeb = +st.kam_leb; const e = box.querySelector("#va-k-leb"); if (e) e.value = w.kamLeb; }
         if (typeof st.foto_kreisen === "boolean") { w.fotoKreisen = st.foto_kreisen; const e = box.querySelector("#va-h-kreisen"); if (e) e.checked = w.fotoKreisen; }
-        if (FLUGSTILE[st.flug]) { w.flug = st.flug; box.querySelectorAll("[data-va-flug]").forEach(b => b.classList.toggle("is-on", b.dataset.vaFlug === w.flug));
+        if (st.ruhe > 0) w.ruhe = Math.min(1, +st.ruhe);
+        if (st.nah && typeof st.nah === "object") w.nah = Object.assign({}, st.nah);
+        if (FLUGSTILE[st.flug]) { w.flug = st.flug; setTimeout(() => { ruheZeigen(box, w); nahZeigen(box, w); }, 0); box.querySelectorAll("[data-va-flug]").forEach(b => b.classList.toggle("is-on", b.dataset.vaFlug === w.flug));
           box.querySelectorAll('[data-sv-gruppe="flug"] [data-sv-wert]').forEach(b => b.classList.toggle("is-on", b.dataset.svWert === w.flug)); }
         if (st.halte_dauer) { w.halteDauer = st.halte_dauer; box.querySelectorAll("[data-va-h-dauer]").forEach(b => b.classList.toggle("is-on", b.dataset.vaHDauer === w.halteDauer)); }
         if (typeof st.halte_alle === "boolean") w.halteAlle = st.halte_alle;
@@ -3244,7 +3311,7 @@ ${mehrAuf(1)}
       hoerenStopp();
       w.eigenS = laengeKlemmen(box.querySelector("#sv-eigen")?.value || w.eigenS);
       // „Wie im Animator" gilt nur für dieses Projekt — gemerkt wird die vorige Wahl
-      return { flug: w.flug || "begleiter", foto_kreisen: !!w.fotoKreisen, format: w.format, laenge: w.laenge === "animator" ? ((LAENGEN[L.laenge] || L.laenge === "eigen") ? L.laenge : "normal") : w.laenge, eigen_s: w.eigenS, qualitaet: w.qualitaet, stil: w.stil, zahlen: w.zahlen, profil: w.profil, profil_raster: !!w.raster, highlights: w.highlights, felder: w.felder,
+      return { flug: w.flug || "begleiter", ruhe: w.ruhe, nah: w.nah, foto_kreisen: !!w.fotoKreisen, format: w.format, laenge: w.laenge === "animator" ? ((LAENGEN[L.laenge] || L.laenge === "eigen") ? L.laenge : "normal") : w.laenge, eigen_s: w.eigenS, qualitaet: w.qualitaet, stil: w.stil, zahlen: w.zahlen, profil: w.profil, profil_raster: !!w.raster, highlights: w.highlights, felder: w.felder,
                mehr_offen: w.mehrOffen, fotos_an: w.fotosAn, clips_an: w.clipsAn, clip_ton: w.clipTon, logbuch: w.logbuch,
                musik_an: w.musikAn, musik: w.musik, klick: w.klick, uebersicht: w.uebersicht, schluss_an: w.schlussAn, gebaeude: w.gebaeude,
                vorlage: w.vorlage, foto_art: w.fotoArt, sofort_groesse: w.sofortGroesse, foto_pause: w.fotoPause, angepasst: !!w.angepasst, tempo_regie: !!w.tempoRegie,
@@ -3259,7 +3326,8 @@ ${mehrAuf(1)}
     const vaPatch = (o) => {
       // Mitfliegen „Nah“/„Hoch“: die Fahrt eine Zoomstufe näher bzw. weiter weg (nicht Überblick/Schlussblick, die liegen
       // außerhalb 0…1 bzw. ≤ −0,1). 01.11.2026 — „Hoch“ ebenso über den Zoom, weil der Flugstil jetzt eigens gewählt wird
-      const dh = (w.flug === "begleiter" && w.hoehe === "hoch") ? 0 : (VA_HOEHE_FAHRT[w.hoehe] || 0);   // Begleiter + Hoch = Reiseflughöhe (kamOptSetzen)
+      const dh = ((w.flug === "begleiter" && w.hoehe === "hoch") || flugstil(w).nah) ? 0   // „Dicht hinterher“ hat seinen eigenen Abstand
+        : (VA_HOEHE_FAHRT[w.hoehe] || 0);   // Begleiter + Hoch = Reiseflughöhe (kamOptSetzen)
       if (w.kamera === "fahrt" && dh && Array.isArray(o.timeline_events)) {
         o.timeline_events = o.timeline_events.map(ev => (ev && ev.kind === "zoom" && typeof ev.value_offset === "number" && typeof ev.anchor === "number"
           && ev.anchor >= -1e-6 && ev.anchor <= 1 + 1e-6 && ev.value_offset > -0.1) ? Object.assign({}, ev, { value_offset: Math.round(Math.max(-2.4, ev.value_offset + dh) * 1e4) / 1e4 }) : ev);
@@ -3279,7 +3347,7 @@ ${mehrAuf(1)}
       if (ls.schatten != null) o.shadow_strength = ls.schatten ? 4 : 0;
       if (ls.leuchten != null) o.glow_strength = ls.leuchten ? 4 : 0;
       // 06.11.2026 — Röhre + Nachglühen
-      if (typeof ls.roehre === "boolean") o.linie_3d = ls.roehre ? "roehre" : "flach";
+      if (typeof ls.roehre === "boolean") o.linie_3d = ls.roehre ? "roehre" : ls.spur === true ? "spur" : "flach";
       if (ls.kopf) o.kopf_3d = ls.kopf;
       if (ls.glanz != null && isFinite(+ls.glanz)) o.roehre_glanz = +ls.glanz;
       if (typeof ls.glut === "boolean" || ls.glutSek != null) o.nachgluehen_sek = r3Stand().sek;
@@ -3528,6 +3596,9 @@ ${mehrAuf(1)}
       try {
         const schilder = schilderJetzt();
         const ap = mitZusatz(vorlagePatch(animatorPatch(w, v)), schilder, laengerS());   // 15.11.2026 — weitere Fotos verlängern (03.12.: + selbst gewählte)
+        // 30.12.2026 — Flug (IGC): gleich ins Projekt schreiben. Der Animator erkennt ihn erst Sekunden nach dem Öffnen
+        // (_flugAuto) — ein sofort gestarteter Render zeigte den Flug platt am Boden, mit „Steilste Stelle“.
+        if (/\.igc$/i.test(String(pfad || "")) && !("flug_3d" in ap)) { ap.flug_3d = true; ap.enable_terrain = true; }
         r = rendern ? await api().schnellvideo_anlegen(pfad, name, ap, letzte, schilder)   // warte-ok: eigener Bildschirm zeigt den Schritt
           : await rzWarten("schnellvideo_anlegen", () => api().schnellvideo_anlegen(pfad, name, ap, letzte, schilder));
       } catch (e) { r = { ok: false, error: String(e) }; }
@@ -3868,7 +3939,7 @@ ${mehrAuf(1)}
         box.querySelector("#" + id)?.addEventListener("change", (e) => lsSetz({ [k]: !!e.target.checked })));
       box.querySelector("#va-ghost")?.addEventListener("change", (e) => { w.ghost = !!e.target.checked; vaLive(); });
       // 06.11.2026 — Röhre + Nachglühen
-      box.querySelector("#va-r3")?.addEventListener("click", (e) => { const b = e.target.closest("[data-va-r3]"); if (b) lsSetz({ roehre: b.dataset.vaR3 === "roehre" }); });
+      box.querySelector("#va-r3")?.addEventListener("click", (e) => { const b = e.target.closest("[data-va-r3]"); if (b) lsSetz({ roehre: b.dataset.vaR3 === "roehre", spur: b.dataset.vaR3 === "spur" }); });
       box.querySelector("#va-glut")?.addEventListener("change", (e) => lsSetz({ glut: !!e.target.checked }));
 
       box.querySelector("#va-glut-look")?.addEventListener("click", (e) => { const b = e.target.closest("[data-va-glut-look]"); if (b) lsSetz({ glutLook: b.dataset.vaGlutLook }); });
@@ -4035,7 +4106,10 @@ ${mehrAuf(1)}
   window.rzVideoAssistentStarten = rzVideoAssistentStarten;
   window.rzSchnellVideo = rzSchnellVideo;
   window.__rzSchnellKamerafahrt = kamerafahrt;   // Prüfstand
-  window.__rzFlugstile = { liste: FLUGSTIL_NAMEN.slice(), stil: (k) => FLUGSTILE[k] || null, kurs: (k) => kursOpts({ flug: k }),   // Prüfstand, CLI
+  window.__rzFlugstile = { liste: FLUGSTIL_NAMEN.slice(), stil: (k) => FLUGSTILE[k] || null, kurs: (k, ruhe, nah) => kursOpts({ flug: k, ruhe, nah }),
+    nah: (k, n) => nahVon({ flug: k, nah: n }), nahFeld: (k, n) => nahFeld({ flug: k, nah: n }), nahSetzen,   // 30.12.2026 — „Dicht hinterher“
+      // Prüfstand, CLI
+    ruhe: (k, ruhe) => ruheVon({ flug: k, ruhe }),   // 28.12.2026 — 0 = kein ruhiger Flug
     // 18.10.2026 (Fahrt neu erzeugen) — Name + Kurztext und Vorschau-Clip eines Flugstils für das Popup im Animator
     text: (k) => FLUGSTIL_TEXT[k] ? [T("schnell.flug." + k, FLUGSTIL_TEXT[k][0]), T("schnell.flug." + k + "_k", FLUGSTIL_TEXT[k][1])] : [k, ""],
     clip: (k) => kamClip("flug_" + k) };

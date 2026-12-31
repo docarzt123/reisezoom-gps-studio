@@ -14,6 +14,70 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.886] – 2026-12-31
+
+### Added
+- **3D houses with colours and facades.** Walls get drawn windows and floors, high-rises glass fronts, and on dark maps some windows
+  are lit. Colours come from OpenStreetMap where available, otherwise a matching tone is chosen. New choice next to "3D houses":
+  coloured with facades (default, also for existing projects), coloured, single colour.
+- **The track line as a trail of the moving dot.** Under *Display* there is now *Trail of the moving dot* next to *Flat* and
+  *3D tube*: two tyre tracks for a car, one for a motorcycle, shoe prints for a hiker, hooves, paws, skis, snowboard, sled,
+  rails, a wake for boats, contrails for planes. The gauge matches the moving dot, the trail follows when you change it, and
+  *Kind of trail* picks a fixed one. Preview and video match.
+- **More than 80 3D models for the moving dot.** Sport bike, adventure bike, cross, chopper, scooter and sidecar; road bike,
+  e-bike, cargo bike, recumbent and tandem; trail runner, Nordic walking, hiker with dog or pram; snowboard, cross-country,
+  skating, biathlon, ski touring, ice skates; canoe, rowing boat, rafting, jet ski, catamaran, cruise ship; steam engine, tram,
+  glider, tractor, truck, vintage car, kitesurfer, wing surfer and more. New type *Skates & scooters* with inline skates, skateboard and e-scooter.
+- **The trail can fade out.** *Fade out* makes the prints disappear a few seconds after the moving dot has passed. *Line with it*
+  decides what stays: the normal line all the way (with lighter prints on it), first the trail and then the line, or no line.
+- **New flight style *Albatross*: a very calm camera.** The camera only follows loosely. The moving dot wanders through the
+  picture but never leaves it, so switchbacks and bends no longer shake the view. *How calm?* sets how freely the dot may move.
+  The camera does not pull back at the highest point.
+  In the video assistant, under *New camera flight …*, as the slider *Calm flight* for *Camera follows track*, and as
+  `--camera albatross` on the command line.
+- **New flight style *Close behind*: low behind the moving dot, with horizon and sky.** The camera looks ahead almost level,
+  turns slowly and starts turning before the bend. Three sliders set the camera distance, the viewing angle and the height of the
+  dot in the picture. In the video assistant, under *New camera flight …* and as `--camera chaser` on the command line.
+- **Sky above the horizon.** With a low camera there is now a blue sky that fades into bright haze at the horizon, and a night sky on
+  dark maps. Zoomed far out, the starry sky stays. Existing projects get the sky as well; *Sky above the horizon* in the map
+  editor turns it off. Not with a transparent background.
+- **Height of the dot in the picture.** While the camera follows the track, the moving dot can sit lower than the centre and leave
+  more room above.
+- **Place search in the Geotagger.** A search field above the map finds places, addresses, summits and coordinates; the map flies
+  there and a pin marks the spot, so photos without GPS are easier to place by hand.
+
+### Changed
+- New picker for the moving dot, in the track editor and in the stage editor: choose the area at the top (dot, car & rail, two
+  wheels, on foot, winter, water, air), then the type, and the models open right below it. Santa Claus has his own tile under
+  *Winter* instead of being a kind of hiker.
+- Below the picker the selected moving dot is shown large: 3D models turn and move as in the video and can be turned with the
+  mouse, flat shapes turn lying down.
+- In 3D the mountain bike is one of the bicycle types. The hiker comes with or without a pole.
+- **Flight in the air: signs hang on the flight line.** Highlights such as *Highest point* and photos taken during the flight now
+  sit at the height of the line instead of on the ground far below. Places, summits and signs you put on the map yourself stay on
+  the ground. *Highest point* shows the real flight altitude, not the summit underneath, and *Steepest section* is left out for flights.
+- **Fewer cracks in the 3D terrain.** In regions without high-resolution height data (parts of Iceland or Patagonia, for example)
+  narrow trenches, holes and sudden walls in the free height data are now repaired, also for the camera heights.
+- **Videos of flights start in the air right away.** A quick video from an IGC file, and `render` on the command line, always show the
+  flight at its real height, also when the video is created immediately. Before, the line could end up on the ground.
+- Walking figures move more smoothly, the head no longer bobs up and down with every step.
+- Tour Map: a vehicle or figure stands at the finish instead of the start; the start gets a plain dot, and a round trip only shows
+  the vehicle. Existing Tour Maps with a vehicle look different the next time they are opened.
+
+### Fixed
+- **"Show me" in the help search waits for the tour.** If the animator needed more than five seconds to load the tour, the search
+  reported that the place is not visible. It now waits (up to 30 s) and shows a hint meanwhile.
+- **3D houses no longer jump on the street map.** A little further back, whole blocks disappeared and came back while the camera
+  moved. They now stand still far into the distance and fade out softly at the edge.
+- **The 3D tube grows smoothly with the moving dot.** Without afterglow its end jumped from track point to track point and
+  juddered against the vehicle, most visibly on tracks with widely spaced points. It now ends exactly at the dot in every frame;
+  the same goes for the flight line.
+- 3D tube: with a very low camera, a piece of the tube right next to the camera could fill the whole sky with the line colour.
+- Automatic camera flights no longer end up inside a mountainside. In narrow valleys the camera moves closer and looks down more
+  steeply until it is above the ground again.
+- Rendering low views over places with 3D buildings is many times faster. Buildings far away, only a few pixels tall, are left out.
+- 3D line and flight line no longer stay hidden under the terrain when a single height tile hangs on a slow connection.
+
 ## [0.9.885] – 2026-12-28
 
 ### Added

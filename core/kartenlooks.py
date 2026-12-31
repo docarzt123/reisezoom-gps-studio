@@ -120,6 +120,8 @@ def bereinigen(look) -> dict | None:
         for k in EXTRAS_BOOL:
             if isinstance(ex.get(k), bool):
                 r[k] = ex[k]
+        if ex.get("gebaeude_art") in ("fassade", "farbig", "einfarbig"):
+            r["gebaeude_art"] = ex["gebaeude_art"]
         x = ex.get("exaggeration")
         if isinstance(x, (int, float)) and not isinstance(x, bool):
             r["exaggeration"] = max(0.0, min(4.0, float(x)))

@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Sun, 27 Dec 2026 22:06:41 +0000</lastBuildDate>
+<lastBuildDate>Thu, 31 Dec 2026 14:53:38 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.886</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-886</link>
+<guid isPermaLink="false">gps-studio-v0.9.886</guid>
+<pubDate>Thu, 31 Dec 2026 12:00:00 +0000</pubDate>
+<description>Die Linie als Spur deines Laufpunkts — Neue Darstellung neben „Flach“ und „3D-Röhre“: Das Auto zieht zwei Reifenspuren, das Motorrad eine, der Wanderer hinterlässt Schuhabdrücke, das Pferd Hufe. Dazu kommen Pfoten, Ski, Snowboard, Schlitten, Schienen, Kielwasser und Kondensstreifen. Die Spur passt sich dem Laufpunkt an, oder du wählst unter „Art der Spur“ eine feste.
+
+Über 80 3D-Modelle für den Laufpunkt — Beim Motorrad zum Beispiel Tourer, Sportler, Reise-Enduro, Cross, Chopper, Motorroller und Gespann. Beim Fahrrad Rennrad, E-Bike, Lastenrad, Liegerad und Tandem. Im Winter auch Snowboard, Langlauf, Biathlon, Skitour und Schlittschuh. Auf dem Wasser Kanadier, Ruderboot, Rafting und Jetski. Ganz neu sind Inlineskates, Skateboard und E-Scooter.
+
+Abdrücke verblassen — Mit „Verblassen“ verschwinden zum Beispiel die Fußspuren ein paar Sekunden hinter dem Wanderer wieder. Du entscheidest, ob die normale Linie dabei immer zu sehen ist, erst danach erscheint oder ganz wegbleibt.
+
+Neuer Flugstil „Albatros“: ganz ruhige Kamera — Die Kamera fliegt nur grob mit. Dein Laufpunkt wandert durchs Bild, bleibt aber immer drin, und enge Kehren schütteln die Kamera nicht mehr. Mit „Wie ruhig?“ stellst du ein, wie frei sich der Punkt bewegen darf. Am höchsten Punkt zieht diese Kamera nicht auf. Du findest ihn im Video-Assistenten unter Kamera und bei „Fahrt neu erzeugen“.</description>
+</item>
 <item>
 <title>v0.9.885</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-885</link>
@@ -229,19 +242,6 @@ Web-Karte: Klick auf einen Track zeigt erst ein Schild — Bisher sprang die Kar
 Archiv „Zeile mit Kartenbild“ zeigt wieder alle Touren — Kacheln und Liste laden beim Scrollen weitere Touren nach, die Zeilen-Ansicht hörte nach den ersten 200 auf. Bei einem Schlagwort mit mehr Touren erschienen und markierten sich deshalb nur die ersten 200, auch mit Shift-Klick von der ersten bis zur letzten. Jetzt lädt auch die Zeilen-Ansicht beim Scrollen nach.
 
 Web-Karte zeigt unter Windows nicht mehr den ganzen Dateipfad — Beim Darüberfahren und im Schild einer exportierten Karte stand statt des Tournamens der ganze Pfad („C:\Users\…\Tour“). Jetzt steht dort nur der Name. Bestehende Karten werden beim nächsten Export automatisch richtig. Dieselbe Korrektur gilt für Dateinamen an anderen Stellen der App.</description>
-</item>
-<item>
-<title>v0.9.862</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-862</link>
-<guid isPermaLink="false">gps-studio-v0.9.862</guid>
-<pubDate>Sun, 15 Nov 2026 12:00:00 +0000</pubDate>
-<description>4K-Video mit „Höchster Qualität“ bricht nicht mehr ab — Seit 0.9.861 zeichnet GPS Studio die Karte in voller Größe. Auf schwächerer Grafik konnte dadurch die Aufnahme eines einzelnen Bildes länger als 30 Sekunden dauern, und das ganze Video war weg. Jetzt startet der Render in so einem Fall neu und macht beim selben Bild weiter. Ab da zeichnet er die Karte wieder etwas kleiner, so wie vor 0.9.861.
-
-Video-Assistent merkt sich deine Wahl — Wer den Assistenten in einem Projekt noch einmal öffnete, sah wieder die Vorschläge statt der eigenen Einstellungen, und ein zweites „Ins Projekt übernehmen“ schrieb diese Vorschläge über das Projekt. Jetzt merkt sich das Projekt Titel, Stil, Karte, Linie, Kamera, Einblendungen, Fotos und Musik, und der Assistent macht genau dort weiter, auch nach einem Neustart.
-
-Tourtitel lässt sich wieder bearbeiten — Nach einer kurzen Tipppause verlor das Titelfeld im Archiv den Cursor. Löschen ging, alles danach Getippte landete nirgends. Das Feld behält jetzt Text, Cursor und Fokus.
-
-Fenster startet unter Windows nicht mehr verschoben — Ein maximiertes Fenster kam beim nächsten Start übergroß und ragte über den Bildschirmrand. GPS Studio merkt sich jetzt, dass es maximiert war, und öffnet es wieder so. Eine gemerkte Position auf einem Bildschirm, der nicht mehr da ist, landet in der Mitte.</description>
 </item>
 </channel>
 </rss>

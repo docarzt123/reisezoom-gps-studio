@@ -317,6 +317,25 @@
   }
   const aktivesModul = () => (typeof window.getActiveMod === "function" ? window.getActiveMod() : "");
   const trackGeladen = () => { try { return !!(window.__rzAnimCoords && window.__rzAnimCoords().length > 1); } catch (e) { return false; } };
+  /** 31.12.2026 — auf die Tour im Animator warten. Ist eine Tour offen und der Animator baut sich erst auf (langsamer
+   *  Rechner, große Datei), waren die festen 5 s bzw. 0,6 s zu knapp: „Diese Stelle ist gerade nicht zu sehen“. Dann bis
+   *  30 s, mit Hinweis; ohne offene Tour bleibt es bei `ms`. Wechselt der Nutzer weg, ist Schluss. */
+  async function tourAbwarten(ms) {
+    if (await warteBis(trackGeladen, Math.min(ms, 400))) return true;
+    const offene = () => { try { return !!(window.getGlobalGpxPath && window.getGlobalGpxPath()); } catch (e) { return false; } };
+    const start = Date.now(), weg = () => aktivesModul() !== "animator";
+    let hinweis = false;
+    try {
+      while (!trackGeladen() && !weg() && Date.now() - start < (offene() ? 30000 : ms)) {
+        if (!hinweis && offene() && window.rzStatus) {
+          hinweis = true;
+          window.rzStatus.start("frag-tour", { hintergrund: true, titel: T("frag.titel", "Frag GPS Studio"), text: T("frag.wartet_tour", "Die Tour wird noch geladen …") });
+        }
+        await pause(80);
+      }
+    } finally { if (hinweis) window.rzStatus.ende("frag-tour"); }
+    return trackGeladen() && !weg();
+  }
   function sichtbar(el) {
     if (!el || !el.isConnected) return false;
     const r = el.getBoundingClientRect();
@@ -352,7 +371,7 @@
     const ziel = norm(sauber(text)).replace(/[…:.\s]+$/, "");
     if (!ziel) return null;
     let best = null, bestLen = 1e9;
-    const kandidaten = (wurzel || document).querySelectorAll("button, label, summary, .section-collapse-header, .field-label, option, a, h3, h4, [title], .anim-pille, span");
+    const kandidaten = (wurzel || document).querySelectorAll("button, label, summary, .section-collapse-header, .field-label, option, a, h3, h4, [title], .anim-pille, span, [data-form-titel]");
     for (const el of kandidaten) {
       const eigen = norm(sauber(el.textContent || "")).replace(/[…:.\s]+$/, "");
       const tit = norm(sauber(el.getAttribute && el.getAttribute("title") || "")).replace(/[…:.\s]+$/, "");
@@ -362,6 +381,7 @@
       }
     }
     if (best && best.tagName === "OPTION") best = best.closest("select") || best;
+    if (best && best.tagName === "B") best = best.closest(".fz-form") || best;   // Titel der Bauformen
     if (best && best.tagName === "SPAN") best = best.closest("button, label, summary, .field, .section-collapse-header") || best;
     return best;
   }
@@ -458,7 +478,7 @@
         const da = sucheLabel(text, $("#main"));
         if (da && sichtbar(da)) return;
         // aus einem anderen Modul: der Animator lädt die Tour gerade erst (Klicktest 11.11.2026 — sonst „nicht zu sehen“)
-        if (!(await warteBis(trackGeladen, 5000)) || typeof window.__rzAnimTrackEditor !== "function") return;
+        if (!(await tourAbwarten(5000)) || typeof window.__rzAnimTrackEditor !== "function") return;
         const warOffen = !!$("#anim-track-editor");
         window.__rzAnimTrackEditor("haupt");
         await pause(300);
@@ -486,7 +506,7 @@
       window.switchMod(z.modul);
       await pause(250);
     }
-    if (z.braucht === "track" && !(await warteBis(trackGeladen, 600))) return { ok: false, grund: "track" };
+    if (z.braucht === "track" && !(await tourAbwarten(600))) return { ok: false, grund: "track" };
     if (z.vorher) { try { await z.vorher(); } catch (e) { log("warn", "vorher " + z.id + ": " + e); } }
     let el = await warteBis(z.finde, z.braucht === "auswahl" ? 700 : 3000);
     if (!el) return { ok: false, grund: z.braucht === "auswahl" ? "auswahl" : "unsichtbar" };

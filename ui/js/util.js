@@ -1335,6 +1335,63 @@ function attachMapStyleControl(containerEl, o) {
 }
 window.attachMapStyleControl = attachMapStyleControl;
 
+/** 28.12.2026 (Nutzerwunsch: eingescannte Fotos von Hand verorten, „den genauen Punkt zu finden ist mühsam“) — Suchfeld für
+ *  Orte auf einer Karte: Ort, Adresse oder Koordinate → Treffer, Klick fliegt hin und steckt eine Nadel. Sucht mit Enter
+ *  oder nach kurzer Tipppause (route_geocode: Photon/Nominatim, Koordinaten ohne Netz). o: getMap(), getLib(), onOrt(h).
+ *  Rückgabe { el, weg() } — weg() beim Verlassen des Moduls rufen. */
+function attachOrtSuche(containerEl, o) {
+  if (!containerEl) return null;
+  const e = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const w = document.createElement("div"); w.className = "rz-ortsuche";
+  const ph = t("karte.ortsuche.ph", "Ort, Adresse oder Koordinate suchen");
+  w.innerHTML = `<div class="rz-ortsuche-feld">${rzIcon("search", { size: 15 })}<input type="text" placeholder="${e(ph)}" aria-label="${e(ph)}" autocomplete="off" spellcheck="false"><button type="button" hidden title="${e(t("karte.ortsuche.leeren", "Suche leeren"))}">${rzIcon("x", { size: 14 })}</button></div><div class="rz-ortsuche-liste" hidden></div>`;
+  containerEl.prepend(w);
+  const inp = w.querySelector("input"), x = w.querySelector("button"), li = w.querySelector(".rz-ortsuche-liste");
+  let tmr = null, nadel = null, tot = false, treffer = [], an = -1, gesucht = "";
+  const nadelWeg = () => { try { if (nadel) nadel.remove(); } catch (_) {} nadel = null; };
+  const zu = () => { li.hidden = true; an = -1; };
+  const markiere = (i) => { an = i; li.querySelectorAll("[data-i]").forEach((b) => b.classList.toggle("ist-an", +b.dataset.i === i)); };
+  const hin = (h) => {
+    const map = o.getMap && o.getMap(), lib = o.getLib && o.getLib(), ll = [+h.lon, +h.lat]; if (!map || !isFinite(ll[0]) || !isFinite(ll[1])) return;
+    clearTimeout(tmr); inp.value = gesucht = h.name || inp.value; x.hidden = false; zu(); nadelWeg();
+    try { if (lib) nadel = new lib.Marker({ color: "#ff896b" }).setLngLat(ll).addTo(map); } catch (_) {}
+    map.flyTo({ center: ll, zoom: Math.max(15, map.getZoom()), duration: 1200 });
+    if (o.onOrt) o.onOrt(h);
+  };
+  const suche = async (sofort) => {
+    clearTimeout(tmr);
+    const txt = inp.value.trim(); if (txt.length < 2) { zu(); return; }
+    gesucht = txt; treffer = []; an = -1; li.hidden = false;
+    li.innerHTML = `<div class="muted"><span class="spinner"></span> ${e(t("orte.sucht", "Sucht …"))}</div>`;
+    let r = null, nah = null;
+    try { const m = o.getMap && o.getMap(); if (m && m.getZoom() > 6) { const c = m.getCenter(); nah = [c.lng, c.lat]; } } catch (_) {}
+    try { r = await api().route_geocode(txt, 6, nah); } catch (_) {}   // warte-ok: „Sucht …“ steht in der Liste
+    if (tot || inp.value.trim() !== txt || gesucht !== txt) return;
+    treffer = (r && r.ok && r.results) || [];
+    if (!treffer.length) {
+      li.innerHTML = `<div class="muted">${e(r && r.ok ? t("karte.ortsuche.nichts", "Nichts gefunden. Versuch es mit Ort und Land.") : t("karte.ortsuche.fehler", "Die Suche ist gerade nicht erreichbar. Prüf die Internetverbindung."))}</div>`;
+      return;
+    }
+    li.innerHTML = treffer.map((h, i) => `<button type="button" data-i="${i}">${rzIcon("map-pin", { size: 14 })}<span>${e(h.name)}</span></button>`).join("");
+    li.querySelectorAll("[data-i]").forEach((b) => { b.onclick = () => hin(treffer[+b.dataset.i]); });
+    if (sofort && treffer.length === 1) hin(treffer[0]);
+  };
+  inp.addEventListener("input", () => { clearTimeout(tmr); gesucht = ""; x.hidden = !inp.value; if (inp.value.trim().length < 3) { zu(); return; } tmr = setTimeout(() => suche(false), 500); });
+  inp.addEventListener("focus", () => { if (treffer.length > 1) li.hidden = false; });
+  inp.addEventListener("keydown", (ev) => {
+    ev.stopPropagation();   // Tasten des Moduls (Rücktaste = Foto entfernen, Pfeile) gelten nicht im Suchfeld
+    const offen = !li.hidden && treffer.length;
+    if (ev.key === "Enter") { ev.preventDefault(); if (offen && gesucht === inp.value.trim()) hin(treffer[Math.max(0, an)]); else suche(true); }
+    else if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && offen) { ev.preventDefault(); markiere((an + (ev.key === "ArrowDown" ? 1 : -1) + treffer.length) % treffer.length); }
+    else if (ev.key === "Escape") { zu(); inp.blur(); }
+  });
+  x.onclick = () => { clearTimeout(tmr); inp.value = gesucht = ""; treffer = []; x.hidden = true; zu(); nadelWeg(); inp.focus(); };
+  const draussen = (ev) => { if (!w.contains(ev.target)) zu(); };
+  document.addEventListener("pointerdown", draussen, true);
+  return { el: w, weg: () => { tot = true; clearTimeout(tmr); document.removeEventListener("pointerdown", draussen, true); nadelWeg(); w.remove(); } };
+}
+window.attachOrtSuche = attachOrtSuche;
+
 /** Katalog + Schlüssel vom Backend holen, damit die Kartenfabrik ohne async läuft. */
 async function initMapToken() {
   try {

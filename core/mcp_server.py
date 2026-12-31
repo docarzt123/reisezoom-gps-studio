@@ -69,11 +69,11 @@ WERKZEUGE = [
      "inputSchema": {"type": "object", "required": ["tour"], "properties": {
          "tour": {"type": "string", "description": "Tour id from search_tours (preferred) or a unique tour name"},
          "template": {"type": "string", "default": "landscape", "description": "a template name from list_templates (e.g. wanderlust, cinema, landscape or an own template)"},
-         "camera": {"type": "string", "enum": ["companion", "skimmer", "swallow", "crane", "thermal", "cruise", "dandelion", "falcon", "orbit", "carousel"],
+         "camera": {"type": "string", "enum": ["companion", "skimmer", "swallow", "crane", "thermal", "cruise", "dandelion", "falcon", "orbit", "carousel", "albatross", "chaser"],
                     "description": "Camera flight style: companion (soft, behind you — default), skimmer (close, low, steep), swallow (agile), "
                                    "crane (swings outward in curves), thermal (higher, gliding), cruise (high and flat), dandelion "
                                    "(drifts in one direction), falcon (high, from above, slowly circling), orbit (top-down from far up, slow orbit), "
-                                   "carousel (close, slowly circling around the moving dot)"},
+                                   "carousel (close, slowly circling around the moving dot), albatross (very calm glide, the dot wanders through the frame), chaser (close behind and almost level, with horizon and sky)"},
          "format": {"type": "string", "enum": ["16:9", "9:16", "1:1"], "description": "Picture format (default: the template's)"},
          "length_s": {"type": "number", "minimum": 15, "maximum": 600, "description": "Video length in seconds (default: the template's)"},
          "photos": {"type": "boolean", "default": True, "description": "Show the tour's photos as stops"},

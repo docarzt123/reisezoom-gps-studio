@@ -74,11 +74,62 @@ function mountAnimator(body, headerActions, opts) {
   // 05.10.2026 — Laufpunkt als Fahrzeug-Symbol (_fahrzeugBild)
   const FAHRZEUGE = ["wanderer", "laeufer", "rad", "auto", "motorrad", "boot", "zug", "flugzeug",   // 11.10.2026 + Läufer
     // 13.10.2026 (Marc: Symbole je Bewegungsart) — gibt es nur als Symbol (ui/js/bewegung.js), nicht als Plakette/Bild
-    "wohnmobil", "expeditionsmobil", "bus", "mountainbike", "rollstuhl", "reiter", "ski", "schlitten", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 10.11.2026 + Drohne, 20.12.2026 + Rentierschlitten, 23.12.2026 + Rollstuhl, Expeditionsmobil
+    "wohnmobil", "expeditionsmobil", "bus", "mountainbike", "skates", "rollstuhl", "reiter", "ski", "schlitten", "segelboot", "faehre", "kajak", "sup", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"];   // 28.12.2026 + Skates, 10.11.2026 + Drohne, 20.12.2026 + Rentierschlitten, 23.12.2026 + Rollstuhl, Expeditionsmobil
   const FAHRZEUG_NAMEN = { wanderer: "Wanderer", laeufer: "Läufer", rad: "Fahrrad", auto: "Auto", motorrad: "Motorrad", boot: "Boot", zug: "Zug", flugzeug: "Flugzeug",
-    wohnmobil: "Wohnmobil", expeditionsmobil: "Expeditionsmobil", bus: "Bus", mountainbike: "Mountainbike", rollstuhl: "Rollstuhl", reiter: "Reiter", ski: "Ski", schlitten: "Rentierschlitten", segelboot: "Segelboot", faehre: "Fähre",
-    kajak: "Kajak", sup: "SUP", hubschrauber: "Hubschrauber", drohne: "Drohne", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
+    wohnmobil: "Wohnmobil", expeditionsmobil: "Expeditionsmobil", bus: "Bus", mountainbike: "Mountainbike", skates: "Skates & Roller", rollstuhl: "Rollstuhl", reiter: "Reiter", ski: "Wintersport", schlitten: "Schlitten", segelboot: "Segelboot", faehre: "Fähre",
+    kajak: "Kajak", sup: "SUP & Surfen", hubschrauber: "Hubschrauber", drohne: "Drohne", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
   const FZ_NUR_SYMBOL = new Set(FAHRZEUGE.slice(8));
+  // ── 3D-Bauformen je Laufpunkt-Form ── (rz-modelle VARIANTEN; der erste Eintrag ist die Grundform)
+  // 08.11.2026 Autos · 10.11.2026 Drohnen · 02.12.2026 Wohnmobile · 20.12.2026 Weihnachtsmann · 28.12.2026 (Nutzerwunsch
+  // „Sport, Touring, Cross“ beim Motorrad; Marc: „von allen Fahrzeugen ganz verschiedene“) alle übrigen
+  const _bauformen = (art, titel, formen) => ({ formen, feld: "anim-dot-modell-" + art, titel: ["animator.dot." + art + "_form", titel], i18n: "animator.dot." + art + "_" });
+  /** Laufpunkt-Formen mit wählbarer 3D-Bauform: Liste, verstecktes Feld, Zeilentitel, Präfix der Übersetzungen.
+   *  Gespeichert als marker_dot_modell_<art> im Projekt. */
+  const MODELL_FORMEN = {
+    auto: _bauformen("auto", "Auto-Form", { auto: "Kombi", auto_klein: "Kleinwagen", auto_limousine: "Limousine", auto_suv: "SUV", auto_sport: "Sportwagen",
+      auto_cabrio: "Cabrio", auto_pickup: "Pick-up", auto_van: "Kleinbus", auto_gelaende: "Geländewagen", auto_oldtimer: "Oldtimer", auto_quad: "Quad", auto_traktor: "Traktor", auto_lkw: "Lkw" }),
+    wohnmobil: _bauformen("wohnmobil", "Wohnmobil-Form", { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen", wohnmobil_t3: "Bus im T3-Stil" }),
+    bus: _bauformen("bus", "Bus-Form", { bus: "Reisebus", bus_doppel: "Doppeldecker" }),
+    zug: _bauformen("zug", "Zug-Art", { zug: "Schnellzug", zug_dampf: "Dampflok", zug_tram: "Straßenbahn" }),
+    motorrad: _bauformen("motorrad", "Motorrad-Art", { motorrad: "Tourer", motorrad_sport: "Sportler", motorrad_enduro: "Reise-Enduro", motorrad_cross: "Cross", motorrad_chopper: "Chopper", motorrad_roller: "Motorroller", motorrad_gespann: "Gespann" }),
+    rad: _bauformen("rad", "Fahrrad-Art", { rad: "Tourenrad", rad_renn: "Rennrad", rad_ebike: "E-Bike", rad_reise: "Reiserad", rad_lasten: "Lastenrad", rad_liege: "Liegerad", rad_tandem: "Tandem", mountainbike: "Mountainbike" }),
+    wanderer: _bauformen("wanderer", "Wanderer-Figur", { wanderer: "Mit Stock", wanderer_ohne: "Ohne Stock", wanderer_trekking: "Trekking", wanderer_nordic: "Nordic Walking", wanderer_hund: "Mit Hund", wanderer_kinderwagen: "Mit Kinderwagen", wanderer_weihnachtsmann: "Weihnachtsmann" }),
+    laeufer: _bauformen("laeufer", "Läufer-Figur", { laeufer: "Läufer", laeufer_trail: "Trailläufer" }),
+    skates: _bauformen("skates", "Skates & Roller", { skates: "Inlineskates", skates_board: "Skateboard", skates_scooter: "E-Scooter" }),
+    rollstuhl: _bauformen("rollstuhl", "Rollstuhl-Art", { rollstuhl: "Rollstuhl", rollstuhl_handbike: "Handbike" }),
+    ski: _bauformen("ski", "Wintersport-Art", { ski: "Ski alpin", ski_snowboard: "Snowboard", ski_langlauf: "Langlauf klassisch", ski_skating: "Langlauf Skating", ski_biathlon: "Biathlon", ski_tour: "Skitour", ski_schlittschuh: "Schlittschuh" }),
+    schlitten: _bauformen("schlitten", "Schlitten-Art", { schlitten: "Rentierschlitten", schlitten_hunde: "Hundeschlitten", schlitten_motor: "Motorschlitten" }),
+    boot: _bauformen("boot", "Boots-Art", { boot: "Motorboot", boot_jetski: "Jetski", boot_haus: "Hausboot" }),
+    segelboot: _bauformen("segelboot", "Segelboot-Art", { segelboot: "Segelyacht", segelboot_kat: "Katamaran" }),
+    faehre: _bauformen("faehre", "Schiffs-Art", { faehre: "Fähre", faehre_kreuzfahrt: "Kreuzfahrtschiff", faehre_fracht: "Containerschiff" }),
+    kajak: _bauformen("kajak", "Paddelboot-Art", { kajak: "Kajak", kajak_kanadier: "Kanadier", kajak_rudern: "Ruderboot", kajak_raft: "Rafting" }),
+    sup: _bauformen("sup", "Board-Art", { sup: "SUP", sup_wind: "Windsurfen", sup_kite: "Kitesurfen", sup_wing: "Wingsurfen" }),
+    flugzeug: _bauformen("flugzeug", "Flugzeug-Art", { flugzeug: "Linienflugzeug", flugzeug_klein: "Sportflugzeug", flugzeug_doppel: "Doppeldecker", flugzeug_segel: "Segelflugzeug" }),
+    drohne: _bauformen("drohne", "Drohnen-Form", { drohne: "Faltdrohne", drohne_mini: "Mini mit Schutzkäfig", drohne_fpv: "FPV mit Ringen", drohne_race: "FPV-Racer", drohne_360: "360°-Drohne", drohne_profi: "Profi-Kameradrohne" }),
+    gleitschirm: _bauformen("gleitschirm", "Schirm-Art", { gleitschirm: "Gleitschirm", gleitschirm_drachen: "Drachenflieger" }),
+  };
+  /** Auswahl „Art der Spur“: auto = wie der Laufpunkt, sonst ein Muster aus rz-spur.js */
+  const SPUR_ARTEN = { auto: "Wie der Laufpunkt", reifen2: "Auto (zwei Reifenspuren)", reifen1: "Motorrad (eine Reifenspur)", rad: "Fahrrad", schuhe: "Schuhe", hufe: "Hufe", pfoten: "Pfoten",
+    ski: "Ski", snowboard: "Snowboard", kufen: "Schlitten", schiene: "Schienen", welle: "Kielwasser", luft: "Gestrichelt (Luft)" };
+  /** Auswahl der Laufpunkt-Form in aufklappbaren Gruppen (28.12.2026, Marc: „mach das alles aufklappbar, dass es nicht zu wild wird“) */
+  const FZ_GRUPPEN = [
+    ["strasse", "Auto & Bahn", ["auto", "wohnmobil", "expeditionsmobil", "bus", "zug"]],
+    ["zweirad", "Zweirad", ["motorrad", "rad", "mountainbike"]],
+    ["fuss", "Zu Fuß, Skates & Pferd", ["wanderer", "laeufer", "skates", "rollstuhl", "reiter"]],
+    ["winter", "Winter", ["ski", "schlitten"]],
+    ["wasser", "Wasser", ["boot", "segelboot", "faehre", "kajak", "sup"]],
+    ["luft", "Luft", ["flugzeug", "hubschrauber", "drohne", "gleitschirm", "heissluftballon"]],
+  ];
+  /** Reiter der Auswahl: Symbol + kurze Beschriftung („punkt“ = Kugel, Leuchtpunkt, Pfeil, eigenes Bild, 3D-Köpfe) */
+  const FZ_REITER = { punkt: ["circle-dot", "Punkt"], strasse: ["car", "Auto & Bahn"], zweirad: ["bike", "Zweirad"], fuss: ["footprints", "Zu Fuß"],
+    winter: ["mountain-snow", "Winter"], wasser: ["sailboat", "Wasser"], luft: ["plane", "Luft"] };
+  /** Bauformen mit eigener Kachel in einer anderen Gruppe (Marc 28.12.2026: „ein Wanderer soll normaler Wanderer sein“).
+   *  Gespeichert bleibt es wie bisher: Form „wanderer“ + Bauform „wanderer_weihnachtsmann“. */
+  /** Eigene Formen, die in 3D eine Bauform einer anderen sind (Marc 28.12.2026: „Mountainbike gehört unter Fahrrad“). In 2D gibt es
+   *  keine Bauformen, dort bleibt das eigene Symbol; gespeicherte Projekte und Etappen mit „mountainbike“ gelten weiter. */
+  const FZ_UNTER = { mountainbike: "rad" };
+  const _fzOber = (a) => FZ_UNTER[a] || a;
+  const FZ_SONDER = { wanderer_weihnachtsmann: { art: "wanderer", gruppe: "winter" } };
   // 07.10.2026 (Marc: „von jedem Verkehrsmittel 10 Stück … mehr Comic, realistischer, handgezeichnet, passend zu den
   // Kartenstilen“) — Fahrzeug-Aussehen: „plakette“ = das gezeichnete Symbol wie bisher, sonst ein Bild aus
   // ui/img/fahrzeuge/<fahrzeug>_<stil>.png (Draufsicht, Front nach oben; geschnitten mit scripts/fahrzeug_icons_schneiden.py).
@@ -526,6 +577,13 @@ function mountAnimator(body, headerActions, opts) {
               <input type="range" id="anim-ferne" min="0" max="100" step="5" value="35">
             </div>
           </div>
+          <!-- 30.12.2026 (Marc: „Wir brauchen auf jeden Fall einen schönen Himmel") — Taghimmel über dem Horizont -->
+          <div class="field" id="anim-himmel-row" title="${t("animator.field.himmel_tip", "Zeigt bei flacher Kamera einen Himmel über dem Horizont, unten hell im Dunst, oben blau. Auf dunklen Karten ein Nachthimmel. Weit herausgezoomt bleibt der Sternenhimmel.")}">
+            <label class="checkbox-row">
+              <input type="checkbox" id="anim-himmel" checked>
+              <span>${t("animator.field.himmel_title", "Himmel über dem Horizont")}</span>
+            </label>
+          </div>
           <!-- 06.10.2026 (Marc: „Auf der Karte anzeigen gehört doch irgendwie in die Stelle, wo man 3D-Terrain einstellt") —
                3D-Häuser, „wachsen“ und „Flug in der Luft“ direkt unter Terrain/Überhöhung, darunter die Kartenelemente. -->
           <div class="field" id="anim-3d-zeile">
@@ -534,6 +592,12 @@ function mountAnimator(body, headerActions, opts) {
             <div class="anim-3d-reihe"><span class="anim-3d-was">${t("map_config.dreid_haeuser", "Häuser")}</span><div class="chip-row">
               <label class="chip-toggle" title="${t("map_config.gebaeude_tip", "Gebäude aus OpenStreetMap als 3D-Klötze in echter Grundfläche und Höhe (ab Stadtteil-Zoom). Höhe aus Stockwerken oder Metern, sonst Standardhöhe. Quelle: OpenFreeMap, © OpenStreetMap.")}"><input type="checkbox" id="anim-mc-gebaeude"><span>${t("map_config.chip.gebaeude", "🏠 3D-Häuser")}</span></label>
                             <label class="chip-toggle" title="${t("map_config.gebaeude_wachsen_tip", "Die Häuser wachsen beim Heranfliegen aus dem Boden (zwischen Zoom 14 und 15,8), statt von Anfang an voll dazustehen.")}"><input type="checkbox" id="anim-mc-gebaeude-wachsen"><span>${t("map_config.chip.gebaeude_wachsen", "↥ wachsen")}</span></label>
+              <!-- 30.12.2026 (Marc: „Farbig mit Fassade als Standard, aber man kann auch einfarbig wählen oder ohne Fassade“) -->
+              <select id="anim-mc-gebaeude-art" class="pos-select" title="${t("map_config.gebaeude_art_tip", "Farben aus OpenStreetMap, wo es sie gibt; sonst passende Töne. Fenster und Stockwerke sind gezeichnet, keine Fotos der echten Häuser.")}">
+                <option value="fassade" selected>${t("map_config.gebaeude_art.fassade", "Farbig mit Fassaden")}</option>
+                <option value="farbig">${t("map_config.gebaeude_art.farbig", "Farbig")}</option>
+                <option value="einfarbig">${t("map_config.gebaeude_art.einfarbig", "Einfarbig")}</option>
+              </select>
             </div></div>
             <!-- 01.11.2026 — Berg- und Gipfelnamen im Gelände (ui/js/bergnamen.js): aus den
                  Vektorkacheln der Karte, Name + Höhe, ohne Kasten, weicher Schatten; in neuen Projekten an -->
@@ -779,7 +843,10 @@ function mountAnimator(body, headerActions, opts) {
             <input type="checkbox" id="anim-farbe-je-tag">
             <!-- 06.11.2026 — Track als 3D-Röhre + Komet + Nachglühen; bedient im Aussehen-Panel und im Assistenten.
                  Neue Projekte: Röhre, Komet, 1,5 s (core/sessions.py); bestehende bleiben flach ohne Nachglühen. -->
-            <select id="anim-linie-3d"><option value="flach" selected>flach</option><option value="roehre">roehre</option></select>
+            <select id="anim-linie-3d"><option value="flach" selected>flach</option><option value="roehre">roehre</option><option value="spur">spur</option></select>
+            <select id="anim-spur-art">${Object.keys(SPUR_ARTEN).map(k => `<option value="${k}">${k}</option>`).join("")}</select>
+            <input type="range" id="anim-spur-weg" min="0" max="15" step="0.5" value="0">
+            <select id="anim-spur-rest"><option value="linie" selected>linie</option><option value="wechsel">wechsel</option><option value="nichts">nichts</option></select>
             <input type="range" id="anim-roehre-glanz" min="0" max="1" step="0.05" value="0.35">
             <input type="range" id="anim-roehre-breite" min="2" max="40" step="1" value="12">
             <input type="range" id="anim-roehre-abstand" min="0" max="50" step="1" value="12">
@@ -876,14 +943,8 @@ function mountAnimator(body, headerActions, opts) {
               <div class="dot-wahl dot-fzs-wahl" id="anim-dot-fzs-wahl"></div>
               <!-- 08.11.2026 (Marc: „eine Grundgeschwindigkeit einstellen“) — Bewegungstempo der 3D-Modelle (bedient im Track-Editor) -->
               <input type="range" id="anim-dot-modell-tempo" min="0.25" max="3" step="0.25" value="1" hidden>
-              <!-- 08.11.2026 (Marc: „hatte die Web-Version nicht mehrere Autos?“) — Form des 3D-Autos (rz-modelle VARIANTEN.auto) -->
-              <input type="hidden" id="anim-dot-modell-auto" value="auto">
-              <!-- 10.11.2026 (Marc: „verschiedene Drohnen-Modelle“) — Form der 3D-Drohne (rz-modelle VARIANTEN.drohne) -->
-              <input type="hidden" id="anim-dot-modell-drohne" value="drohne">
-              <!-- 02.12.2026 (Nutzerwunsch: Kastenwagen statt Alkoven) — Form des 3D-Wohnmobils (rz-modelle VARIANTEN.wohnmobil) -->
-              <input type="hidden" id="anim-dot-modell-wohnmobil" value="wohnmobil">
-              <!-- 20.12.2026 (Marc: „Weihnachtsversion mit einem 3D-Schlitten“, „Weihnachtsmann als Wanderer“) — Figur zu Fuß (der Schlitten ist eine eigene Laufpunkt-Form) -->
-              <input type="hidden" id="anim-dot-modell-wanderer" value="wanderer">
+              <!-- Bauform des 3D-Modells je Laufpunkt-Form (MODELL_FORMEN), bedient im Track-Editor -->
+              ${Object.keys(MODELL_FORMEN).map(a => `<input type="hidden" id="${MODELL_FORMEN[a].feld}" value="${a}">`).join("")}
               <select id="anim-dot-fz-stil" class="select" hidden>
                 ${FZ_STILE.map(s => `<option value="${s}">${t("animator.dot.fzs_" + s, FZ_STIL_NAMEN[s])}</option>`).join("")}
               </select>
@@ -1200,6 +1261,17 @@ function mountAnimator(body, headerActions, opts) {
                18.10.2026: außerhalb des Klassik-Bereichs, damit der Regler auch in der Kamerafahrt (KF an)
                erreichbar bleibt — die Follow-Kamera wirkt dort weiter (center-Keyframes mit value null).
                Sichtbar nur bei „Kamera folgt Track“ (_fiSync); Bereich bis 4000 m wie im Schnell-Video. -->
+          <div class="field" id="anim-follow-ruhe-row">
+            <label class="field-label">${t("animator.field.follow_ruhe", "Ruhiger Flug")} <span class="label-val" id="anim-follow-ruhe-v"></span></label>
+            <input type="range" id="anim-follow-ruhe" min="0" max="100" step="5" value="0"
+                   title="${t("animator.field.follow_ruhe_tip", "Die Kamera fliegt nur grob mit: Der Laufpunkt darf die Bildmitte verlassen, bleibt aber immer im Bild. Ganz links ist aus.")}">
+          </div>
+          <!-- 30.12.2026 (Marc: „Etwas tiefer … oben bis 60 % frei, und das sitzt dann unten bei den 40 %") -->
+          <div class="field" id="anim-follow-hoehe-row">
+            <label class="field-label">${t("animator.field.follow_hoehe", "Höhe des Punkts im Bild")} <span class="label-val" id="anim-follow-hoehe-v"></span></label>
+            <input type="range" id="anim-follow-hoehe" min="50" max="75" step="1" value="50"
+                   title="${t("animator.field.follow_hoehe_tip", "Wo der Laufpunkt steht, solange die Kamera ihm folgt: 50 % = Bildmitte, mehr = weiter unten, darüber bleibt mehr Platz für Landschaft und Himmel.")}">
+          </div>
           <div class="field" id="anim-follow-glatt-row">
             <label class="field-label">${t("animator.field.follow_glatt", "Kamerabahn glätten")} <span class="label-val" id="anim-follow-glatt-v">0 m</span></label>
             <input type="range" id="anim-follow-glatt" min="0" max="4000" step="25" value="0"
@@ -1984,7 +2056,7 @@ function mountAnimator(body, headerActions, opts) {
     { type: "bool", onChange: () => applyHideLabels() });
   bindSetting("anim-mc-admin", _MODKEY, "show_admin_boundaries",
     { type: "bool", onChange: () => applyHideLabels() });
-  const _gebSchalter = () => { const w = document.getElementById("anim-mc-gebaeude-wachsen"); if (w) w.disabled = !document.getElementById("anim-mc-gebaeude")?.checked; };
+  const _gebSchalter = () => { for (const id of ["anim-mc-gebaeude-wachsen", "anim-mc-gebaeude-art"]) { const w = document.getElementById(id); if (!w) continue; w.disabled = !document.getElementById("anim-mc-gebaeude")?.checked; if (id === "anim-mc-gebaeude-art") w.hidden = w.disabled; } };
   bindSetting("anim-mc-gebaeude", _MODKEY, "gebaeude_3d", { type: "bool", onLoad: _gebSchalter, onChange: () => { _gebSchalter(); try { _gebaeudeAnwenden(); } catch (e) { applog("warn", "[gebaeude] " + e); } try { _applyAttribText(); } catch (_) {} } });
   // 01.11.2026 — Bergnamen: „an“ nur aus dem Projekt (fehlt der Schlüssel in einem gespeicherten Projekt → aus;
   // die globalen Vorgaben haben ihn auf an, das gilt nur für neue Projekte)
@@ -1997,6 +2069,7 @@ function mountAnimator(body, headerActions, opts) {
    *  Dann lässt bergnamen.js den Namen weg (er blendet aus), das Schild steht vorn. Gleiche Abfrage wie der Klick aufs Schild. */
   function _bnSchildDa(k) {
     if (!map || !map.getLayer || !map.getLayer("anim-signs-lyr")) return false;
+    if (window.__rzSignsLuft && window.__rzSignsLuft.imKasten(k)) return true;
     let fs = [];
     try { fs = map.queryRenderedFeatures([[k.l, k.o], [k.r, k.u]], { layers: ["anim-signs-lyr"] }) || []; } catch (_) { return false; }
     return fs.some(f => {
@@ -2040,7 +2113,8 @@ function mountAnimator(body, headerActions, opts) {
   document.getElementById("anim-bn-schatten")?.addEventListener("input", _bnNeu);
   window.__rzBergnamen = () => _bn;   // Prüfstand
   bindSetting("anim-mc-flug3d", _MODKEY, "flug_3d", { type: "bool", onLoad: () => _flugZeile(),
-    onChange: () => { _flugZeile(); try { _flugAnwenden(true); } catch (e) { applog("warn", "[flug3d] " + e); } } });
+    onChange: () => { _flugZeile(); try { _flugAnwenden(true); } catch (e) { applog("warn", "[flug3d] " + e); }
+      try { _hlSchilderAbgleichen(true); } catch (e) { applog("warn", "[hl] Flug umgeschaltet: " + e); } } });   // Highlights an die Fluglinie bzw. zurück
   // Flug in der Luft folgt Gelände (an/aus, Überhöhung), Linienfarbe, -breite und -deckkraft — kurz verzögert,
   // weil das Gelände erst nach dem Umschalten am Stil hängt.
   { let _flugT = null;
@@ -2050,6 +2124,8 @@ function mountAnimator(body, headerActions, opts) {
       const el = document.getElementById(id);
       if (el) { el.addEventListener("change", nach); if (id !== "anim-terrain") el.addEventListener("input", nach); }
     } }
+  bindSetting("anim-mc-gebaeude-art", _MODKEY, "gebaeude_art", { type: "string", onLoad: () => { try { _gebaeudeAnwenden(); } catch (_) {} },
+    onChange: () => { try { _gebaeudeAnwenden(); } catch (e) { applog("warn", "[gebaeude] " + e); } } });
   bindSetting("anim-mc-gebaeude-wachsen", _MODKEY, "gebaeude_wachsen", { type: "bool", onChange: () => { try { _gebaeudeAnwenden(); } catch (e) { applog("warn", "[gebaeude] " + e); } } });
   // Quick "Alle aus" / "Alle an"
   (function setupMcQuickButtons() {
@@ -2098,6 +2174,8 @@ function mountAnimator(body, headerActions, opts) {
     _hideClosest("anim-rot", ".field");                   // Rotation (Schwenk über die Anim)
     _hideClosest("anim-camera-follow", ".checkbox-row");  // Kamera folgt Track
     _hideSel("#anim-follow-inertia-row");                 // Kamera-Trägheit
+    _hideSel("#anim-follow-ruhe-row");                    // Ruhiger Flug
+    _hideSel("#anim-follow-hoehe-row");                   // Höhe des Punkts im Bild
     _hideSel("#anim-follow-glatt-row");                   // Kamerabahn glätten
     _hideSel("#anim-smooth-camera-row");                  // Ruhige Kamera (3D)
     _hideSel("#anim-cinematic-flyto-row");                // Cinematic-Flug
@@ -2582,6 +2660,16 @@ function mountAnimator(body, headerActions, opts) {
   // WICHTIG (Marc-Bug v0.9.277): _fiSync MUSS auch beim PROJEKTWECHSEL laufen. bindSetting
   // setzt die Follow-Checkbox dann programmatisch (kein `change`-Event) → darum `onLoad: _fiSync`
   // an der Follow-Bindung, sonst bleibt der Regler nach Projektwechsel versteckt obwohl Follow an.
+  // 28.12.2026 — „Ruhiger Flug“ (ui/js/ruhebahn.js): ersetzt Trägheit und Bahnglättung, deshalb sind die dann ausgeblendet
+  const _frLbl = () => { const v = document.getElementById("anim-follow-ruhe-v"), r = _folgeRuhe(); if (v) v.textContent = r > 0 ? Math.round(r * 100) + " %" : t("animator.field.follow_ruhe_aus", "aus"); };
+  bindSetting("anim-follow-ruhe", _MODKEY, "camera_follow_ruhe", { type: "number",
+    onLoad: () => { _ruheNeu(); _frLbl(); try { _fiSync(); } catch (_) {} },
+    onChange: () => { _ruheNeu(); _frLbl(); _fiSync(); try { if (!_previewRaf && _tlBar) scrubPreview(_tlBar.getScrubber(), { skipSelectionSync: true }); } catch (_) {} } });
+  document.getElementById("anim-follow-ruhe")?.addEventListener("input", () => { _frLbl(); _fiSync(); });
+  const _fhLbl = () => { const v = document.getElementById("anim-follow-hoehe-v"); if (v) v.textContent = Math.round(_punktHoehe() * 100) + " %"; };   // 30.12.2026
+  bindSetting("anim-follow-hoehe", _MODKEY, "camera_punkt_y", { type: "number", onLoad: _fhLbl,
+    onChange: () => { _fhLbl(); try { if (!_previewRaf && _tlBar) scrubPreview(_tlBar.getScrubber(), { skipSelectionSync: true }); } catch (_) {} } });
+  document.getElementById("anim-follow-hoehe")?.addEventListener("input", _fhLbl);
   bindSetting("anim-follow-glatt", _MODKEY, "camera_follow_glatt_m", { type: "number",
     onLoad: () => { const v = document.getElementById("anim-follow-glatt-v"); if (v) v.textContent = _folgeGlattM() + " m"; },
     onChange: () => { const v = document.getElementById("anim-follow-glatt-v"); if (v) v.textContent = _folgeGlattM() + " m"; try { if (!_previewRaf && _tlBar) scrubPreview(_tlBar.getScrubber(), { skipSelectionSync: true }); } catch (_) {} } });
@@ -2592,9 +2680,13 @@ function mountAnimator(body, headerActions, opts) {
   const _fiSync = () => {
     const cb = document.getElementById("anim-camera-follow");
     const row = document.getElementById("anim-follow-inertia-row");
-    if (cb && row) row.style.display = cb.checked ? "" : "none";
+    const ruhig = _folgeRuhe() > 0, ruhe = document.getElementById("anim-follow-ruhe-row");   // 28.12.2026
+    if (cb && ruhe) ruhe.style.display = (cb.checked && !_isStaticFrame) ? "" : "none";
+    const ph = document.getElementById("anim-follow-hoehe-row");   // 30.12.2026
+    if (cb && ph) ph.style.display = (cb.checked && !_isStaticFrame) ? "" : "none";
+    if (cb && row) row.style.display = (cb.checked && !ruhig) ? "" : "none";
     const glatt = document.getElementById("anim-follow-glatt-row");   // 18.10.2026 — liegt außerhalb des Klassik-Bereichs (auch in der Kamerafahrt)
-    if (cb && glatt) glatt.style.display = (cb.checked && !_isStaticFrame) ? "" : "none";   // Standbild: bleibt ausgeblendet
+    if (cb && glatt) glatt.style.display = (cb.checked && !_isStaticFrame && !ruhig) ? "" : "none";   // Standbild: bleibt ausgeblendet
   };
   bindSetting("anim-camera-follow", _MODKEY, "camera_follow_track", { type: "bool", onLoad: _fiSync, onChange: _fiSync });
   bindSetting("anim-follow-inertia", _MODKEY, "camera_follow_inertia_pct", { type: "number", onLoad: _fiLbl, onChange: _fiLbl });
@@ -2610,6 +2702,7 @@ function mountAnimator(body, headerActions, opts) {
   bindLabel("anim-ferne", "anim-ferne-v", " %");
   bindSetting("anim-ferne", _MODKEY, "ferne_dunst", { type: "number", onLoad: v => { updateLabel("anim-ferne-v", v, " %"); _applyFerne(); } });
   document.getElementById("anim-ferne")?.addEventListener("input", _applyFerne);
+  bindSetting("anim-himmel", _MODKEY, "himmel_an", { type: "bool", onLoad: () => _applyFerne(), onChange: () => _applyFerne() });   // 30.12.2026
   bindSetting("anim-ex", _MODKEY, "exaggeration", { type: "number",
     onLoad: v => updateLabel("anim-ex-v", v, "×") });
   // Luftbild-Optik: vier Regler → Projekt (ortho_*), live auf die Orthofoto-Ebenen
@@ -2790,7 +2883,7 @@ function mountAnimator(body, headerActions, opts) {
   function _keFarbe(k, v) { return `<label class="ke-farbe"><input type="color" data-ke="${k}" value="${v || "#000000"}"><span>${_animEscapeHtml(t("kartened." + k, k))}</span></label>`; }
   // 08.10.2026 — fester Teil des Editors: Luftbild-Optik, Karten-Optik, Sternenhimmel (die Felder aus der linken Spalte;
   // geparkt in #anim-optik-park, solange der Editor zu ist — ihr eigenes hidden regelt weiter, welche Optik passt)
-  const _KE_FEST = ["anim-gelaende-row", "anim-3d-zeile", "anim-mc-row", "anim-mc-light-row", "anim-ortho-row", "anim-mapadj-row", "anim-stars-row"];
+  const _KE_FEST = ["anim-gelaende-row", "anim-3d-zeile", "anim-mc-row", "anim-mc-light-row", "anim-ortho-row", "anim-mapadj-row", "anim-himmel-row", "anim-stars-row"];
   function _keFestEinziehen(p) {
     let f = p.querySelector(":scope > .ke-fest");
     if (!f) { f = document.createElement("div"); f.className = "ke-fest"; p.appendChild(f); }
@@ -2922,14 +3015,14 @@ function mountAnimator(body, headerActions, opts) {
   // 08.10.2026 (Marc: „… so dass man auch alles im Look speichern kann“) — ein eigener Look trägt Gelände, 3D-Häuser und
   // „Auf der Karte anzeigen“ mit (`look.extras`); die fertigen Looks haben keine und lassen diese Werte stehen.
   const _KE_EXTRAS = { enable_terrain: ["anim-terrain", "bool"], exaggeration: ["anim-ex", "zahl"],
-    gebaeude_3d: ["anim-mc-gebaeude", "bool"], gebaeude_wachsen: ["anim-mc-gebaeude-wachsen", "bool"],
+    gebaeude_3d: ["anim-mc-gebaeude", "bool"], gebaeude_wachsen: ["anim-mc-gebaeude-wachsen", "bool"], gebaeude_art: ["anim-mc-gebaeude-art", "wahl"],
     show_place_labels: ["anim-mc-places", "bool"], show_road_labels: ["anim-mc-roads", "bool"], show_poi_labels: ["anim-mc-poi", "bool"],
     show_transit_labels: ["anim-mc-transit", "bool"], show_admin_boundaries: ["anim-mc-admin", "bool"] };
   function _keExtrasLesen() {
     const o = {};
     for (const [k, [id, art]] of Object.entries(_KE_EXTRAS)) {
       const el = document.getElementById(id); if (!el) continue;
-      o[k] = art === "bool" ? !!el.checked : (parseFloat(el.value) || 0);
+      o[k] = art === "bool" ? !!el.checked : art === "wahl" ? el.value : (parseFloat(el.value) || 0);
     }
     return o;
   }
@@ -2941,6 +3034,7 @@ function mountAnimator(body, headerActions, opts) {
         if (!(k in ex)) continue;
         const el = document.getElementById(id); if (!el) continue;
         if (art === "bool") { if (el.checked === !!ex[k]) continue; el.checked = !!ex[k]; }
+        else if (art === "wahl") { if (el.value === ex[k] || ![...el.options].some(x => x.value === ex[k])) continue; el.value = ex[k]; }
         else { const v = String(+ex[k] || 0); if (el.value === v) continue; el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
@@ -3256,7 +3350,8 @@ function mountAnimator(body, headerActions, opts) {
     for (const [id, key, typ] of [["anim-linie-3d", "linie_3d", "string"], ["anim-roehre-glanz", "roehre_glanz", "number"],
                                   ["anim-roehre-breite", "roehre_breite_m", "number"], ["anim-roehre-abstand", "roehre_abstand_m", "number"],
                                   ["anim-kopf-3d", "kopf_3d", "string"], ["anim-nachgluehen", "nachgluehen_sek", "number"],
-                                  ["anim-glut-look", "glut_look", "string"]]) {
+                                  ["anim-glut-look", "glut_look", "string"], ["anim-spur-art", "spur_art", "string"],
+                                  ["anim-spur-weg", "spur_weg_sek", "number"], ["anim-spur-rest", "spur_rest", "string"]]) {
       bindSetting(id, _MODKEY, key, { type: typ, onLoad: _spaeter(() => _roehreGeaendert(true)), onChange: neu });
     } }
   bindSetting("anim-glow-strength", _MODKEY, "glow_strength", { type: "number",
@@ -6030,6 +6125,10 @@ function mountAnimator(body, headerActions, opts) {
     }
     return { data: g.getImageData(0, 0, c.width, c.height), dpr, unten: m };
   }
+  /** 30.12.2026 — Foto-Pins, die an der Fluglinie hängen (Schild-Feld `am_flug`, s. _signLuftAnteil): eigene Ebene in der Luft. */
+  let _fsPinLuft = [], _fsPinLuftEbene = null;
+  function _fsLuftAgl(s) { const f = _signLuftAnteil(s); return f != null && _flugLuftAn() ? _flugAglBei(f) : null; }
+  function _fsLuftHoehe(s) { const a = _fsLuftAgl(s); return a != null && window.rzSchild3d ? window.rzSchild3d.hoehe(map, +s.lon, +s.lat, a) : undefined; }
   function _fsPinsSetzen(pins, d) {
     if (!map || !map.getStyle) return;
     let style; try { style = map.getStyle(); } catch (_) { return; }
@@ -6066,11 +6165,22 @@ function mountAnimator(body, headerActions, opts) {
     // warf MapLibre „Length of new data is 6, which doesn't match current length of 0", als neue Stopps die alten
     // ersetzten). Neu gesetzt wird nur, wenn sich etwas ändert; ruhige Bilder kosten nichts.
     const op = new Map(pins.map(p => [p.i, p]));
+    _fsPinLuft = [];
     const feats = alle.map(x => {
-      const p = op.get(x.i);
+      let p = op.get(x.i);
+      const agl = window.rzSchild3d ? _fsLuftAgl(x.s) : null;
+      if (agl != null) {
+        if (p && p.op > 0) _fsPinLuft.push({ i: x.i, lng: +x.s.lon, lat: +x.s.lat, agl, imgId: "fs-pin-" + x.i, anker: "bottom", spitze: [0, dR * 0.16], faktor: p.sc, op: p.op });
+        p = null;   // am Boden unsichtbar
+      }
       return { type: "Feature", id: x.i, properties: { img: "fs-pin-" + x.i, sc: p ? Math.round(p.sc * 100) / 100 : 1, op: p ? Math.round(p.op * 1000) / 1000 : 0 },
                geometry: { type: "Point", coordinates: [+x.s.lon, +x.s.lat] } };
     });
+    if (_fsPinLuft.length && !map.getLayer("fs-pins-luft")) {
+      _fsPinLuftEbene = window.rzSchild3d.create("fs-pins-luft", () => _fsPinLuft);
+      try { map.addLayer(_fsPinLuftEbene, map.getLayer(FLUG_LAUFPUNKT) ? FLUG_LAUFPUNKT : undefined); } catch (e) { applog("warn", "[fotostopp] Pins in der Luft: " + e); }
+    }
+    if (_fsPinLuftEbene) { try { map.triggerRepaint(); } catch (_) {} }
     const popSig = feats.map(f => f.id + ":" + f.properties.sc + ":" + f.properties.op).join(",");
     if (popSig !== _fsPinPop) {
       _fsPinPop = popSig;
@@ -6149,7 +6259,7 @@ function mountAnimator(body, headerActions, opts) {
       vp.insertBefore(el, document.getElementById("anim-overlay-preview"));
     }
     const W = (vp && vp.offsetWidth) || 1, H = (vp && vp.offsetHeight) || 1;
-    const proj = (ll) => { try { const q = window.rzProjektGezeichnet ? window.rzProjektGezeichnet(map, ll) : map.project(ll); if (isFinite(q.x) && isFinite(q.y)) return [q.x, q.y]; } catch (_) {} return null; };
+    const proj = (ll, h) => { try { const q = window.rzProjektGezeichnet ? window.rzProjektGezeichnet(map, ll, h) : map.project(ll); if (isFinite(q.x) && isFinite(q.y)) return [q.x, q.y]; } catch (_) {} return null; };
     // ── Pins: Kartenebene (von MapLibre im selben Bild gezeichnet wie die Linie) ──
     const d = Math.min(W, H) * 0.12, spitze = d * 0.22;
     const pins = [];
@@ -6222,7 +6332,7 @@ function mountAnimator(body, headerActions, opts) {
       let bh = H * 0.70 - textH, bw = bh * asp;
       if (bw > W * 0.86) { bw = W * 0.86; bh = bw / asp; }
       const kw = bw + 2 * pad, kh = bh + 2 * pad + textH;
-      const q = proj(fs.ll) || [W / 2, H / 2 + d / 2 + spitze];
+      const q = proj(fs.ll, _fsLuftHoehe(fs.s)) || [W / 2, H / 2 + d / 2 + spitze];
       const px = q[0], py = q[1] - d / 2 - spitze;   // aus der Mitte des Pins heraus
       const p = fs.p, sc = Math.max(0.05, Math.min(1, (d / Math.max(kw, kh)) + (1 - d / Math.max(kw, kh)) * p));
       const cx = px + (W / 2 - px) * p, cy = py + (H / 2 - py) * p;
@@ -7259,6 +7369,19 @@ function mountAnimator(body, headerActions, opts) {
     const c = (i) => ["at", i, ["var", "rz_c"]];
     return ["let", "rz_c", ["to-rgba", ["to-color", farbe]], ["rgba", c(0), c(1), c(2), _GEB_RANG_ALPHA]];
   }
+  /** Feste Farbe der Häuser-Ebene des Kartenstils — auch noch, nachdem _gebFarbeAusdruck sie mit dem Rang verpackt hat. */
+  function _gebStilFarbe(l) {
+    let f = null; try { f = l.paint && l.paint["fill-extrusion-color"]; } catch (_) {}
+    if (Array.isArray(f) && f[0] === "let" && f[1] === "rz_c") { try { f = f[2][1][1]; } catch (_) { f = null; } }
+    return typeof f === "string" ? f : null;
+  }
+  /** Dunkle Karte (Nachtkarte, eigene dunkle Looks)? Dann dunkle Häuser mit einzelnen beleuchteten Fenstern. */
+  function _gebKarteDunkel(st) {
+    const h = (st.layers || []).find(l => l.type === "background"); const f = h && h.paint && h.paint["background-color"];
+    if (typeof f !== "string") return /dark|night|nacht/.test(String(map.__rzStyleKey || ""));
+    const g = document.createElement("canvas").getContext("2d"); g.fillStyle = "#fff"; g.fillStyle = f; g.fillRect(0, 0, 1, 1);
+    const d = g.getImageData(0, 0, 1, 1).data; return (0.21 * d[0] + 0.72 * d[1] + 0.07 * d[2]) < 80;
+  }
   function _gebaeudeAnwenden() {
     if (!map || !map.getStyle) return;
     let st; try { st = map.getStyle(); } catch (_) { return; }
@@ -7273,14 +7396,32 @@ function mountAnimator(body, headerActions, opts) {
               if (alt != null && !JSON.stringify(alt).includes("rz_c")) map.setPaintProperty(l.id, "fill-extrusion-color", _gebFarbeAusdruck(alt)); } catch (_) {}
       }
     }
-    const eigeneDa = (st.layers || []).some(l => l.type === "fill-extrusion" && l.id !== GEB_EBENE);
+    // 30.12.2026 (Marc, London-Video: „die Häuser, die hüpfen mal hin und mal wieder weg, die bisschen weiter weg sind“) —
+    // die Häuser-Ebene des Kartenstils (OFM Liberty) hängt an der Kartenquelle und bekam die Kachelwahl unten nie: hinten
+    // gröbere Kacheln ohne oder mit zusammengefassten Häusern, und die Grenze wanderte mit der Kamera. Darum zeichnet auch
+    // hier unsere Ebene, an der Stelle und in der Farbe der Stil-Ebene; die des Stils bleibt aus. Mapbox wie bisher.
+    const stilEbene = (st.layers || []).find(l => l.type === "fill-extrusion" && l.id !== GEB_EBENE);
+    const eigeneDa = !!stilEbene && map.__rzEngine === "mapbox";
+    if (an && stilEbene && !eigeneDa) for (const l of st.layers) if (l.type === "fill-extrusion" && l.id !== GEB_EBENE) { try { map.setLayoutProperty(l.id, "visibility", "none"); } catch (_) {} }
+    const stilFarbe = stilEbene ? _gebStilFarbe(stilEbene) : null, hausFarbe = stilFarbe || _gebaeudeFarbe();
+    // 30.12.2026 — Art der Häuser: Modus 0 einfarbig · 1 farbig · 2 mit Fassaden (Shader `rz-patch fassaden`, nur diese Ebene).
+    // Auf Luftbildern kommt die Farbe vom Dach darunter; auf Straßenkarten aus dem Feld `colour` der Kacheln, ohne Angabe
+    // steht rgb(0,0,8) als Zeichen für „Ton aus dem Farbtopf“ (je Viertel und Haus). Mapbox kennt den Shader nicht.
+    const hausArt = document.getElementById("anim-mc-gebaeude-art")?.value || "fassade", mapbox = map.__rzEngine === "mapbox";
+    const luftbild = _gebLuftbildQuellen().length > 0;
+    map.__rzHausModus = mapbox ? 0 : hausArt === "einfarbig" ? 0 : hausArt === "farbig" ? 1 : 2;
+    map.__rzHausLuft = luftbild; map.__rzHausNacht = !luftbild && _gebKarteDunkel(st);
+    const hausAusdruck = hausArt === "einfarbig" ? ["to-color", hausFarbe]
+      : luftbild ? ["coalesce", ["feature-state", "farbe"], hausFarbe]
+      : ["to-color", ["get", "colour"], mapbox ? hausFarbe : "rgb(0,0,8)"];
     if (an) { try { _gebHorchen(); } catch (_) {} }
     if (!an || eigeneDa) { if (map.getLayer(GEB_EBENE)) map.setLayoutProperty(GEB_EBENE, "visibility", "none"); return; }
     // Quelle: immer eine eigene (06.10.2026) — sie bekommt unten eine eigene Kachelwahl, die die Kartenquelle des Stils
     // nicht beeinflussen soll.
     const src = GEB_SRC;
     if (!map.getSource(GEB_SRC)) map.addSource(GEB_SRC, { type: "vector", url: GEB_TILES, attribution: "© OpenMapTiles © OpenStreetMap" });
-    const vor = ["preview-ghost", "preview-ghost-gpx", "preview-shadow", "preview-glow", "preview-line"].find(id => map.getLayer(id));
+    const vor = stilEbene && !eigeneDa ? stilEbene.id
+      : ["preview-ghost", "preview-ghost-gpx", "preview-shadow", "preview-glow", "preview-line"].find(id => map.getLayer(id));
     if (!map.getLayer(GEB_EBENE)) {
       // neue Ebene (Stilwechsel): Feature-States der alten Quelle sind weg → neu färben
       _gebFarben.clear(); _gebFlaechen.clear(); _gebRaster.clear(); _gebWirtFarbe.clear(); _gebSchlange = [];
@@ -7289,7 +7430,7 @@ function mountAnimator(body, headerActions, opts) {
         paint: {
           // 03.10.2026 (Marc: „ich dachte, die Häuser liegen unter der Karte, damit sie farbig sind") — je Haus die
           // Dachfarbe aus dem Luftbild (feature-state „farbe", _gebaeudeFaerben), bis dahin die Stilfarbe
-          "fill-extrusion-color": _gebFarbeAusdruck(["coalesce", ["feature-state", "farbe"], _gebaeudeFarbe()]),
+          "fill-extrusion-color": _gebFarbeAusdruck(hausAusdruck),
           "fill-extrusion-height": _gebHoehe("render_height", 6),
           "fill-extrusion-base": _gebHoehe("render_min_height", 0),
           "fill-extrusion-opacity": 0.92,
@@ -7297,9 +7438,10 @@ function mountAnimator(body, headerActions, opts) {
         } }, vor);
     } else {
       map.setLayoutProperty(GEB_EBENE, "visibility", "visible");
-      map.setPaintProperty(GEB_EBENE, "fill-extrusion-color", _gebFarbeAusdruck(["coalesce", ["feature-state", "farbe"], _gebaeudeFarbe()]));
+      map.setPaintProperty(GEB_EBENE, "fill-extrusion-color", _gebFarbeAusdruck(hausAusdruck));
       map.setPaintProperty(GEB_EBENE, "fill-extrusion-height", _gebHoehe("render_height", 6));
       map.setPaintProperty(GEB_EBENE, "fill-extrusion-base", _gebHoehe("render_min_height", 0));
+      try { map.triggerRepaint(); } catch (_) {}
       if (vor) { try { map.moveLayer(GEB_EBENE, vor); } catch (_) {} }
     }
     // 06.10.2026 (Marc, New-York-Video: „da scheinen 2 Karten zusammenzustoßen, an der Stelle flimmert es") — bei geneigter
@@ -7314,6 +7456,8 @@ function mountAnimator(body, headerActions, opts) {
       // Konstruktor; als Eigenschaft wirkt es auf die Wahl der Kachelstufe (idealZoom + log2(512/256)) — auch wenn
       // MapLibre keine variablen Stufen erlaubt (geringe Neigung, Render), wo calculateTileZoom unten nicht greift.
       if (q && q.tileSize !== 256) { q.tileSize = 256; try { map.style.sourceCaches[src] && map.style.sourceCaches[src].reload && map.style.sourceCaches[src].reload(); } catch (_) {} }
+      const HAEUSER_FERN = 10;
+      window.__rzHaeuserFern = map.__rzEngine === "mapbox" ? 0 : HAEUSER_FERN;
       if (q && !q.__rzLodFest) {
         if (map.setSourceTileLodParams) map.setSourceTileLodParams(4, 3, src);   // MapLibre-Standard als Grundlage
         const basis = q.calculateTileZoom;
@@ -7322,6 +7466,12 @@ function mountAnimator(body, headerActions, opts) {
         // mit der Kamera wandert. Darum ab dem Mindestzoom der Ebene immer z14 (die höchste Stufe der Quelle).
         q.calculateTileZoom = function (z, ...rest) {
           const lod = basis ? basis.call(this, z, ...rest) : z;
+          // 30.12.2026 (flacher Flug dicht über Grund: 5300 statt 305 Kacheln, 7 s je Bild) — nur bis zum Zehnfachen des
+          // Kameraabstands; dahinter gar keine Häuser (z12 hat keine), dort sind sie nur noch Bildpunkte im Dunst. Damit am
+          // Rand keine Kachel aufploppt, sinken die Häuser vorher weich auf null (Shader `rz-patch extrusionfern`, 6- bis
+          // 8,4-facher Abstand; window.__rzHaeuserFern). rest = (Entfernung am Boden, Kamerahöhe, Abstand Kamera–Mitte, Blickwinkel)
+          const fern = rest.length >= 3 && rest[2] > 0 ? Math.hypot(rest[0], rest[1]) / rest[2] : 0;
+          if (fern > HAEUSER_FERN) return Math.min(lod, 12);
           return z >= 12.5 ? Math.max(lod, 14.5) : lod;   // 14,5 statt 14: die Stufenbremse (rzLodHyst, ±0,2) hielt sonst z13 fest
         };
         q.__rzLodFest = true;
@@ -7343,6 +7493,7 @@ function mountAnimator(body, headerActions, opts) {
       const q = st.sources[l.source];
       const url = q && Array.isArray(q.tiles) && q.tiles[0];
       if (!url || !/^http/.test(url)) continue;
+      if ((q.maxzoom || 22) < 12) continue;   // 30.12.2026 — Weltrelief der Straßenkarten (Natural Earth, bis z6) ist kein Luftbild: alle Häuser wurden grün
       if (/eox\.at/.test(url) && !raus.length) { raus.push({ url, max: Math.min(14, q.maxzoom || 14) }); continue; }
       raus.push({ url, max: Math.min(17, q.maxzoom || 17) });
     }
@@ -7757,6 +7908,7 @@ function mountAnimator(body, headerActions, opts) {
   // 06.11.2026 — die Röhre läuft über dieselbe Ebene, ist aber KEIN Flug: Kamera (Blickrichtung, Ausweichen, Bildmitte in
   // Flughöhe), Höhenwerte (Boden = GPX − Höhe über Grund) und Wartesprüche gelten nur für den echten Flug in der Luft.
   function _luftFlug() { return !!document.getElementById("anim-mc-flug3d")?.checked; }
+  function _signLuftAnteil(s) { return typeof window.__rzSignLuftAnteil === "function" ? window.__rzSignLuftAnteil(s) : null; }
   function _flugLuftAn() { return !!(_flug && _flug.an) && _luftFlug(); }
   // 02.11.2026 Röhre: der Track als 3D-Röhre knapp über dem Boden — läuft über die Flug-Ebene (rz-line3d mit Wachstum,
   // Farben, Laufpunkt in Linienhöhe). 06.11.2026 eingebaut: Einstellungen linie_3d, roehre_glanz, roehre_breite_m,
@@ -7790,9 +7942,37 @@ function mountAnimator(body, headerActions, opts) {
     _roehreMass = { key, k };
     return k;
   }
+  // 28.12.2026 (Marc: „eine Tracklinie, die als Spur des jeweiligen Laufpunkts wirkt … bei Auto 2 parallele Reifenspuren, beim
+  // Motorrad 1, Fußspuren usw.“) — dritte Darstellung „Spur“. Läuft wie die Röhre über die Flug-Ebene (Wachstum, Farben,
+  // Nachglühen, Laufpunkt), gezeichnet von ui/js/rz-spur.js als Band auf dem Boden. „Flug in der Luft“ geht vor.
+  function _spurGewaehlt() { return document.getElementById("anim-linie-3d")?.value === "spur"; }
+  function _spurAn() { return !!(_roehre() || {}).spur && !_luftFlug(); }
+  function _spurArt() { const v = document.getElementById("anim-spur-art")?.value; return SPUR_ARTEN[v] ? v : "auto"; }
+  /** Verblassen der Abdrücke: { sek, rest } oder null. Das Standbild (Tour-Map) hat keine Zeit — dort bleiben sie stehen. */
+  function _spurWeg() {
+    const sek = _zahlVon("anim-spur-weg", 0);
+    return sek > 0 && !_isStaticFrame ? { sek, rest: document.getElementById("anim-spur-rest")?.value || "linie" } : null;
+  }
+  /** Muster an der Stelle f: Form des Laufpunkts (mit Bauform); Kugel, Pfeil, Bild: Verkehrsart der Tour unbekannt → Schuhe. */
+  function _spurMusterAn(f) {
+    if (_spurArt() !== "auto") return _spurArt();
+    const st = _dotStilAktuell(f).style;
+    return FAHRZEUGE.includes(st) ? _modellArt(st) : "schuhe";
+  }
+  /** Abschnitte gleicher Spur: nur wo der Laufpunkt unterwegs wechseln kann (Etappe, Reiseroute, Logbuch), wird je Punkt gefragt. */
+  function _spurAbschnitte() {
+    const n = currentCoords ? currentCoords.length : 0, aus = [{ ab: 0, muster: _spurMusterAn(0) }];
+    let wechsel = _spurArt() === "auto";
+    try { wechsel = wechsel && (!!_hauptEt() || _isReiseroute || _lbSymAn()); } catch (_) { wechsel = false; }
+    if (wechsel) for (let i = 1; i < n - 1; i++) { const m = _spurMusterAn(i); if (m !== aus[aus.length - 1].muster) aus.push({ ab: i, muster: m }); }
+    return aus;
+  }
+  /** Länge des gezeichneten Laufpunkts in CSS-Pixeln — danach richtet sich die Spurweite. */
+  function _spurLaenge() { return 58 * (parseFloat(document.getElementById("anim-dot-size")?.value) || 1) * _dotZoomFaktor(); }
   function _roehre() {
     const r = window.__rzRoehre;
     if (r) return +r.breiteM > 0 ? r : null;
+    if (_spurGewaehlt()) return { spur: true, breiteM: 1, breiteRoh: 1, glanz: 0, hebFaktor: 0, figur: null, figurFaktor: 1, glut: _glutEinst() };
     if (!_roehreGewaehlt()) return null;
     const mass = _roehreMassstab();
     const breiteRoh = Math.max(1, _zahlVon("anim-roehre-breite", 12));
@@ -7811,7 +7991,7 @@ function mountAnimator(body, headerActions, opts) {
   function _roehreNah() {
     try {
       const ro = _roehre();
-      if (!ro || !map || ro.nah === false || _flugLuftAn()) return 1;
+      if (!ro || ro.spur || !map || ro.nah === false || _flugLuftAn()) return 1;
       const c = map.getContainer(), kante = Math.min(c.clientWidth || 0, c.clientHeight || 0), ort = _flug.letztPos || currentCoords[0];
       if (!(kante > 0) || !ort) return 1;
       const mProPx = 78271.517 * Math.max(0.05, Math.cos(ort[1] * Math.PI / 180)) / Math.pow(2, map.getZoom());
@@ -7826,7 +8006,7 @@ function mountAnimator(body, headerActions, opts) {
   /** Nach einer Änderung der Röhren-/Glut-Einstellungen: Röhre neu aufbauen bzw. abbauen, 2D-Nachglühen nachziehen.
    *  `laden` = aus dem Laden eines Projekts (alle Regler melden sich einzeln) — nur, wenn sich wirklich etwas geändert hat. */
   function _roehreGeaendert(laden) {
-    const stand = JSON.stringify([_roehreGewaehlt(), _roehre(), _glutEinst()]);
+    const stand = JSON.stringify([_roehreGewaehlt(), _roehre(), _glutEinst(), _spurArt(), _spurWeg()]);
     // offenes Aussehen-Panel nachziehen (⌘Z, Projektwechsel, Assistent setzen die versteckten Eingaben)
     try {
       document.querySelectorAll(".anim-stil-panel [data-r3]").forEach(f => {
@@ -7836,6 +8016,8 @@ function mountAnimator(body, headerActions, opts) {
         if (v && _R3_FMT[f.dataset.r3]) v.textContent = _R3_FMT[f.dataset.r3](parseFloat(alt.value) || 0);
       });
       document.querySelectorAll(".anim-stil-panel [data-nur-roehre]").forEach(z => { z.hidden = !_roehreGewaehlt(); });
+      document.querySelectorAll(".anim-stil-panel [data-nur-spur]").forEach(z => { z.hidden = !_spurGewaehlt(); });
+      document.querySelectorAll(".anim-stil-panel [data-nur-spurweg]").forEach(z => { z.hidden = !(_spurGewaehlt() && _spurWeg()); });
       document.querySelectorAll(".anim-stil-panel [data-nur-glut]").forEach(z => { z.hidden = !(_zahlVon("anim-nachgluehen", 0) > 0); });
     } catch (e) { rzSwallow(e, "roehre@panel"); }
     try { _dotKachelnAlle(); } catch (e) { rzSwallow(e, "roehre@kacheln"); }   // 08.11.2026 — Kopf steckt in der Laufpunkt-Form
@@ -7849,7 +8031,7 @@ function mountAnimator(body, headerActions, opts) {
     try { _roehreHinweisZeigen(); } catch (_) {}
   }
   /** Mapbox kann keine eigenen WebGL-Ebenen mit Gelände wie MapLibre — dort wird die Röhre flach gezeichnet (Marc 06.11.2026). */
-  function _roehreMapbox() { return _roehreGewaehlt() && !window.__rzRoehre && !!map && map.__rzEngine === "mapbox"; }
+  function _roehreMapbox() { return (_roehreGewaehlt() || _spurGewaehlt()) && !window.__rzRoehre && !!map && map.__rzEngine === "mapbox"; }
   function _roehreHinweisZeigen() {
     document.querySelectorAll("[data-roehre-mapbox]").forEach(e => { e.hidden = !_roehreMapbox(); });
   }
@@ -7859,6 +8041,8 @@ function mountAnimator(body, headerActions, opts) {
     applog("info", "[röhre] " + JSON.stringify({ an: _flug.an, grund: _flug.grund, roehre: _roehre() }));
     return _flug.an;
   };
+  window.__rzSpurlinie = () => ({ an: _spurAn() && _flug.an, art: _spurArt(), ebene: !!(_flug.ebene && _flug.ebene.__rzSpur), bereich: _flug.ebene && _flug.ebene._ranges, stand: _flug.ebene && _flug.ebene._stand,
+                                  frac: _dotFracZuletzt, abschnitte: _flug.ebene && _flug.ebene.__rzSpur && _flug.ebene._tracks[0] ? _flug.ebene._tracks[0].abschnitte : null });   // Prüfstand
   window.__rzRoehreStand = () => ({ an: !!_flug.an, grund: _flug.grund, roehre: _roehre(), glut: _glutEinst(), mapbox: _roehreMapbox(),
                                     figur: !!_flug.figur,
                                     kopfFarbe: (() => { try { const t = (_flug.ebene && _flug.ebene._tracks || []).find(x => x && x.glut && x.kopfFarbe); return t ? Array.from(t.kopfFarbe) : null; } catch (_) { return null; } })(),
@@ -8128,6 +8312,7 @@ function mountAnimator(body, headerActions, opts) {
     try { if (map && map.getLayer(FLUG_EBENE)) map.removeLayer(FLUG_EBENE); } catch (_) {}
     if (map) { _flugBodenFiltern(false); map.__rzFlugMitte = false; }
     _flug.ebene = null; _flug.punkt = null; _flug.laufpunkt = null; _flug.an = false;
+    _signsLuftNeu();
   }
   /** `meldung`: nur beim Klick auf den Schalter erklären, warum es gerade nicht geht. */
   /** 18.10.2026 — eine Ebene ließ sich nicht anlegen (Karte lädt noch): einmal nachholen, sobald die Karte ruhig ist. */
@@ -8151,7 +8336,8 @@ function mountAnimator(body, headerActions, opts) {
         const pid = (typeof getActiveProject === "function" && getActiveProject()) ? getActiveProject().id : "";
         if (_flug.mapboxHinweis !== pid) {
           _flug.mapboxHinweis = pid;
-          toast(t("animator.roehre.mapbox", "Die 3D-Röhre gibt es nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet."), "info", 6000);
+          toast(_spurGewaehlt() ? t("animator.spur.mapbox", "Die Spur gibt es nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet.")
+            : t("animator.roehre.mapbox", "Die 3D-Röhre gibt es nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet."), "info", 6000);
         }
         try { _roehreHinweisZeigen(); } catch (_) {}
         return;
@@ -8182,7 +8368,17 @@ function mountAnimator(body, headerActions, opts) {
     let geist = false;
     try { geist = !!currentGhostEnabled(); } catch (_) {}
     _flug.mitGeist = geist && !(_roehre() && !document.getElementById("anim-mc-flug3d")?.checked);
-    const spuren = _flugSpuren(agl);
+    const spurAn = _spurAn() && !!window.rzSpur, spuren = spurAn ? _spurSpuren() : _flugSpuren(agl);
+    // Wechsel zwischen Spur und Röhre/Flug: andere Ebene
+    if (map.getLayer(FLUG_EBENE) && _flug.ebene && !!_flug.ebene.__rzSpur !== spurAn) { map.removeLayer(FLUG_EBENE); _flug.ebene = null; }
+    if (!map.getLayer(FLUG_EBENE) && spurAn) {
+      _flug.ebene = window.rzSpur.create(FLUG_EBENE, { laenge: _spurLaenge, jetzt: () => +window.__rzVideoSek || 0, dicke: () => Math.sqrt(currentLineWidth() / 3.5) });
+      const drueber = [FLUG_FIGUR, MODELL_EBENE, FLUG_PUNKT, FLUG_LAUFPUNKT].find(id => map.getLayer(id));   // die Spur liegt unter dem Laufpunkt
+      try { map.addLayer(_flug.ebene, drueber); } catch (e) {
+        applog("warn", "[spur] Ebene: " + e + " — neuer Versuch, sobald die Karte bereit ist");
+        _flug.ebene = null; _flugNochmal(); return;
+      }
+    }
     if (!map.getLayer(FLUG_EBENE)) {
       // 08.11.2026 — nachAufbau: die Röhre rechnet ihre Bodenhöhen beim Zoomen neu (feinere Geländekacheln); der 3D-Kopf
       // nimmt seine Höhe aus denselben Werten und muss danach neu gesetzt werden, sonst schwebt er neben der Röhre
@@ -8227,9 +8423,25 @@ function mountAnimator(body, headerActions, opts) {
     _flugQuellenHaken();
     try { refreshPreviewTrackData(); } catch (_) {}
     try { dotSetzen(_dotFracZuletzt || 0); } catch (_) {}
+    _signsLuftNeu();
   }
+  /** 30.12.2026 — Flug in der Luft an oder aus: Schilder mit `am_flug` wechseln zwischen Boden und Fluglinie. */
+  function _signsLuftNeu() { try { if (window.__rzSignsLuft) window.__rzSignsLuft.neu(); } catch (e) { rzSwallow(e, "schilder@luft"); } }
   function _flugBereich(ai0, ende) {
     if (!_flug.an || !_flug.ebene) return;
+    // Spur, Röhre und Fluglinie enden genau unter dem Laufpunkt (Bruchteil des Punktindex), nicht am nächsten Trackpunkt.
+    // 30.12.2026 — die Röhre ohne Nachglühen sprang bisher von Punkt zu Punkt (bei weit auseinanderliegenden Punkten
+    // ruckelte ihr Ende gegen das Fahrzeug). Mit Nachglühen kürzt der Shader nach der Zeit, dort reicht der nächste Punkt.
+    if (!_flug.mitHalo) {
+      const f = _flug.segJ != null ? _flug.segJ + _flug.segT : null;
+      if (f != null && !previewFullTrack() && Math.abs(ende - f) <= 1.01) ende = f;
+    }
+    if (_flug.ebene.__rzSpur) {
+      const letzter = currentCoords ? currentCoords.length - 1 : 0;
+      _flug.ebene.setRanges([[ai0, ende]]);
+      _flug.ai0 = ai0; _flug.voll = ende >= letzter && ai0 === 0;
+      return;
+    }
     const lot = _flug.lot;
     let j0 = 0; while (j0 < lot.length && lot[j0] < ai0) j0++;
     let j1 = lot.length - 1; while (j1 >= 0 && lot[j1] > ende) j1--;
@@ -8238,6 +8450,20 @@ function mountAnimator(body, headerActions, opts) {
                            ...(_flug.mitHalo ? [[ai0, ende]] : [])]);
     _flug.ai0 = ai0; _flug.voll = ende >= (currentCoords ? currentCoords.length - 1 : 0) && ai0 === 0;
   }
+  /** Die eine Spur für rz-spur.js: Farben und Nachglühen wie bei Röhre und Fluglinie. */
+  function _spurSpuren() {
+    const f = _flugSegFarben(currentCoords.length), G = _glutDaten(_glutEinst()), weg = _spurWeg(), zeiten = G || weg ? _glutZeiten() : null, glut = G && zeiten ? { sek: G.sek, stufen: G.stufen } : null;
+    _flug.farbKey = _flugFarbSchluessel(); _flug.gefaerbt = !!f; _flug.mitHalo = false; _flug.glutZ = zeiten;
+    const abschnitte = _spurAbschnitte();
+    _flug.spurKey = JSON.stringify(abschnitte);
+    return [{ coords: currentCoords, color: f && !glut ? "#ffffff" : G ? G.ende : currentLineColor(), segColors: f && !glut ? f.seg : null, opacity: _hauptDeckkraft(), abschnitte, zeiten, glut, weg, linienPx: currentLineWidth() }];
+  }
+  /** Laufpunkt-Form geändert (Kachel, Etappe): die Spur zieht nach. */
+  function _spurPruefen() {
+    if (!_flug.an || !_flug.ebene || !_flug.ebene.__rzSpur || !currentCoords || JSON.stringify(_spurAbschnitte()) === _flug.spurKey) return;
+    _flug.ebene.setTracks(_spurSpuren());
+  }
+  const _flugSpurenNeu = () => _flug.ebene && _flug.ebene.__rzSpur ? _spurSpuren() : _flugSpuren(_flug.agl);
   /** Die Spuren der Fluglinie: Schatten, Lotlinien, ggf. Geist, Hauptlinie. */
   function _flugSpuren(agl) {
     const n = currentCoords.length, farbe = currentLineColor(), lw = currentLineWidth(), lot = _flug.lot;
@@ -8377,7 +8603,7 @@ function mountAnimator(body, headerActions, opts) {
     if (!_flug.an || !_flug.ebene || !_flug.agl || !currentCoords || _flug.agl.length !== currentCoords.length) return;
     if (_flugFarbSchluessel() === _flug.farbKey) return;
     const r = _flug.ebene._ranges ? _flug.ebene._ranges.map(x => x && x.slice()) : null;
-    _flug.ebene.setTracks(_flugSpuren(_flug.agl));
+    _flug.ebene.setTracks(_flugSpurenNeu());
     if (r) _flug.ebene.setRanges(r);
   }
   /** 08.11.2026 (Marc, Mammut-Video: „der Pfeil rennt der Spur davon“) — die Röhre bekommt beim Aufbau die Videosekunde je
@@ -8385,15 +8611,16 @@ function mountAnimator(body, headerActions, opts) {
    *  Dauer/Intro, lief der Laufpunkt nach der neuen Zeit, die Röhre nach der alten: der Kopf zog ihr davon (gemessen 4 %,
    *  bei 9 s 550 m). Jetzt: andere Zeiten als beim Aufbau → Spuren neu setzen (Bereiche bleiben). */
   function _flugGlutPruefen() {
-    if (!_flug.an || !_flug.ebene || !_flug.mitHalo || !_flug.agl || !currentCoords || _flug.agl.length !== currentCoords.length) return;
+    if (!_flug.an || !_flug.ebene || !(_flug.mitHalo || (_flug.ebene.__rzSpur && _flug.glutZ)) || !_flug.agl || !currentCoords || _flug.agl.length !== currentCoords.length) return;
     const z = _glutZeiten();
     if (!z || z === _flug.glutZ) return;
     const r = _flug.ebene._ranges ? _flug.ebene._ranges.map(x => x && x.slice()) : null;
-    _flug.ebene.setTracks(_flugSpuren(_flug.agl));
+    _flug.ebene.setTracks(_flugSpurenNeu());
     if (r) _flug.ebene.setRanges(r);
   }
   /** Laufpunkt in der Luft nach einer Änderung des Aussehens neu zeichnen (dotEbenenAufbauen). */
   function _flugPunktNeu() {
+    try { _spurPruefen(); } catch (e) { applog("warn", "[spur] Art nachziehen: " + e); }
     try { if (_flug.an && _flug.letztPos) _flugPunkt(_flug.letztPos, _flug.letztBrg); } catch (e) { applog("warn", "[flug3d] Laufpunkt neu: " + e); }
   }
   function _flugPunkt(pos, brg, sk) {
@@ -8408,19 +8635,6 @@ function mountAnimator(body, headerActions, opts) {
     for (let i = Math.max(0, best - 60); i <= Math.min(n - 1, best + 60); i++) { const d = d2(i); if (d < bd) { bd = d; best = i; } }
     if (bd > 1e-6) for (let i = 0; i < n; i++) { const d = d2(i); if (d < bd) { bd = d; best = i; } }
     _flug.idx = best;
-    // 05.10.2026 (Klicktest: beim Abspielen hing die Fluglinie dem Punkt hinterher) — die Bodenlinie läuft gedrosselt
-    // über den Karten-Worker (rzSetDataLatest), der Punkt sofort. Die Fluglinie braucht keinen Worker: ihr Ende folgt
-    // hier direkt dem Punkt (außer „ganzer Track“).
-    // Nur wenn die Bodenlinie gerade teilweise läuft — in Ruhe am Start zeigt sie den ganzen Track (v0.9.469), dann bleibt das so.
-    try { if (!previewFullTrack() && _flug.voll === false) _flugBereich(_flug.ai0 || 0, Math.max(_flug.ai0 || 0, _flug.mitHalo ? Math.min(n - 1, best + 1) : best)); } catch (_) {}
-    if (document.getElementById("anim-dot-show")?.checked === false || !_dotLuft) {
-      _flug.punkt.setTracks([]); if (_flug.laufpunkt) _flug.laufpunkt.setPunkt(null);
-      if (_flug.figur) _flug.figur.setFigur(null);   // 06.11.2026 — Laufpunkt aus: auch kein 3D-Kopf
-      _modell3dSetzen(null);
-      return;
-    }
-    // Punkt = sehr kurze Strecke mit runden Enden: etwa 1 Bildpunkt lang, aber mindestens 3 m — Merkator in float32
-    // löst nur ~2–4 m auf (1e-7° ergab Richtung 0 → unsichtbar, 7 m bei Zoom 15 eine Pille statt eines Kreises)
     // Höhe zwischen den Nachbarpunkten (Projektion auf das nähere Segment) — der Punkt sitzt sonst stufig neben der Linie
     let h = _flug.agl[best] || 0;
     _flug.segJ = null; _flug.segT = 0;
@@ -8435,6 +8649,22 @@ function mountAnimator(body, headerActions, opts) {
       _flug.segJ = j; _flug.segT = tt;
       break;
     }
+    // 05.10.2026 (Klicktest: beim Abspielen hing die Fluglinie dem Punkt hinterher) — die Bodenlinie läuft gedrosselt
+    // über den Karten-Worker (rzSetDataLatest), der Punkt sofort. Röhre, Spur und Fluglinie brauchen keinen Worker: ihr Ende
+    // folgt hier direkt dem Punkt (außer „ganzer Track“) — auf den Bruchteil genau, auch wenn der Laufpunkt ausgeblendet ist.
+    // Nur wenn die Bodenlinie gerade teilweise läuft — in Ruhe am Start zeigt sie den ganzen Track (v0.9.469), dann bleibt das so.
+    try {
+      if (_flug.ebene && !previewFullTrack() && _flug.voll === false)
+        _flugBereich(_flug.ai0 || 0, Math.max(_flug.ai0 || 0, _flug.mitHalo ? Math.min(n - 1, best + 1) : _flug.segJ != null ? _flug.segJ + _flug.segT : best));
+    } catch (e) { rzSwallow(e, "flug3d@bereich"); }
+    if (document.getElementById("anim-dot-show")?.checked === false || !_dotLuft) {
+      _flug.punkt.setTracks([]); if (_flug.laufpunkt) _flug.laufpunkt.setPunkt(null);
+      if (_flug.figur) _flug.figur.setFigur(null);   // 06.11.2026 — Laufpunkt aus: auch kein 3D-Kopf
+      _modell3dSetzen(null);
+      return;
+    }
+    // Punkt = sehr kurze Strecke mit runden Enden: etwa 1 Bildpunkt lang, aber mindestens 3 m — Merkator in float32
+    // löst nur ~2–4 m auf (1e-7° ergab Richtung 0 → unsichtbar, 7 m bei Zoom 15 eine Pille statt eines Kreises)
     _flug.letztPos = pos;
     try { _flug.punktZoom = map.getZoom(); } catch (_) {}
     let mpp = 3; try { mpp = 156543.03 * Math.cos(pos[1] * Math.PI / 180) / Math.pow(2, map.getZoom()); } catch (_) {}
@@ -8698,7 +8928,7 @@ function mountAnimator(body, headerActions, opts) {
   function _auswBei(tz) {
     if (!_auswKurve || !window.rzSichtAusweichen) return null;
     const w = window.rzSichtAusweichen.wert(_auswKurve, tz);
-    if (!(w && (w.dp > 1e-3 || w.dz > 1e-4))) return null;
+    if (!(w && (w.dp > 1e-3 || Math.abs(w.dz) > 1e-4))) return null;
     const f = (window.__rzRenderMode || window.__rzStepMode) ? 1 : Math.max(0, Math.min(1, (performance.now() - _auswSeit) / AUSW_EINBLEND_MS));
     return f >= 1 ? w : Object.assign({}, w, { dp: w.dp * f, dz: w.dz * f });
   }
@@ -8726,7 +8956,7 @@ function mountAnimator(body, headerActions, opts) {
       const ter = map.getTerrain();
       const n0 = currentCoords.length;
       const schluessel = [_kamSig(events), JSON.stringify(events.filter(e => e && _KAM_LANES.includes(e.kind)).map(e => e.anchor)), Math.round(totalMs), n0,
-        currentCoords[0], currentCoords[n0 - 1], ti, tf, A, B, pitch0, rot0, fitBase, cine, folgen, hPx, fov, ter.source, ter.exaggeration,
+        currentCoords[0], currentCoords[n0 - 1], ti, tf, A, B, pitch0, rot0, fitBase, cine, folgen, _folgeRuhe(), !!(_ruheStand && _ruheStand.gelaende), hPx, fov, ter.source, ter.exaggeration,
         _paceMap ? _paceMap.length + ":" + _paceMap[Math.floor(_paceMap.length / 2)] : 0].join("§");
       if (schluessel === _auswSchluessel && _auswKurve) return Promise.resolve(true);
       if (_auswLaeuft && _auswLaeuft.schluessel === schluessel) return _auswLaeuft.p;
@@ -8752,7 +8982,7 @@ function mountAnimator(body, headerActions, opts) {
         const ip = interpolateCameraJs(evZ, tz, pitch0, rot0, undefined, fitBase, { cinematic: cine });
         const f = trackFracAusAnkerHaupt(Math.max(A, Math.min(B, a)));
         let mitte = ip.center ? ip.center.slice(0, 2)
-          : (folgen ? _mitVersatz((_folgePunkt(f) || []).slice(0, 2), ip) : (fitMitte ? _mitVersatz(fitMitte, ip) : null));
+          : (folgen ? _mitVersatz((_folgePunkt(f, a) || []).slice(0, 2), ip) : (fitMitte ? _mitVersatz(fitMitte, ip) : null));
         if (!mitte || !isFinite(mitte[0]) || !isFinite(mitte[1])) { proben.push({ t: tz }); continue; }
         // 30.10.2026 (Suite, Hochflug: Neigung blieb in 450 km Höhe bei 64° statt ~70°) — weit draußen (Zoom unter 11)
         // verdecken Geländefalten nichts, was man sieht: dort nicht ausweichen
@@ -8773,17 +9003,17 @@ function mountAnimator(body, headerActions, opts) {
         for (const q of proben) {
           if (!q.mitte) continue;
           const h = dem.hoehe(q.mitte[0], q.mitte[1]) || 0;
-          const kam = SA.kameraPos(q.mitte, h, q.zoom, q.neigung, q.richtung, hPx, fov);
-          for (let u = 0; u <= 1; u += 0.1) ray.push([kam.lng + (q.ziele[0][0] - kam.lng) * u, kam.lat + (q.ziele[0][1] - kam.lat) * u]);
+          for (const [dp, dz] of (q.neigung > 70 ? [[0, 0], [10, -0.5], [25, -1], [55, -1]] : [[0, 0]])) { const kam = SA.kameraPos(q.mitte, h, q.zoom - dz, q.neigung - dp, q.richtung, hPx, fov);   // flacher Blick: auch die Orte beim Aufrichten
+          for (let u = 0; u <= 1; u += 0.1) ray.push([kam.lng + (q.ziele[0][0] - kam.lng) * u, kam.lat + (q.ziele[0][1] - kam.lat) * u]); }
         }
         await dem.laden(ray, _ph(2));
-        const kurve = SA.plan(proben, { hoehe: dem.hoehe, hoehePx: hPx, fov, dauerS, rampeS: 3 });
+        const kurve = SA.plan(proben, { hoehe: dem.hoehe, hoehePx: hPx, fov, dauerS, rampeS: _folgeRuhe() > 0 ? 5 : 3, ruhig: _folgeRuhe() > 0 });
         if (_auswLaeuft && _auswLaeuft.schluessel !== schluessel) return false;   // inzwischen überholt
-        const _neu = (kurve.geloest > 0) ? kurve : null;
+        const _neu = (kurve.geloest + kurve.gehoben > 0) ? kurve : null;
         if (_neu && (!_auswKurve || _previewRaf)) _auswSeit = performance.now();   // während des Abspielens: einblenden
         _auswKurve = _neu;
         _auswSchluessel = schluessel;
-        applog("info", `[ausweichen] ${proben.length} Stellen, verdeckt ${kurve.verdeckt}, ausgewichen ${kurve.geloest} — ${Math.round(performance.now() - t0)} ms (Gelände z${dem.z})`);
+        applog("info", `[ausweichen] ${proben.length} Stellen, verdeckt ${kurve.verdeckt}, ausgewichen ${kurve.geloest}, angehoben ${kurve.gehoben} — ${Math.round(performance.now() - t0)} ms (Gelände z${dem.z})`);
         return true;
       })().catch((e) => { applog("warn", "[ausweichen] " + e); _auswKurve = null; return false; })
         .finally(() => { if (_auswLaeuft && _auswLaeuft.schluessel === schluessel) _auswLaeuft = null; });
@@ -9126,6 +9356,7 @@ function mountAnimator(body, headerActions, opts) {
     st.layers.map((l, i) => ({ id: l.id, r: rang(l.id), i })).filter((x) => x.r >= 0)
       .sort((a, b) => (a.r - b.r) || (a.i - b.i))
       .forEach((x) => { try { if (map.getLayer(x.id)) map.moveLayer(x.id); } catch (_) {} });
+    if (window.__rzSignsLuft) window.__rzSignsLuft.heben();
     _bodenPunktHeben(st.layers);   // 25.10.2026 — WebGL-Laufpunkt (fehlt in getStyle(): eigene Ebenen sind nicht serialisierbar)
   }
   /** Laufpunkt-Ebene anim-dot-gl in die Laufpunkt-Schicht: über Linien, Fotos, Schildern, unter dem Etappen-Editor. Liegt
@@ -9154,10 +9385,13 @@ function mountAnimator(body, headerActions, opts) {
     };
     if (!want) { removePins(); return; }
     const color = currentLineColor();
+    // 28.12.2026 — steht am Ziel das Fahrzeug, entfällt dort der Zielpunkt; bei Rundtouren auch der Startpunkt darunter
+    let fz = false, rund = false;
+    try { fz = _fzAmZiel(); rund = fz && _istRundtour(); } catch (_) {}
     const data = { type: "FeatureCollection", features: [
       { type: "Feature", properties: { kind: "start" }, geometry: { type: "Point", coordinates: currentCoords[0] } },
       { type: "Feature", properties: { kind: "end" },   geometry: { type: "Point", coordinates: currentCoords[currentCoords.length - 1] } },
-    ]};
+    ].filter(f => !(fz && (f.properties.kind === "end" || rund))) };
     // v0.9.621 — Dezent-Modus: Haupt-Tour ohne Start/End-Pins (die Schwarm-
     // Touren haben auch keine; der wandernde End-Pin war der „riesige Kreis").
     if (hauptDezent()) {
@@ -10039,23 +10273,6 @@ function mountAnimator(body, headerActions, opts) {
   }
   function dotStil()    { return document.getElementById("anim-dot-style")?.value || "dot"; }
   function dotFzStil()  { const v = document.getElementById("anim-dot-fz-stil")?.value; return FZ_STILE.includes(v) ? v : "plakette"; }
-  /** 08.11.2026 — Tempo der Bewegung der 3D-Modelle (Beine, Pedale, Räder, Rotor): Faktor 0,25 … 3, 1 = Grundtakt. */
-  const AUTO_FORMEN = { auto: "Kombi", auto_klein: "Kleinwagen", auto_limousine: "Limousine", auto_suv: "SUV", auto_sport: "Sportwagen",
-                        auto_cabrio: "Cabrio", auto_pickup: "Pick-up", auto_van: "Kleinbus", auto_gelaende: "Geländewagen" };
-  // 10.11.2026 (Marc: „such mal verschiedene Drohnen-Modelle und baue das an“) — sechs Drohnen-Bauformen, Auswahl wie die Autos
-  const DROHNEN_FORMEN = { drohne: "Faltdrohne", drohne_mini: "Mini mit Schutzkäfig", drohne_fpv: "FPV mit Ringen", drohne_race: "FPV-Racer",
-                           drohne_360: "360°-Drohne", drohne_profi: "Profi-Kameradrohne" };
-  // 02.12.2026 (Nutzer: „Leider ist es ein Alkoven, kein Kastenwagen“) — zwei Wohnmobil-Bauformen
-  const WOHNMOBIL_FORMEN = { wohnmobil: "Alkoven", wohnmobil_kasten: "Kastenwagen", wohnmobil_t3: "Bus im T3-Stil" };   // T3: 09.12.2026 (Nutzerwunsch)
-  // 20.12.2026 (Marc: „Weihnachtsversion mit einem 3D-Schlitten als Laufpunkt“ + „Weihnachtsmann als Wanderer“)
-  const WANDERER_FORMEN = { wanderer: "Wanderer", wanderer_weihnachtsmann: "Weihnachtsmann" };
-  /** Laufpunkt-Formen mit wählbarer 3D-Bauform: Liste, verstecktes Feld, Zeilentitel, Präfix der Übersetzungen */
-  const MODELL_FORMEN = {
-    auto:   { formen: AUTO_FORMEN, feld: "anim-dot-modell-auto", titel: ["animator.dot.auto_form", "Auto-Form"], i18n: "animator.dot.auto_" },
-    drohne: { formen: DROHNEN_FORMEN, feld: "anim-dot-modell-drohne", titel: ["animator.dot.drohne_form", "Drohnen-Form"], i18n: "animator.dot.drohne_" },
-    wohnmobil: { formen: WOHNMOBIL_FORMEN, feld: "anim-dot-modell-wohnmobil", titel: ["animator.dot.wohnmobil_form", "Wohnmobil-Form"], i18n: "animator.dot.wohnmobil_" },
-    wanderer: { formen: WANDERER_FORMEN, feld: "anim-dot-modell-wanderer", titel: ["animator.dot.wanderer_form", "Wanderer-Figur"], i18n: "animator.dot.wanderer_" },
-  };
   function _modellForm(art) { const m = MODELL_FORMEN[art]; if (!m) return art; const v = document.getElementById(m.feld)?.value; return m.formen[v] ? v : art; }
   function dotModellAuto() { return _modellForm("auto"); }
   function dotModellDrohne() { return _modellForm("drohne"); }
@@ -10279,6 +10496,7 @@ function mountAnimator(body, headerActions, opts) {
     }
     // 09.09.2026 — in der Kette trägt der Laufpunkt das Aussehen der LAUFENDEN
     // Etappe (Form, Größe, Farbe je Track); sonst Track 1.
+    if (_isStaticFrame) { try { _dotFracZuletzt = _fzAmZiel() ? currentCoords.length - 1 : 0; updateStaticPinsPreview(); } catch (_) {} }
     const dst = _dotStilAktuell();
     _dotStufeZuletzt = dst.key;
     const farbe = dst.farbe;
@@ -10624,7 +10842,7 @@ function mountAnimator(body, headerActions, opts) {
   // Marc 08.11.2026: „beim Hubschrauber muss der Rotor aber weiter drehen!“ — Rotor und Brennerflamme laufen an der
   // Videozeit weiter, auch im Stand (Schweben, Halt); keine Ruhepose.
   // 10.11.2026 — Drohnen (alle Bauformen) schweben mit laufenden Rotoren
-  const _MODELL_UHR = new Set(["hubschrauber", "heissluftballon"]);
+  const _MODELL_UHR = new Set(["hubschrauber", "heissluftballon", "flugzeug_klein", "flugzeug_doppel"]);   // + Propeller (28.12.2026)
   const _modellUhr = (art) => _MODELL_UHR.has(art) || /^drohne(_|$)/.test(String(art || ""));
   function _modellBewegung(art, frac) {
     const R = window.rzModelle, Z0 = R && R.ZYKLUS[art];
@@ -10888,8 +11106,32 @@ function mountAnimator(body, headerActions, opts) {
     return Math.min(1, d / 0.6) * (0.5 - 0.5 * Math.cos(2 * Math.PI * d / 1.6));
   }
   window.__rzDotPuls = (f) => _dotPuls(f);   // Prüfstand (test_karten_darstellung: Atmen in Pausen)
+  /** 28.12.2026 (Marc) — Tour-Map: die Karte zeigt die fertige Strecke, also steht das Fahrzeug am ZIEL (vorher am Start; die
+   *  Spur führte dann vor ihm her). Gilt für Fahrzeuge und Figuren (2D und 3D); Kugel, Pfeil, Leuchtpunkt, eigenes Bild bleiben. */
+  function _fzAmZiel() {
+    if (!_isStaticFrame || !map || !Array.isArray(currentCoords) || currentCoords.length < 2 || hauptDezent()) return false;
+    const st = _dotStilAktuell(currentCoords.length - 1);
+    return !!st.show && FAHRZEUGE.includes(st.style);
+  }
+  /** Rundtour: Start und Ziel liegen so nah beieinander, dass das Fahrzeug den Startpunkt verdeckt (4 % der Streckenausdehnung). */
+  function _tmZielInsBild() {   // nach dem Einpassen: das Fahrzeug am Ziel darf nicht am Bildrand abgeschnitten sein
+    if (!_fzAmZiel() || !_dotLuft) return;
+    const el = map.getContainer(), z = currentCoords[currentCoords.length - 1], m = 0.62 * (_dotLuft.modellPx || _dotLuft.cssPx || 48);
+    for (let i = 0; i < 20; i++) {
+      const p = map.project(z);
+      if (p.x >= m && p.y >= m && p.x <= el.clientWidth - m && p.y <= el.clientHeight - m) return;
+      map.jumpTo({ zoom: map.getZoom() - 0.05 });
+    }
+  }
+  function _istRundtour() {
+    const c = currentCoords, n = c.length; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of c) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    return _meterZwischen(c[0], c[n - 1]) < 0.04 * _meterZwischen([x0, y0], [x1, y1]);
+  }
+  window.__rzFzAmZiel = () => ({ ziel: _fzAmZiel(), dot: window.__rzDotZuletzt, frac: _dotFracZuletzt });   // Prüfstand
   function dotSetzen(frac) {
     if (!map || !currentCoords) return;
+    if (_isStaticFrame) { try { if (_fzAmZiel()) frac = currentCoords.length - 1; } catch (_) {} }
     try {
       const src = map.getSource("anim-dot");
       if (!src) return;
@@ -11306,6 +11548,7 @@ function mountAnimator(body, headerActions, opts) {
         const i = parseInt(String(h.ref || "").slice(3), 10), s = _fsSchilderAlle()[i], ref = "fs:" + i;
         if (!_fsAktiv(s) || hat(ref)) continue;
         const w = _fsWerte(s), mk = (kind, anchor, werte, easing) => Object.assign({ kind, anchor, easing, standard: true, stopp: ref }, werte);
+        if (folgt && !w.kreisen) w.zoom *= 1 - _folgeRuhe();   // 28.12.2026 — ruhiger Flug: am Foto nur sacht heran
         if (!w.kamera) continue;   // Pause ohne Heranfahren: der Halt bleibt (Tempo-Kurve), die Kamera folgt der Basis
         const p0 = anker(h.ab_s - w.anflug), pa = anker(h.ab_s), pb = anker(h.bis_s), p1 = anker(h.bis_s + w.abflug);
         const B0 = bei(p0), Ba = bei(pa), Bb = bei(pb), B1 = bei(p1);
@@ -11318,6 +11561,12 @@ function mountAnimator(body, headerActions, opts) {
         if (B0.z != null && Ba.z != null && Bb.z != null && B1.z != null) neu.push(
           mk("zoom", p0, { value_absolute: B0.z, value_offset: 0 }, "linear"), mk("zoom", pa, { value_absolute: Ba.z + w.zoom, value_offset: 0 }, "ease_in_out"),
           mk("zoom", pb, { value_absolute: Bb.z + w.zoom, value_offset: 0 }, "linear"), mk("zoom", p1, { value_absolute: B1.z, value_offset: 0 }, "ease_in_out"));
+        // 28.12.2026 — ruhiger Flug: kein Schwenk aufs Foto und zurück; die Kamera gleitet mit dem Halt aus (die Bahn rechnet
+        // über die Zeit). Nur das (abgeschwächte) Heranzoomen bleibt — dabei rückt die Zone den Punkt von selbst zur Mitte.
+        if (folgt && !w.kreisen && _folgeRuhe() > 0) {
+          if (w.zoom) ersetze(p0, p1, ["zoom"], neu.filter(e => e.kind === "zoom"));
+          continue;
+        }
         ersetze(p0, p1, ["center", "zoom"], neu);
         if (w.kreisen && pb > pa) {
           // volle Runde in Viertelschritten (die Richtung nimmt zwischen zwei Keyframes den kürzeren Weg); Ende = Anfang + 360
@@ -11349,7 +11598,7 @@ function mountAnimator(body, headerActions, opts) {
     try {
       const trim = (_tlBar && typeof _tlBar.getTrim === "function") ? _tlBar.getTrim() : {};
       return JSON.stringify([((_tempoInfo && _tempoInfo.halte) || []).map(h => [h.kamera, h.ab_s, h.bis_s, h.ref]),
-        _fsSchilderAlle().map((s, i) => _fsAktiv(s) ? [i, s.lon, s.lat, _fsWerte(s)] : 0), trim.start, trim.end, animSekunden(), effectiveFitZoomBase()]);
+        _fsSchilderAlle().map((s, i) => _fsAktiv(s) ? [i, s.lon, s.lat, _fsWerte(s)] : 0), trim.start, trim.end, animSekunden(), effectiveFitZoomBase(), _folgeRuhe()]);
     } catch (_) { return ""; }
   }
   function _standardKeyframes() {
@@ -12868,7 +13117,7 @@ function mountAnimator(body, headerActions, opts) {
       if (fc) cam.center = _mitVersatz([fc.center.lng ?? fc.center[0], fc.center.lat ?? fc.center[1]], interp);
     } else if (folgt) {
       const cf = trackFracAusAnkerHaupt(anchor);
-      const tp = _folgePunkt(cf) || currentCoords[Math.max(0, Math.min(currentCoords.length - 1, Math.round(cf)))];
+      const tp = _folgePunkt(cf, anchor) || currentCoords[Math.max(0, Math.min(currentCoords.length - 1, Math.round(cf)))];
       cam.center = _mitVersatz(tp.slice ? tp.slice(0, 2) : tp, interp);
     }
     // 07.10.2026 — die Handkamera steckt in den Standard-Keyframes (_basisKeyframes)
@@ -13080,7 +13329,7 @@ function mountAnimator(body, headerActions, opts) {
       }
     } else if (cameraFollow) {
       _flugMitteSoll = null;
-      const tp = _folgePunkt(coordFrac) || currentCoords[coordIdx];
+      const tp = _folgePunkt(coordFrac, anchor) || currentCoords[coordIdx];
       easeArgs.center = _mitVersatz(tp.slice ? tp.slice(0, 2) : tp, interp);
       // 05.10.2026 — Flug in der Luft: Bildmitte in Flughöhe (sonst zielt die Kamera auf den Boden darunter)
       if (_flugLuftAn()) {
@@ -13112,26 +13361,8 @@ function mountAnimator(body, headerActions, opts) {
     if (easeArgs.center) _seedLngAccum(easeArgs.center[0]);
     // position-padding wird weiterhin mit smooth Fade-Out zwischen Zoom 4
     // und 8 gewichtet (zoom <= 4: 100 %, 4..8: linear, >= 8: 0 %).
-    const _zf = Math.max(0, Math.min(1, (8 - easeArgs.zoom) / 4));
-    if (_zf > 0 && interp.position) {
-      const sx = (interp.position.x || 0) * _zf;
-      const sy = (interp.position.y || 0) * _zf;
-      try {
-        const vp = map.getCanvas();
-        const vpW = (vp && vp.clientWidth)  || 1920;
-        const vpH = (vp && vp.clientHeight) || 1080;
-        const padX = Math.abs(sx) / 100 * vpW;
-        const padY = Math.abs(sy) / 100 * vpH;
-        easeArgs.padding = {
-          top:    sy < 0 ? padY : 0,
-          bottom: sy > 0 ? padY : 0,
-          left:   sx > 0 ? padX : 0,
-          right:  sx < 0 ? padX : 0,
-        };
-      } catch (_) {}
-    } else {
-      easeArgs.padding = { top: 0, bottom: 0, left: 0, right: 0 };
-    }
+    // 30.12.2026 — dazu die Höhe des Laufpunkts im Bild (_kamPadding, wie im Probelauf)
+    easeArgs.padding = _kamPadding(interp, easeArgs.zoom);
     // 29.10.2026 — automatische Kamera weicht Geländefalten aus (wie Probelauf und Video). Ist die Kurve nicht aktuell,
     // wird sie im Hintergrund gebaut und die Stelle danach noch einmal gezeigt.
     { const _tzA = ankerZuZeit(anchor, _sTi, _sTf, _sTa, _sTb);
@@ -13381,6 +13612,9 @@ function mountAnimator(body, headerActions, opts) {
   // aufzulösen, damit die Kamera smooth dorthin pant statt einzufrieren+springen.
   function _trackPointAtAnchor(anchor) {
     if (!currentCoords || currentCoords.length < 1) return null;
+    // 28.12.2026 — ruhiger Flug: der Anflug endet (und der Abflug beginnt) auf der ruhigen Bahn, nicht auf dem Laufpunkt —
+    // sonst springt die Kamera im ersten Bild der Fahrt um bis zu einem Drittel des Bildes
+    if (_folgeRuhe() > 0 && document.getElementById("anim-camera-follow")?.checked) { const r = _ruhePunkt(anchor); if (r) return r; }
     const idx = trackIdxFromTimelineAnchor(anchor);
     const p = currentCoords[idx];
     return (p && p.length >= 2) ? [p[0], p[1]] : null;
@@ -13415,7 +13649,7 @@ function mountAnimator(body, headerActions, opts) {
   }
   /** Bildmitte eines Keyframes ohne feste Mitte: der Trackpunkt („Kamera folgt dem Track“ an) oder die Gesamtsicht. */
   function _kfBasisMitte(anchor) {
-    if (document.getElementById("anim-camera-follow")?.checked) return _folgePunkt(trackFracAusAnkerHaupt(anchor)) || _trackPointAtAnchor(anchor);
+    if (document.getElementById("anim-camera-follow")?.checked) return _folgePunkt(trackFracAusAnkerHaupt(anchor), anchor) || _trackPointAtAnchor(anchor);
     const fc = fitKameraGesamt();
     return fc ? [fc.center.lng ?? fc.center[0], fc.center.lat ?? fc.center[1]] : null;
   }
@@ -13423,6 +13657,60 @@ function mountAnimator(body, headerActions, opts) {
     const v = ip && ip.versatz;
     if (!ll || !v || (!v[0] && !v[1])) return ll;
     return [ll[0] + v[0], ll[1] + v[1]];
+  }
+  /** 30.12.2026 — Anteil 0…1, mit dem die Bildmitte am Laufpunkt hängt: 1 = folgt, 0 = fester Ausschnitt (Überblick),
+   *  dazwischen wie die Mitte selbst übergeblendet. */
+  function _folgeAnteil(evs, progress) {
+    if (!evs.length || !evs.some(e => e.value != null)) return 1;
+    const f = (e) => (e.value == null ? 1 : 0);
+    if (evs.length === 1 || progress <= _xv(evs[0])) return f(evs[0]);
+    for (let i = 0; i < evs.length - 1; i++) {
+      const a = evs[i], b = evs[i + 1], aa = _xv(a), ba = _xv(b);
+      if (progress >= aa && progress <= ba) return f(a) + (f(b) - f(a)) * _applyEasing(ba > aa ? (progress - aa) / (ba - aa) : 1, b.easing || "linear");
+    }
+    return f(evs[evs.length - 1]);
+  }
+  /** 30.12.2026 (Marc: „Etwas tiefer … oben bis 60 % frei“) — Höhe des Laufpunkts im Bild, 0,5 = Mitte … 0,75 = weit unten
+   *  (camera_punkt_y in %). Nur solange die Kamera dem Punkt folgt. */
+  function _punktHoehe() {
+    const v = parseFloat(document.getElementById("anim-follow-hoehe")?.value);
+    return isFinite(v) ? Math.max(50, Math.min(75, v)) / 100 : 0.5;
+  }
+  /** Rand der Karte (MapLibre-Padding) für ein Bild: Bildlage der Keyframes (läuft zwischen Zoom 4 und 8 aus) plus Höhe des
+   *  Laufpunkts. Der Rand verschiebt nur das Bild (wie ein Shift-Objektiv), die Kamera bleibt stehen. Scrubben, Probelauf
+   *  und Video rechnen hiermit. */
+  function _kamPadding(interp, zoom) {
+    const c = map.getCanvas(), W = (c && c.clientWidth) || 1920, H = (c && c.clientHeight) || 1080;
+    const zf = Math.max(0, Math.min(1, (8 - zoom) / 4)), p = interp && interp.position;
+    const x = p ? (p.x || 0) * zf / 100 * W : 0;
+    let y = p ? -(p.y || 0) * zf / 100 * H : 0;   // > 0 = Bildmitte nach unten
+    if (!_isStaticFrame && document.getElementById("anim-camera-follow")?.checked) {
+      y += (_punktHoehe() - 0.5) * 2 * H * (interp && interp.folge != null ? interp.folge : (interp && interp.center ? 0 : 1));
+    }
+    return { top: Math.max(0, y), bottom: Math.max(0, -y), left: Math.max(0, x), right: Math.max(0, -x) };
+  }
+  function _kamPaddingSetzen(pad) {
+    try {
+      const p = map.getPadding ? map.getPadding() : null;
+      if (p && ["top", "bottom", "left", "right"].every(k => Math.abs((p[k] || 0) - pad[k]) < 0.01)) return;
+      map.setPadding(pad);
+    } catch (_) {}
+  }
+  /** Ein stehen gebliebener Rand darf das Einpassen nicht verfälschen: MapLibre zählt ihn in cameraForBounds mit, der
+   *  Zoom der Gesamtsicht (Basis aller Zoom-Keyframes) würde sonst kleiner. Einmal je Karte. */
+  function _paddingFreiEinpassen(m) {
+    if (!m || m.__rzPadFrei || typeof m.cameraForBounds !== "function" || !m.transform || typeof m.transform.setPadding !== "function") return;
+    m.__rzPadFrei = true;
+    const NULL = { top: 0, bottom: 0, left: 0, right: 0 };
+    const hat = () => { const p = m.getPadding && m.getPadding(); return !!p && !!(p.top || p.bottom || p.left || p.right); };
+    const cfb = m.cameraForBounds.bind(m), fb = m.fitBounds.bind(m);
+    m.cameraForBounds = (b, o) => {
+      if (!hat()) return cfb(b, o);
+      const alt = Object.assign({}, m.getPadding());
+      m.transform.setPadding(NULL);
+      try { return cfb(b, o); } finally { m.transform.setPadding(alt); }
+    };
+    m.fitBounds = (b, o, e) => { if (hat()) m.setPadding(NULL); return fb(b, o, e); };
   }
   function _interpCenter(evs, progress) {
     const withVal = evs.filter(e => e.value != null);
@@ -13800,6 +14088,7 @@ function mountAnimator(body, headerActions, opts) {
         zoom_offset: z,
         center: c,
         position: posInterp,
+        folge: _folgeAnteil(centerEvs, progress),   // 30.12.2026 — wie sehr die Kamera gerade dem Punkt folgt (0…1)
         versatz: c ? null : _interpVersatz(centerEvs, progress),   // 15.10.2026 — Versatz folgender Keyframes
       };
     }
@@ -14063,6 +14352,7 @@ function mountAnimator(body, headerActions, opts) {
     // die ruhige Kamera minutenlang herausglitt). Jetzt: deterministische
     // Fit-Kamera pro Lauf, wie im Video.
     let _runFitCam = fitKameraGesamt();
+    if (_folgeRuhe() > 0) _ruheStand = _ruheRechnen(_folgeRuhe());   // 28.12.2026 — ruhiger Flug: dieser Stand gilt bis zum Ende des Laufs
     const _mcRun = null;   // 07.10.2026 — die Handkamera steckt in den Standard-Keyframes (_basisKeyframes)
     if (_mcRun) _runFitCam = { center: { lng: _mcRun.center[0], lat: _mcRun.center[1] }, zoom: _mcRun.zoom + _rzZoomShift(), manual: true };
     try { applog("info", "[runFitCam] " + (_mcRun ? "manuelle Kamera · " : "") + (_runFitCam
@@ -14289,7 +14579,7 @@ function mountAnimator(body, headerActions, opts) {
             else if (_fFollow) {
               // 29.09.2026 — derselbe Folgepunkt wie Probelauf/Laufpunkt (Tempo-Verteilung, gebrochener
               // Index, Kamerabahn); vorher linear über den Punktindex → Bildmitte und Pfeil liefen auseinander.
-              ll = _mitVersatz(_folgePunkt(trackFracAusAnkerHaupt(a)) || _fStatic, ip);
+              ll = _mitVersatz(_folgePunkt(trackFracAusAnkerHaupt(a), a) || _fStatic, ip);
             } else ll = _mitVersatz(_runFitCam
               ? [_runFitCam.center.lng ?? _runFitCam.center[0], _runFitCam.center.lat ?? _runFitCam.center[1]]
               : _fStatic, ip);
@@ -14748,12 +15038,13 @@ function mountAnimator(body, headerActions, opts) {
       }
       else if (cameraFollow2) {
         _didFollow = true;
-        const _tgt = _mitVersatz(_folgePunkt(coordFrac) || currentCoords[coordIdx], interp);
+        const _tgt = _mitVersatz(_folgePunkt(coordFrac, kamAnker) || currentCoords[coordIdx], interp);
         // v0.9.277 (Nutzer) — Kamera-Trägheit: EMA des Folge-Zentrums, zeitbasiert auf
         // 30fps-Render referenziert → Vorschau wirkt genauso träge wie das Video.
         // 14.10.2026 (Gleitschirm: Mitte änderte ihr Tempo sprunghaft, bis 21 m je Bild) — bei „Flug in der Luft“ mindestens
         // FLUG_TRAEGHEIT: die Kamera nimmt Fahrt sanft auf und ab (gemessen: größter Sprung 21 → 5 m)
-        const _inertia = Math.max((parseInt(document.getElementById("anim-follow-inertia")?.value, 10) || 0) / 100, _flugKameraRuhig() ? FLUG_TRAEGHEIT : 0);
+        // 28.12.2026 — ruhiger Flug: die Bahn ist schon ruhig, Nachziehen schöbe den Punkt aus der Zone
+        const _inertia = _folgeRuhe() > 0 ? 0 : Math.max((parseInt(document.getElementById("anim-follow-inertia")?.value, 10) || 0) / 100, _flugKameraRuhig() ? FLUG_TRAEGHEIT : 0);
         const _kRender = Math.max(0.005, Math.pow(1 - _inertia, 2));
         if (_inertia <= 0 || !_follLL) {
           _follLL = [_tgt[0], _tgt[1]];
@@ -14789,7 +15080,7 @@ function mountAnimator(body, headerActions, opts) {
       window.__rzKamLetzt = { frac: coordFrac, anker: kamAnker };   // Prüfstand: welche Bahn-Stelle dieses Bild zeigt
       // position-padding mit smooth Fade-Out zwischen Zoom 4 und 8
       // (zoom <= 4: 100 %, 4..8: linear, >= 8: 0 %). Siehe scrubPreview.
-      const _zfStep = Math.max(0, Math.min(1, (8 - (_rKam ? _rKam.zoom : _curZoom)) / 4));
+      _kamPaddingSetzen(_kamPadding(interp, _rKam ? _rKam.zoom : _curZoom));   // vor der Kamera: der Rand verschiebt nur das Bild
       if (jumpArgs.center) _seedLngAccum(jumpArgs.center[0]);  // v0.9.136
       // v0.9.318 — entkoppelte FreeCamera (WYSIWYG zum Render) statt setCenter/-Zoom.
       // 22.08.2026 — nur in markierten Abschnitten (Gewicht > 0) die FreeCamera;
@@ -14824,27 +15115,6 @@ function mountAnimator(body, headerActions, opts) {
           applog("info", `[faith-track] t=${(timelineProgress * totalMs / 1000).toFixed(2)}s zoom ${map.getZoom().toFixed(4)} pitch ${map.getPitch().toFixed(2)} bearing ${map.getBearing().toFixed(2)} center ${c.lng.toFixed(5)},${c.lat.toFixed(5)} elev ${((map.transform && map.transform.elevation) || 0).toFixed(1)} faithful ${_useFaithful} clamp ${!!(map.getCenterClampedToGround && map.getCenterClampedToGround())} start ${_startAnchor.toFixed(3)}`);
         }
       } catch (_) {}
-      // Padding ebenfalls mit zoomFade gewichten, damit der Welt-Offset
-      // genauso sanft ausläuft wie die Drehung.
-      if (_zfStep > 0 && interp.position) {
-        try {
-          const vp = map.getCanvas();
-          const vpW = (vp && vp.clientWidth)  || 1920;
-          const vpH = (vp && vp.clientHeight) || 1080;
-          const sx = (interp.position.x || 0) * _zfStep;
-          const sy = (interp.position.y || 0) * _zfStep;
-          const padX = Math.abs(sx) / 100 * vpW;
-          const padY = Math.abs(sy) / 100 * vpH;
-          map.setPadding({
-            top:    sy < 0 ? padY : 0,
-            bottom: sy > 0 ? padY : 0,
-            left:   sx > 0 ? padX : 0,
-            right:  sx < 0 ? padX : 0,
-          });
-        } catch (_) {}
-      } else {
-        try { map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (_) {}
-      }
       try {
         const src = map.getSource("preview-track");
         if (src) {
@@ -14956,7 +15226,7 @@ function mountAnimator(body, headerActions, opts) {
       const _fertig = () => { window.__rzStartPhase = { was: "fertig" }; window.__rzPreviewStep.ready = true; };
       // 29.10.2026 — erst die Ausweich-Kurve (die ruhige Kamera baut sie in ihre Stützstellen ein), dann wie bisher
       const _faithBuild0 = _faithBuild;
-      if (_faithBuild0) _faithBuild = () => _ausweichBereit(totalMs).then(() => _faithBuild0());
+      if (_faithBuild0) _faithBuild = () => _ruheBereit().then(() => _ausweichBereit(totalMs)).then(() => _faithBuild0());
       else { _ausweichBereit(totalMs).then(_fertig); return; }
       if (_faithBuild) _faithBuild().then(_fertig).catch((e) => { try { applog("warn", "[smooth-cam] Stützstellen: " + _fehlerText(e)); } catch (_) {} _ruhigeKameraGescheitert(e); _useFaithful = false; _faithCams = null; _faithGew = null; _fertig(); });
       else _fertig();
@@ -14972,7 +15242,7 @@ function mountAnimator(body, headerActions, opts) {
         _previewRaf = requestAnimationFrame(step);
       };
       const _faithBuild0 = _faithBuild;   // 29.10.2026 — erst die Ausweich-Kurve (höchstens DEM_WARTE_MS), dann die Stützstellen
-      _faithBuild = () => Promise.race([_ausweichBereit(totalMs), new Promise((ok) => setTimeout(ok, AUSW_WARTE_MS))]).then(() => _faithBuild0());   // warte-ok: Sanduhr am Play-Knopf
+      _faithBuild = () => Promise.race([_ruheBereit(), new Promise((ok) => setTimeout(ok, DEM_WARTE_MS))]).then(() => Promise.race([_ausweichBereit(totalMs), new Promise((ok) => setTimeout(ok, AUSW_WARTE_MS))])).then(() => _faithBuild0());   // warte-ok: Sanduhr am Play-Knopf
       _faithBuild().then(_los).catch((e) => {
         try { applog("warn", "[smooth-cam] Stützstellen-Aufbau fehlgeschlagen: " + _fehlerText(e)); } catch (_) {}
       _ruhigeKameraGescheitert(e);
@@ -15742,19 +16012,39 @@ function mountAnimator(body, headerActions, opts) {
   }
 
   /** 23.10.2026 — Dunst in der Ferne: Nebel über dem Gelände, beginnt erst ab einem Teil des Wegs zum Horizont (wie
-   *  `dunstStart` im Prototyp „GPS Studio Karten"). Himmel bleibt durchsichtig (Sternenhimmel/Hintergrund wie bisher).
+   *  `dunstStart` im Prototyp „GPS Studio Karten"). Den Himmel darüber liefert _himmel().
    *  Nicht bei transparentem Export (dort setzt der Render-Modus den Himmel selbst zurück). */
+  /** 30.12.2026 (Marc: „Wir brauchen auf jeden Fall einen schönen Himmel“) — Himmel über dem Horizont: unten hell im Dunst,
+   *  oben blau; auf dunklen Karten ein Nachthimmel. Weit herausgezoomt durchsichtig: dort steht der Sternenhimmel hinter der
+   *  Weltkugel. null = aus. */
+  function _himmel() {
+    const hk = document.getElementById("anim-himmel");
+    if (!hk || !hk.checked) return null;
+    let dunkel = false;
+    try {
+      const st = document.getElementById("anim-style")?.value || "";
+      const L = _currentKartenlook();
+      const land = st === "ofm_nacht" ? "#0c1519" : (st === "kartenlook" && L && typeof L.land === "string" && !L.satellit) ? L.land : "";
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(land);
+      if (m) dunkel = (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 < 0.35;
+    } catch (_) {}
+    const [oben, unten, dunst] = dunkel ? ["8, 16, 34", "44, 62, 84", "38, 54, 74"] : ["63, 134, 207", "217, 230, 240", "205, 216, 228"];
+    const ab = (rgb) => ["interpolate", ["linear"], ["zoom"], 7, `rgba(${rgb}, 0)`, 9, `rgba(${rgb}, 1)`];
+    return { oben: ab(oben), unten: ab(unten), dunst, dunkel };
+  }
+  window.__rzHimmel = () => _himmel();   // Prüfstand
   function _applyFerne() {
     try {
       if (!map || typeof map.setSky !== "function" || map.__rzEngine === "mapbox") return;
       if (window.__rzRenderMode && window.__rzRenderMode.transparent) return;
       const v = Math.max(0, Math.min(100, parseFloat(document.getElementById("anim-ferne")?.value) || 0));
-      if (v <= 0 || !currentTerrainOn()) { map.setSky({ "sky-color": "rgba(0,0,0,0)", "horizon-color": "rgba(0,0,0,0)", "fog-color": "rgba(0,0,0,0)", "atmosphere-blend": 0 }); return; }
+      const H = _himmel(), oben = H ? H.oben : "rgba(0,0,0,0)", unten = H ? H.unten : "rgba(0,0,0,0)";
+      if (v <= 0 || !currentTerrainOn()) { map.setSky({ "sky-color": oben, "horizon-color": unten, "fog-color": "rgba(0,0,0,0)", "atmosphere-blend": 0, "sky-horizon-blend": 0.9 }); return; }
       map.setSky({
-        "sky-color": "rgba(0,0,0,0)", "horizon-color": "rgba(0,0,0,0)", "atmosphere-blend": 0,
-        "fog-color": `rgba(205, 216, 228, ${(0.45 + 0.5 * v / 100).toFixed(3)})`,
+        "sky-color": oben, "horizon-color": unten, "atmosphere-blend": 0,
+        "fog-color": `rgba(${H ? H.dunst : "205, 216, 228"}, ${(0.45 + 0.5 * v / 100).toFixed(3)})`,
         "fog-ground-blend": +(1 - 0.9 * v / 100).toFixed(3),
-        "horizon-fog-blend": 0.4, "sky-horizon-blend": 0.5,
+        "horizon-fog-blend": 0.4, "sky-horizon-blend": H ? 0.9 : 0.5,
       });
       map.__rzFerne = v;
     } catch (_) {}
@@ -15895,6 +16185,8 @@ function mountAnimator(body, headerActions, opts) {
       }
       const starsRow = document.getElementById("anim-stars-row");   // Mapbox bringt seinen eigenen Himmel mit
       if (starsRow) starsRow.hidden = !!(spec && spec.engine === "mapbox");
+      const himmelRow = document.getElementById("anim-himmel-row");
+      if (himmelRow) himmelRow.hidden = !!(spec && spec.engine === "mapbox");
       const lightRow = document.getElementById("anim-mc-light-row");   // 07.09.2026: Tageszeit = Mapbox-Standard-Stil, sonst wirkungslos
       if (lightRow) lightRow.hidden = !(spec && spec.engine === "mapbox");
     } catch (_) {}
@@ -16029,6 +16321,7 @@ function mountAnimator(body, headerActions, opts) {
       common: Object.assign({ center: [10, 51], zoom: 4, pitch: currentPitch() }, _vorschauMsaa() ? { antialias: true, canvasContextAttributes: { antialias: true } } : {}),
     });
     map = made.map;
+    _paddingFreiEinpassen(map);   // 30.12.2026
     try { if (_bn) _bn.weg(); } catch (_) {}
     try { _bn = window.rzBergnamen ? window.rzBergnamen.erstellen(map, { einstellungen: _bnEinst, zeit: () => _bnZeit, belegt: _bnSchildDa }) : null; } catch (e) { applog("warn", "[bergnamen] " + e); }
     // 01.11.2026 — Einblendungen am Laufpunkt folgen jeder Kamerabewegung (nach Kamera + Punkt dieses Bildes)
@@ -17041,6 +17334,63 @@ function mountAnimator(body, headerActions, opts) {
       const a = _activeProject?.[_MODKEY];
       return (a && Number(a.duration_s)) || 12;
     }
+    /** 30.12.2026 (Beta-Tester, Gleitschirmflug: „Höchster Punkt“ stand unten im Gelände) — Schilder mit dem Feld `am_flug`
+     *  hängen bei „Flug in der Luft“ an der gezeichneten Fluglinie: Highlights und Fotos aus dem Flug. Das Feld setzt, wer
+     *  das Schild anlegt; ohne Feld bleibt es am Boden (Orte, Gipfel, Stationen, frei gesetzte). Von Hand verschoben → Feld
+     *  weg. Hier: Stelle auf der Strecke (0…1, wie _flugAglBei) oder null. */
+    function _animSignLuftAnteil(s) {
+      if (!s || !s.am_flug) return null;
+      const n = Array.isArray(currentCoords) ? currentCoords.length : 0;
+      if (n < 2) return null;
+      try {
+        const i = (typeof s.timeAnchor === "number") ? fracAusFortschritt(s.timeAnchor, n) : _animSignsNearestIdx(+s.lon, +s.lat, s.strecke_m);
+        return i >= 0 ? Math.max(0, Math.min(1, i / (n - 1))) : null;
+      } catch (_) { return null; }
+    }
+    window.__rzSignLuftAnteil = _animSignLuftAnteil;
+    const _ANIM_SIGNS_LUFT = "anim-signs-luft";
+    let _animSignsLuftEbene = null;
+    /** Höhe über Grund des Schilds `fi` in der Luft, null = am Boden */
+    function _animSignAgl(fi) {
+      const m = _animSignMetas[fi];
+      return (m && m.luftF != null && _animSignsLuftEbene && _flugLuftAn()) ? _flugAglBei(m.luftF) : null;
+    }
+    /** Was die Luft-Ebene gerade zeichnet: dieselben Bilder, Größen und Blenden wie die Schild-Ebene. */
+    function _animSignsLuftListe() {
+      const fc = map && map.__rzSignFC, raus = [];
+      if (!fc || !fc.features || !_flugLuftAn()) return raus;
+      const alle = _animSignsPreviewAll || _isStaticFrame, M = _animSignLastAnchorM, u = _fsUeberAkt;
+      for (const f of fc.features) {
+        const pr = f.properties || {}, fi = pr.signIdx, agl = _animSignAgl(fi), mt = _animSignMetas[fi];
+        if (agl == null || !mt) continue;
+        const halt = f.id !== fi;
+        let op = 1;
+        if (!alle) op = (M >= mt.a_show && M <= mt.a_hide) ? Math.max(0, Math.min(1, window.__rzSignDeckkraft(mt, M))) : 0;
+        if (u && u.i === fi) op = halt ? u.p : 1 - u.p; else if (halt) op = 0;
+        if (!(op > 0)) continue;
+        raus.push({ i: fi, lng: +f.geometry.coordinates[0], lat: +f.geometry.coordinates[1], agl, imgId: pr.imgId, anker: pr.iconAnchor, spitze: pr.spitze,
+                    faktor: window.__rzSignGroesse(map, pr.zoomScale) * (halt || alle ? 1 : (+pr.popScale || 0)), op });
+      }
+      return raus;
+    }
+    /** Ebene über die Fluglinie, unter den Laufpunkt in der Luft (eigene Ebenen fehlen in getStyle → hier von Hand). */
+    function _animSignsLuftHeben() {
+      try { if (map && map.getLayer(_ANIM_SIGNS_LUFT)) map.moveLayer(_ANIM_SIGNS_LUFT, map.getLayer(FLUG_LAUFPUNKT) ? FLUG_LAUFPUNKT : undefined); } catch (_) {}
+    }
+    window.__rzSignsLuft = {
+      neu() {
+        if (!map || !_animSignsLuftEbene) return;
+        map.__rzSignPopLast = null; map.__rzSignOpLast = null; map.__rzSignAlleStand = null;   // Schild-Ebene neu schreiben
+        _animSignsList().forEach((s, i) => { if (_animSignMetas[i]) _animSignMetas[i].luftF = _animSignLuftAnteil(s); });   // Strecke kam nach den Schildern
+        _animSignsLuftHeben();
+        if (_animSignLastAnchorM != null) _animSignsApplyMarkerAnchor(_animSignLastAnchorM);
+        try { map.triggerRepaint(); } catch (_) {}
+      },
+      heben: _animSignsLuftHeben,
+      imKasten: (k) => !!(_animSignsLuftEbene && _flugLuftAn() && _animSignsLuftEbene.imKasten(k.l, k.o, k.r, k.u)),
+      treffer: (pt) => (_animSignsLuftEbene && _flugLuftAn() && pt) ? _animSignsLuftEbene.treffer(pt.x, pt.y) : -1,
+      stand: () => ({ ebene: !!_animSignsLuftEbene, liste: _animSignsLuftListe(), kaesten: _animSignsLuftEbene ? _animSignsLuftEbene._kaesten.slice() : [] }),   // Prüfstand
+    };
     function _animSignNormalize(s) {
       const o = { ...(_SIGN_DEFAULTS), ...(s || {}) };
       o.lat = Number(o.lat); o.lon = Number(o.lon); o.text = String(o.text || "");
@@ -17066,6 +17416,7 @@ function mountAnimator(body, headerActions, opts) {
       o.imageSrc = String(o.imageSrc || "");
       o.imageSize = Number(o.imageSize) || 60;
       o.visible = (o.visible === false) ? false : true;   // v0.9.198 — Default sichtbar
+      if (o.am_flug) o.am_flug = true; else delete o.am_flug;
       o.stopp = !!o.stopp; o.stopp_ortzeit = o.stopp_ortzeit !== false; o.stopp_exif = !!o.stopp_exif;
       return o;
     }
@@ -17330,7 +17681,7 @@ function mountAnimator(body, headerActions, opts) {
     const _animSignImgSig = new Map();
     const _animSignSpitze = new Map();   // 13.11.2026 — Bild-ID → Versatz Spitze → Geo-Punkt (CSS-px, sign_draw.js rzDrawSign)
     let _animSignsAltIds = [];
-    const _SIG_OHNE = new Set(["lat", "lon", "timeAnchor", "strecke_m", "visible", "anchorMode", "_imgEl", "_imgLoading",
+    const _SIG_OHNE = new Set(["lat", "lon", "timeAnchor", "strecke_m", "am_flug", "visible", "anchorMode", "_imgEl", "_imgLoading",
                                "_imgFailed", "_imgMissing", "_imgChecked", "_imgBroken", "thumb", "thumb_quelle", "imageSrc",
                                "stopp", "stopp_s", "stopp_anflug_s", "stopp_abflug_s", "stopp_zoom", "stopp_schwenk", "stopp_ken", "stopp_kamera", "stopp_ortzeit", "stopp_exif", "stopp_bei", "stopp_pin_s", "clip", "stopp_kreisen"]);
     // 14.09.2026 — Signatur am Schild-Objekt merken: das Objekt in `_activeProject` bleibt
@@ -17364,6 +17715,8 @@ function mountAnimator(body, headerActions, opts) {
       // (13.09.2026): Sie werden über ihre Signatur wiederverwendet, statt bei
       // tausenden Foto-Schildern jedes Mal neu gerastert zu werden.
       if (map) {
+        try { if (map.getLayer(_ANIM_SIGNS_LUFT)) map.removeLayer(_ANIM_SIGNS_LUFT); } catch (_) {}
+        _animSignsLuftEbene = null; map.__rzSignInLuft = null;
         try { if (map.getLayer(_ANIM_SIGNS_LYR)) map.removeLayer(_ANIM_SIGNS_LYR); } catch (_) {}
         try { if (map.getSource(_ANIM_SIGNS_SRC)) map.removeSource(_ANIM_SIGNS_SRC); } catch (_) {}
         if (!bilderBehalten) {
@@ -17688,6 +18041,13 @@ function mountAnimator(body, headerActions, opts) {
       // 13.11.2026 — Spitze auf den Geo-Punkt (wie icon-offset der Schild-Ebene, × Größe); getLngLat bleibt der Punkt
       const _sp = wrap.__bildAn && wrap.__bildMass && wrap.__bildMass.spitze;
       if (_sp) off = [off[0] + _sp[0] * gr, off[1] + _sp[1] * gr];
+      const agl = _animSignAgl(mk.fi);   // 30.12.2026 — an der Fluglinie: Versatz Boden → Flughöhe
+      if (agl != null && window.rzProjektGezeichnet) {
+        try {
+          const ll = mk.marker.getLngLat(), b = map.project(ll), q = window.rzProjektGezeichnet(map, [ll.lng, ll.lat], window.rzSchild3d.hoehe(map, ll.lng, ll.lat, agl));
+          if (isFinite(q.x) && isFinite(q.y)) off = [off[0] + q.x - b.x, off[1] + q.y - b.y];
+        } catch (_) {}
+      }
       const key = off[0].toFixed(2) + "," + off[1].toFixed(2);
       if (mk._lastOff !== key) { mk._lastOff = key; try { mk.marker.setOffset(off); } catch (_) {} }
     }
@@ -17751,6 +18111,7 @@ function mountAnimator(body, headerActions, opts) {
                 const _frei = l2[fi].anchorMode === "free";
                 const _q = _frei ? { lon: ll.lng, lat: ll.lat } : _animSignSnap(ll.lng, ll.lat);
                 const _moved = { ...l2[fi], lat: _q.lat, lon: _q.lon, anchorMode: _frei ? "free" : "track" };
+                delete _moved.am_flug;   // von Hand gesetzt = am Boden
                 ll = { lng: _q.lon, lat: _q.lat };
                 // 17.10.2026 — die Durchfahrt behalten (an Stellen, die der Weg zweimal passiert, sprang das Schild
                 // sonst immer auf die frühere zurück — „wollte sich nicht verschieben lassen“)
@@ -17778,7 +18139,8 @@ function mountAnimator(body, headerActions, opts) {
         if (!bild) { try { window.__rzSignDomStyle(wrap, sn, { imageUrl }); } catch (_) {} }
         const trackAnchor = (typeof sn.timeAnchor === "number") ? sn.timeAnchor : _animSignAnchorForLngLat(Number(sn.lon), Number(sn.lat), sn.strecke_m);
         _animSignMetas[fi] = window.__rzSignMeta ? window.__rzSignMeta(_animSignMitAnker(sn, trackAnchor, dur), dur) : { a_show: trackAnchor, a_hide: 2, fade: 0, pop: 0 };
-        _animSignMarkers[fi] = { marker, wrap, zoomScale: !!sn.zoomScale, anchor: _mkAnchor, randFest: sn.rand_fest === true };
+        _animSignMetas[fi].luftF = _animSignLuftAnteil(sn);
+        _animSignMarkers[fi] = { marker, wrap, fi, zoomScale: !!sn.zoomScale, anchor: _mkAnchor, randFest: sn.rand_fest === true };
         _animSignTippbar(fi);
         _animSignDomRand(_animSignMarkers[fi], _animSignZoomCss(sn));   // 18.10.2026 — gleich mit Randversatz aufs Bild
       });
@@ -17954,6 +18316,7 @@ function mountAnimator(body, headerActions, opts) {
         } else if (meta.mini != null && sn.style === "sofortbild" && window.__rzRenderMode) {
           applog("info", `[schild] Mini-Bild ${fi} fehlt: Zeichner ${!!window.__rzDrawSofortbildMini}, Bild ${_animSignHasImg(s)}`);
         }
+        meta.luftF = _animSignLuftAnteil(sn);
         _animSignMetas[fi] = meta;
         features.push({ type: "Feature", id: fi, properties: { imgId: id, signIdx: fi, zoomScale: !!sn.zoomScale, a_show: meta.a_show, a_hide: meta.a_hide, iconAnchor: _signMarkerAnchor(sn), spitze: _animSignSpitze.get(id) || [0, 0], popScale: 1, randFest: sn.rand_fest === true }, geometry: { type: "Point", coordinates: [Number(sn.lon), Number(sn.lat)] } });
         // 11.10.2026 — Fotostopp „eigene Gestaltung“: die Halt-Fassung als zweites Objekt. Gleiche signIdx → gleiches
@@ -18025,6 +18388,12 @@ function mountAnimator(body, headerActions, opts) {
           },
           paint: { "icon-opacity": ["coalesce", ["feature-state", "op"], ["get", "op0"], 1] },   // op0: Halt-Fassung startet unsichtbar
         });
+        if (window.rzSchild3d && map.__rzEngine !== "mapbox" && allSigns.some(s => s && s.am_flug)) {   // 30.12.2026 — Schilder an der Fluglinie
+          _animSignsLuftEbene = window.rzSchild3d.create(_ANIM_SIGNS_LUFT, _animSignsLuftListe);
+          map.addLayer(_animSignsLuftEbene);
+          map.__rzSignInLuft = (i) => _animSignAgl(i) != null;
+          _animSignsLuftHeben();
+        }
         // 20.09.2026 — Render-Modus, „Karte glätten": Weichzeichner-Ebene UNTER den Schildern statt
         // CSS-Filter über die ganze Leinwand (der machte Foto-Schilder weich). core/szene.py setzt
         // den CSS-Filter mit der id rz-render-blur; er weicht nur, wenn die Ebene wirklich liegt.
@@ -18083,6 +18452,7 @@ function mountAnimator(body, headerActions, opts) {
         const meta = window.__rzSignMeta ? window.__rzSignMeta(_animSignMitAnker(sn, trackAnchor, dur), dur) : { a_show: trackAnchor, a_hide: 2, fade: 0, pop: 0 };
         const alt = _animSignMetas[fi];
         if (alt && alt.miniId && meta.mini != null) { meta.fullId = alt.fullId; meta.miniId = alt.miniId; meta.miniW = alt.miniW; }   // Sofortbild-Mini der Ebene behalten
+        meta.luftF = _animSignLuftAnteil(sn);
         _animSignMetas[fi] = meta;
         if (!_animSignDomIst(allSigns, s)) return;
         domFi.add(fi);
@@ -18136,7 +18506,7 @@ function mountAnimator(body, headerActions, opts) {
         const zeigen = A - (Number(sn.before) || 0) / dur, von = zeigen - vs / dur;
         if (M < von || M > zeigen + bl) continue;
         const op = Math.min(Math.max(0, Math.min(1, (M - von) / bl)), Math.max(0, Math.min(1, (zeigen + bl - M) / bl)));
-        if (op > 0.001) pkt.push({ lon: sn.lon, lat: sn.lat, farbe: sn.color, op });
+        if (op > 0.001) pkt.push({ lon: sn.lon, lat: sn.lat, farbe: sn.color, op, luftF: _flugLuftAn() ? _animSignLuftAnteil(sn) : null });
       }
       vk(pkt);
     }
@@ -18156,13 +18526,15 @@ function mountAnimator(body, headerActions, opts) {
         // wüssten sonst nichts von den hier gesetzten Zuständen.
         map.__rzSignOpLast = null; map.__rzSignLastM = null; map.__rzSignVisKey = null;
         try {
-          map.setFilter(_ANIM_SIGNS_LYR, ["all"]);
+          const oben = _animSignMetas.map((_m, i) => i).filter(i => _animSignAgl(i) != null);   // an der Fluglinie: andere Ebene
+          map.setFilter(_ANIM_SIGNS_LYR, oben.length ? ["!", ["in", ["get", "signIdx"], ["literal", oben]]] : ["all"]);
           for (let i = 0; i < _animSignMetas.length; i++) { try { map.setFeatureState({ source: _ANIM_SIGNS_SRC, id: i }, { op: 1 }); } catch (_) {} }
         } catch (_) {}
         return;
       }
       map.__rzSignAlleStand = null;   // zurück im Zeitfenster-Modus → „alle" beim nächsten Mal wieder setzen
       if (window.__rzSignFrame) window.__rzSignFrame(map, _ANIM_SIGNS_LYR, _ANIM_SIGNS_SRC, _animSignMetas, M);
+      if (_animSignsLuftEbene && _flugLuftAn()) { try { map.triggerRepaint(); } catch (_) {} }   // die Luft-Ebene liest Zeit und Blenden selbst
       if (_fsUeberAkt) _animHaltUeberAnwenden(null);   // 11.10.2026 — Überblendung „eigen“ nach der Fenster-Deckkraft
     }
     // DOM-Modus: pro Marker Sichtbarkeit/Opacity/Zoom-Scale, Change-Detection gegen Jank.
@@ -18676,7 +19048,7 @@ function mountAnimator(body, headerActions, opts) {
       if (!r || !r.ok) { if (st) st.textContent = t("signs.highlights_fehler", "Highlights: {e}").replace("{e}", (r && r.error) || "?"); return; }
       _hlState.info = r;
       _hlState.orte.zustand = (_hlState.quellen.orte && (r.orte_netz === false || r.orte_unvollstaendig)) ? "fehler" : "aus";
-      _hlState.vs = (r.vorschlaege || []).map(v => ({ ...v, an: !!v.empfohlen }));
+      _hlState.vs = (r.vorschlaege || []).filter(v => !(v.art === "steilster" && _luftFlug())).map(v => ({ ...v, an: !!v.empfohlen }));
       let orteAb = 0;
       try { orteAb = _hlOrteAusduennen(_hlState.vs); } catch (e) { applog("warn", "[highlights] Orte ausdünnen: " + e); }
       _hlState.netzFehler = r.netz === false; _hlState.orteAb = orteAb;
@@ -18708,6 +19080,7 @@ function mountAnimator(body, headerActions, opts) {
           lat: Number(v.lat), lon: Number(v.lon), text: String(v.text || ""), anchorMode: "track", visible: true,
           // 18.10.2026 — Stelle in Metern ab Start: auf Hin-und-zurück-Strecken an SEINER Durchfahrt (_animSignsNearestIdx)
           ...(v.strecke_m != null && isFinite(+v.strecke_m) ? { strecke_m: +v.strecke_m } : {}),
+          ...(v.am_flug ? { am_flug: true } : {}),
           ...(v.foto ? { imageSrc: v.foto, thumb: v.thumb || undefined } : {}) };
         if (orte) {
           // kleine, ruhige Stecknadeln (nicht die zuletzt benutzte Schildgröße): Stadt und Pass etwas größer als ein Dorf,
@@ -19799,7 +20172,8 @@ function mountAnimator(body, headerActions, opts) {
       if (_animSignPlaceMode || !map || !map.getLayer(_ANIM_SIGNS_LYR)) return false;
       let f = null;
       try { f = map.queryRenderedFeatures(e.point, { layers: [_ANIM_SIGNS_LYR] })[0]; } catch (_) { f = null; }
-      const i = f && f.properties ? +f.properties.signIdx : NaN;
+      const oben = window.__rzSignsLuft.treffer(e.point);
+      const i = oben >= 0 ? oben : f && f.properties ? +f.properties.signIdx : NaN;
       if (!isFinite(i) || i < 0) return false;
       try { e.preventDefault(); } catch (_) {}
       _animSignsOpenEditor(i);
@@ -19818,7 +20192,7 @@ function mountAnimator(body, headerActions, opts) {
             // v0.9.203 — beim manuellen Verschieben den Zeit-Anker verwerfen → Timing
             // richtet sich wieder nach der (neuen) Position.
             const _moved = { ...l2[moveIdx], lat: p.lat, lon: p.lon, anchorMode: free ? "free" : "track" };
-            delete _moved.timeAnchor;
+            delete _moved.timeAnchor; delete _moved.am_flug;
             l2[moveIdx] = _moved;
             _animSignsSave(l2); _animSignsAttachToMap(); _animSignsRenderList();
             _animSignsOpenEditor(moveIdx);        // Editor wieder öffnen (am neuen Ort)
@@ -19835,7 +20209,8 @@ function mountAnimator(body, headerActions, opts) {
       if (_animSignEditMode && !_animSignDragging && map && map.getLayer(_ANIM_SIGNS_LYR)) {
         let f = null;
         try { f = map.queryRenderedFeatures(e.point, { layers: [_ANIM_SIGNS_LYR] })[0]; } catch (_) { f = null; }
-        const i = f && f.properties ? +f.properties.signIdx : NaN;
+        const oben = window.__rzSignsLuft.treffer(e.point);
+        const i = oben >= 0 ? oben : f && f.properties ? +f.properties.signIdx : NaN;
         if (isFinite(i) && i >= 0 && i !== _animSignEditorIdx) _animSignsOpenEditor(i);
       }
     }
@@ -19913,7 +20288,7 @@ function mountAnimator(body, headerActions, opts) {
             // … und wie bei MapAnimator: aufpoppen, kurz groß, dann zum runden Mini-Bild an der Route schrumpfen
             entry: "pop", entry_s: 0.5, before: 0.4, after: 2.5, exit: "mini", exit_s: 0.8,
             anchorMode: "free", visible: true,
-            ...(typeof ta === "number" ? { timeAnchor: ta } : {}) });
+            ...(typeof ta === "number" ? { timeAnchor: ta } : {}), ...(ta > 0 && ta < 1 ? { am_flug: true } : {}) });   // am_flug: während der Tour aufgenommen
           added++;
         });
         if (!added && !ohneGps.length) { toast(t("signs.photos_dupes", "Alle Fotos sind schon drin."), "info", 2500); return; }
@@ -19974,7 +20349,7 @@ function mountAnimator(body, headerActions, opts) {
         const c = currentCoords[Math.round(f * (n - 1))] || currentCoords[0];
         list.push({ ...(_SIGN_DEFAULTS), lat: Number(c[1]), lon: Number(c[0]), text: "", imageSrc: p,
           style: "sofortbild", entry: "pop", entry_s: 0.5, before: 0.4, after: 2.5, exit: "mini", exit_s: 0.8,
-          anchorMode: "track", visible: true, timeAnchor: f, ohne_gps: true });
+          anchorMode: "track", visible: true, timeAnchor: f, ohne_gps: true, ...(anker[p] > 0 && anker[p] < 1 ? { am_flug: true } : {}) });
       }
       _animSignsSave(list);
       _animSignsAttachToMap();
@@ -20012,7 +20387,7 @@ function mountAnimator(body, headerActions, opts) {
         if (!c.path || da.has(c.path)) continue;
         const lang = Math.max(0.5, +c.dauer || 4), dauer = Math.round(Math.min(4, lang) * 10) / 10;
         list.push({ ...(_SIGN_DEFAULTS), text: "", imageSrc: c.standbild, thumb: c.thumb || undefined,
-          lat: Number(c.lat), lon: Number(c.lon), anchorMode: "track", visible: true, timeAnchor: Number(c.bei),
+          lat: Number(c.lat), lon: Number(c.lon), anchorMode: "track", visible: true, timeAnchor: Number(c.bei), ...(c.am_flug ? { am_flug: true } : {}),
           entry: "pop", before: 0.6, after: 1.5, exit: "pop", exit_s: 0.4,
           stopp: true, stopp_s: dauer, stopp_anflug_s: 1, stopp_abflug_s: 1, stopp_zoom: 1.5, stopp_schwenk: 1.5, stopp_ken: 0,
           stopp_ortzeit: true, stopp_exif: false,
@@ -21594,6 +21969,72 @@ function mountAnimator(body, headerActions, opts) {
   // (die Reise zeichnet alle über dieselbe Laufpunkt-Ebene); nur die Köpfe der 3D-Röhre bleiben der Haupt-Tour (mitKopf).
   // opt.zeigt(): Laufpunkt dieses Tracks an? · opt.etFz(): fährt gerade das Fahrzeug der Etappe? · opt.vorWahl(form): vor
   // einer Kachelwahl (schaltet „Fahrzeug der Etappe zeigen“ aus, sonst bliebe die Wahl ohne Wirkung).
+  // Welche Gruppen offen sind, gilt für alle Auswahlen gemeinsam und bleibt beim Neuzeichnen; nie angefasst = offen, wenn
+  // die gewählte Form darin steckt.
+  // 28.12.2026 (Marc: „man wählt oben die Hauptkategorie, dann die Unterkategorie und dann die Unterunterkategorie, und zwar
+  // nicht, dass ich da noch runterscrollen muss“) — Reiter → Kacheln → Bauformen direkt unter der gewählten Kachel.
+  const _bauformZahl = (art) => MODELL_FORMEN[art] ? Object.keys(MODELL_FORMEN[art].formen).filter(v => !FZ_SONDER[v]).length : 0;
+  const _sonderAktiv = (art) => { const v = _modellArt(art); return dotFzStil() === "3d" && FZ_SONDER[v] ? v : ""; };
+  const _fzGruppeVon = (art) => { const so = _sonderAktiv(art); if (so) return FZ_SONDER[so].gruppe; const g = FZ_GRUPPEN.find(x => x[2].includes(art)); return g ? g[0] : ""; };
+  const _fzName = (a) => FZ_SONDER[a] ? t(MODELL_FORMEN[FZ_SONDER[a].art].i18n + a, MODELL_FORMEN[FZ_SONDER[a].art].formen[a]) : t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a);
+  /** Kachel einer Sonderfigur geklickt → Bauform setzen, Form zurückgeben; Grundform geklickt → Sonderfigur ablegen. */
+  function _fzSonderWahl(a) {
+    const so = FZ_SONDER[a], art = so ? so.art : a, h = MODELL_FORMEN[art] && document.getElementById(MODELL_FORMEN[art].feld);
+    if (h && so) h.value = a; else if (h && FZ_SONDER[h.value]) h.value = art; else return art;
+    dotGeaendert(true);
+    return art;
+  }
+  // Welcher Reiter offen ist: der mit der gewählten Form; ein Klick blättert, bis eine andere Form gewählt wird
+  const _fzReiterOffen = {};
+  /** opt: arten, kachel(art) → HTML, d3 (Sonderfiguren zeigen), gewaehlt: [arten], punkt: {html, an} | null, klasse, wo: "dot" | "et" */
+  function _fzWahlHtml(opt) {
+    const da = new Set(opt.arten), seiten = [];
+    if (opt.punkt) seiten.push(["punkt", opt.punkt.html, t("animator.dot.tab_punkt", "Punkt")]);
+    for (const [id, name, liste] of FZ_GRUPPEN) {
+      const l = liste.filter(a => da.has(a) && !(opt.d3 && FZ_UNTER[a]));
+      if (opt.d3) for (const v in FZ_SONDER) if (FZ_SONDER[v].gruppe === id && da.has(FZ_SONDER[v].art)) l.push(v);
+      if (l.length) seiten.push([id, l.map(opt.kachel).join(""), t("animator.dot.gruppe_" + id, name)]);
+    }
+    const sig = opt.gewaehlt.map(a => opt.d3 ? _modellArt(a) : a).join(",") + (opt.punkt && opt.punkt.an ? "|p" : ""), m = _fzReiterOffen[opt.wo];
+    const eigen = opt.punkt && opt.punkt.an ? "punkt" : opt.gewaehlt.map(_fzGruppeVon).find(Boolean) || seiten[0][0];
+    let auf = m && m.sig === sig ? m.id : eigen;
+    if (!seiten.some(x => x[0] === auf)) auf = seiten[0][0];
+    return `<div class="fz-wahl" data-wo="${opt.wo}" data-sig="${_animEscapeHtml(sig)}"><div class="fz-tabs" role="tablist">` + seiten.map(([id, , name]) =>
+        `<button type="button" class="fz-tab${id === auf ? " ist-an" : ""}${id === eigen ? " hat-wahl" : ""}" data-gruppe="${id}" role="tab" aria-selected="${id === auf}" title="${_animEscapeHtml(name)}">${window.rzIcon ? rzIcon(FZ_REITER[id][0], { size: 18 }) : ""}<span>${_animEscapeHtml(t("animator.dot.tab_" + id, FZ_REITER[id][1]))}</span></button>`).join("")
+      + "</div>" + seiten.map(([id, html]) => `<div class="fz-seite ${opt.klasse}" data-seite="${id}"${id === auf ? "" : " hidden"}>${html}</div>`).join("")
+      + `<div class="fz-arten" data-nur-auto3d hidden></div>${opt.buehne || ""}</div>`;
+  }
+  /** 28.12.2026 (Marc: „unter der endgültigen Auswahl groß, drehend in Bewegung den Laufpunkt zeigen, der gerade ausgewählt ist“)
+   *  — Kasten unter der Auswahl: 3D-Modelle zeichnet rz-modellbuehne.js, flache Formen liegen gekippt da und drehen sich (CSS). */
+  function _fzBuehneHtml(art3d, flach, art2d) {
+    if (art3d && window.rzModellBuehne) return `<div class="fz-buehne" data-buehne-modell="${art3d}" title="${_animEscapeHtml(t("animator.dot.buehne_tip", "Dein gewählter Laufpunkt. Mit der Maus drehen."))}"></div>`;
+    return flach ? `<div class="fz-buehne fz-buehne-flach" data-buehne-form="${art2d || ""}"><div>${flach}</div></div>` : "";
+  }
+  function _fzBuehneStarten(w) {
+    const k = w.querySelector("[data-buehne-modell]"); if (!k || window.__rzRenderMode) return;
+    window.rzModellBuehne.zeigen(k, () => { const sf = _symFarben(currentLineColor()) || { dunkel: currentLineColor(), akzent: "#ffffff" };
+      return { art: k.dataset.buehneModell, farbe: sf.dunkel, farbe2: sf.akzent, tempo: dotModellTempo(), pause: _previewRaf != null }; });
+  }
+  /** arten(): Formen, deren Bauformen aufklappen dürfen */
+  /** tausch(alte Formen, neue Form): eine Form aus FZ_UNTER bekam eine andere Bauform ihrer Oberform */
+  function _fzWahlVerdrahten(box, arten, tausch) {
+    const w = box && box.querySelector(".fz-wahl"); if (!w) return;
+    const zone = w.querySelector(".fz-arten"); zone.__artTausch = tausch;
+    zone.__arten = () => { const s = w.querySelector(".fz-seite:not([hidden])"), id = s && s.dataset.seite; return arten().filter(a => _fzGruppeVon(a) === id && !_sonderAktiv(a)); };
+    w.querySelectorAll(".fz-tab").forEach(b => b.addEventListener("click", () => {
+      _fzReiterOffen[w.dataset.wo] = { id: b.dataset.gruppe, sig: w.dataset.sig };
+      w.querySelectorAll(".fz-tab").forEach(x => { x.classList.toggle("ist-an", x === b); x.setAttribute("aria-selected", String(x === b)); });
+      w.querySelectorAll(".fz-seite").forEach(x => { x.hidden = x.dataset.seite !== b.dataset.gruppe; });
+      _autoKacheln(zone);
+    }));
+    _autoKacheln(zone);
+    _fzBuehneStarten(w);
+  }
+  /** Auswahlliste der Verkehrsmittel, nach denselben Gruppen gegliedert */
+  function _fzOptionen(arten, gewaehlt) {
+    const o = (a) => `<option value="${a}"${gewaehlt === a ? " selected" : ""}>${_animEscapeHtml(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</option>`;
+    return FZ_GRUPPEN.map(([id, name, l]) => { const x = l.filter(a => arten.includes(a)); return x.length ? `<optgroup label="${_animEscapeHtml(t("animator.dot.gruppe_" + id, name))}">${x.map(o).join("")}</optgroup>` : ""; }).join("");
+  }
   function _dotKacheln(formBox, fzsBox, form, setForm, mitKopf, opt) {
     const etFz = !!(opt && opt.etFz && opt.etFz());
     const fzs = dotFzStil(), esc = _animEscapeHtml;
@@ -21602,32 +22043,42 @@ function mountAnimator(body, headerActions, opts) {
     const fz2d = fzs === "3d" ? _fz2dZuletzt : fzs;
     const ist3d = kopfAn || (fzs === "3d" && (etFz || FAHRZEUGE.includes(form)));
     const reiter = _dotReiter || (ist3d ? "3d" : "2d");
-    const bild = (fz, s) => (s === "3d" && _modellBildUrl(fz)) ? `<img src="${_modellBildUrl(fz)}" alt="">`
+    const bild = (fz, s) => (s === "3d" && _modellBildFest(fz)) ? `<img src="${_modellBildFest(fz)}" alt="">`   // immer die Grundform; die gewählte Bauform steht darunter
       : (s === "symbol" || s === "3d" || FZ_NUR_SYMBOL.has(fz)) ? `<span class="rz-sym-chip">${_symUiSvg(fz, 30)}</span>`
       : (s && s !== "plakette" ? `<img src="${_fzPfad(fz + "_" + s)}" alt="" onerror="this.remove()">` : `<img src="${_plaketteUrl(fz)}" alt="">`);
     const nameVon = (f) => f === "dot" ? t("animator.dot.style_dot", "Kugel") : f === "leucht" ? t("animator.dot.style_leucht", "Leuchtpunkt") : (f === "arrow" ? t("animator.dot.style_arrow", "Pfeil in Fahrtrichtung")
-      : (f === "bild" ? t("animator.dot.style_bild", "Eigenes Bild") : t("animator.dot.fz_" + f, FAHRZEUG_NAMEN[f])));
+      : (f === "bild" ? t("animator.dot.style_bild", "Eigenes Bild") : _fzName(f)));
     const kachel = (f, inhalt, an, name, extra) => `<button type="button" class="dot-kachel${extra || ""}${an ? " ist-an" : ""}" data-form="${f}" title="${esc(name)}"><span class="dot-kachel-bild">${inhalt}</span></button>`;
+    const fzKachel = (v, f, s, an, zusatz) => { const n = s === "3d" ? _bauformZahl(f) : 0;
+      return `<button type="button" class="dot-kachel mit-name${an ? " ist-an" : ""}" data-form="${v}" title="${esc(nameVon(f) + zusatz)}"><span class="dot-kachel-bild">${bild(f, s)}</span><i>${esc(nameVon(f))}</i>${n > 1 ? `<span class="dot-kachel-zahl" title="${esc(t("animator.dot.bauformen_n", "{n} Bauformen").replace("{n}", n))}">${n}</span>` : ""}</button>`; };
     if (formBox) {
       const lp = _lpBilder.get(dotBild());
-      let html = `<div class="dot-bild-formen dot-reiter" role="tablist">
+      const etArten = etFz && opt.etArten ? opt.etArten() : [], etWahl = etFz && !kopfAn;
+      const gew = kopfAn ? [] : etWahl ? etArten : FAHRZEUGE.includes(form) ? [form] : [];
+      const g0 = gew[0], o0 = ist3d ? _fzOber(g0) : g0, so0 = g0 && _sonderAktiv(g0), v0 = g0 && ist3d ? _modellArt(g0) : g0, grp = g0 && _fzGruppeVon(g0);
+      const kopfName = t("animator.kopf3d." + kopf, { kometpfeil: "Komet-Pfeil", komet: "Komet", pfeil: "3D-Pfeil", puk: "3D-Puk" }[kopf] || "");
+      const jetzt = kopfAn ? kopfName : g0 ? (ist3d && MODELL_FORMEN[o0] ? t(MODELL_FORMEN[o0].i18n + v0, MODELL_FORMEN[o0].formen[v0]) : nameVon(g0)) : nameVon(form);
+      const weg = grp ? t("animator.dot.tab_" + grp, FZ_REITER[grp][1]) + (so0 || jetzt === nameVon(o0) ? "" : " › " + nameVon(o0)) : t("animator.dot.tab_punkt", "Punkt");
+      const jetztBild = kopfAn ? _KOPF_SVG[kopf] : g0 ? (ist3d && _modellBildFest(v0) ? `<img src="${_modellBildFest(v0)}" alt="">` : bild(g0, fz2d)) : form === "bild" && lp && lp.ok && lp.data ? `<img src="${lp.data}" alt="">` : (_DOT_SYMBOL[form] || "");
+      let html = `<div class="fz-kopf"><span class="dot-kachel-bild">${jetztBild}</span><div class="fz-kopf-text"><b>${esc(jetzt)}</b><i>${esc(weg)}</i></div><div class="dot-bild-formen dot-reiter" role="group">
           <button type="button" class="btn btn-sm dot-bild-form${reiter === "2d" ? " ist-an" : ""}" data-reiter="2d" role="tab" title="${esc(t("animator.dot.reiter_2d_tip", "Flache Laufpunkte: Kugel, Pfeil, Fahrzeug-Bilder und Symbole, eigenes Bild"))}">2D</button>
-          <button type="button" class="btn btn-sm dot-bild-form${reiter === "3d" ? " ist-an" : ""}" data-reiter="3d" role="tab" title="${esc(t("animator.dot.reiter_3d_tip", "Echte 3D-Körper: Fahrzeuge als 3D-Modell, mit der 3D-Röhre auch Komet und 3D-Pfeil"))}">3D</button></div>`;
+          <button type="button" class="btn btn-sm dot-bild-form${reiter === "3d" ? " ist-an" : ""}" data-reiter="3d" role="tab" title="${esc(t("animator.dot.reiter_3d_tip", "Echte 3D-Körper: Fahrzeuge als 3D-Modell, mit der 3D-Röhre auch Komet und 3D-Pfeil"))}">3D</button></div></div>`;
       if (etFz && !kopfAn) html += `<div class="muted dot-reiter-hinweis" data-et-fz-hinweis>${esc(t("animator.dot.et_fz_hinweis", "Gerade fährt das Fahrzeug der Etappe. Wählst du hier eine Form, gilt sie statt des Fahrzeugs."))}</div>`;
-      if (reiter === "3d") {
-        html += (r3 ? _KOEPFE : []).map(k => kachel("k:" + k, _KOPF_SVG[k], kopfAn && kopf === k,
-          t("animator.kopf3d." + k, { kometpfeil: "Komet-Pfeil", komet: "Komet", pfeil: "3D-Pfeil", puk: "3D-Puk" }[k]), " dot-kachel-kopf")).join("");
-        html += FAHRZEUGE.map(f => kachel("m:" + f, bild(f, "3d"), !kopfAn && !etFz && fzs === "3d" && form === f, nameVon(f) + " · 3D")).join("");
-        if (!mitKopf && !_reiseAktiv()) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_reise", "3D fährt, wenn die Touren nacheinander laufen. Gleichzeitig laufende Touren zeigen Punkte oder Pfeile."))}</div>`;
-        if (mitKopf && !r3) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_roehre", "Komet, Komet-Pfeil, 3D-Pfeil und 3D-Puk gibt es mit der Darstellung „3D-Röhre“."))}</div>`;
-      } else {
-        html += ["dot", "leucht", "arrow", ...FAHRZEUGE, "bild"].map(f => {
-          const inhalt = f === "bild" ? (lp && lp.ok && lp.data ? `<img src="${lp.data}" alt="">` : (window.rzIcon ? rzIcon("image", { size: 18 }) : "＋"))
-            : (FAHRZEUGE.includes(f) ? bild(f, fz2d) : _DOT_SYMBOL[f]);
-          return kachel(f, inhalt, !ist3d && !etFz && form === f, nameVon(f));
-        }).join("");
-      }
+      const d3 = reiter === "3d", anP = (f) => !ist3d && !etFz && form === f;
+      const punkte = (d3 && r3 ? _KOEPFE.map(k => kachel("k:" + k, _KOPF_SVG[k], kopfAn && kopf === k,
+          t("animator.kopf3d." + k, { kometpfeil: "Komet-Pfeil", komet: "Komet", pfeil: "3D-Pfeil", puk: "3D-Puk" }[k]), " dot-kachel-kopf")).join("") : "")
+        + ["dot", "leucht", "arrow", "bild"].map(f => {
+          const inhalt = f === "bild" ? (lp && lp.ok && lp.data ? `<img src="${lp.data}" alt="">` : (window.rzIcon ? rzIcon("image", { size: 18 }) : "＋")) : _DOT_SYMBOL[f];
+          return kachel(f, inhalt, anP(f), nameVon(f));
+        }).join("")
+        + (d3 && mitKopf && !r3 ? `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_roehre", "Komet, Komet-Pfeil, 3D-Pfeil und 3D-Puk gibt es mit der Darstellung „3D-Röhre“."))}</div>` : "");
+      html += _fzWahlHtml({ wo: "dot", arten: FAHRZEUGE, d3, klasse: "dot-wahl", gewaehlt: gew, punkt: { html: punkte, an: !gew.length },
+        buehne: _fzBuehneHtml(!kopfAn && g0 && ist3d ? v0 : "", kopfAn ? _KOPF_SVG[kopf] : g0 ? bild(g0, fz2d) : jetztBild, kopfAn ? "kopf" : g0 ? "fahrzeug" : form),
+        kachel: d3 ? (f) => { const an = !kopfAn && !etFz && fzs === "3d" && (FZ_SONDER[f] ? form === FZ_SONDER[f].art && _sonderAktiv(form) === f : _fzOber(form) === f && !_sonderAktiv(form)); return fzKachel("m:" + f, f, "3d", an, " · 3D"); }
+                   : (f) => fzKachel(f, f, fz2d, !ist3d && !etFz && form === f, "") });
+      if (d3 && !mitKopf && !_reiseAktiv()) html += `<div class="muted dot-reiter-hinweis">${esc(t("animator.dot.reiter_3d_reise", "3D fährt, wenn die Touren nacheinander laufen. Gleichzeitig laufende Touren zeigen Punkte oder Pfeile."))}</div>`;
       formBox.innerHTML = html;
+      _fzWahlVerdrahten(formBox, () => reiter === "3d" ? gew : [], (alt, neu) => { if (opt && opt.vorWahl) opt.vorWahl(neu); setForm(neu); });
       formBox.querySelectorAll("[data-reiter]").forEach(b => b.onclick = () => {
         if (etFz && !kopfAn) { _dotReiter = null; _fzAussehenSetzen(b.dataset.reiter === "3d" ? "3d" : _fz2dZuletzt); _dotKachelnAlle(); return; }   // die Form steht fest (Etappe): der Reiter stellt 2D/3D selbst um
         _dotReiter = b.dataset.reiter; _dotKacheln(formBox, fzsBox, form, setForm, mitKopf, opt);
@@ -21635,13 +22086,13 @@ function mountAnimator(body, headerActions, opts) {
       formBox.querySelectorAll("[data-form]").forEach(k => k.onclick = () => _animUndoCtrl.zusammen(t("undo.laufpunkt_geaendert", "Laufpunkt geändert"), () => {   // ein Klick = ein Schritt zurück
         const f = k.dataset.form, sel = document.getElementById("anim-dot-fz-stil");
         _dotReiter = null;
-        if (opt && opt.vorWahl) opt.vorWahl(f.replace(/^m:/, ""));
+        if (opt && opt.vorWahl) { const a = f.replace(/^m:/, ""); opt.vorWahl(FZ_SONDER[a] ? FZ_SONDER[a].art : a); };
         if (f.startsWith("k:")) { _kopfSetzen(f.slice(2)); _dotKachelnAlle(); return; }
         if (r3) _kopfSetzen("punkt");
         const fzVor = sel && sel.value;
         if (f.startsWith("m:")) {                              // 3D-Modell: Aussehen „3d“, Form = Fahrzeug
           if (sel && sel.value !== "3d") sel.value = "3d";
-          setForm(f.slice(2));
+          setForm(_fzSonderWahl(f.slice(2)));
         } else {                                               // 2D: ein Fahrzeug bekommt wieder sein 2D-Aussehen
           if (sel && sel.value === "3d" && FAHRZEUGE.includes(f)) sel.value = _fz2dZuletzt;
           setForm(f);
@@ -21675,8 +22126,9 @@ function mountAnimator(body, headerActions, opts) {
   }
   /** 08.11.2026 — Kachelbild eines 3D-Modells (rz-modelle vorschau) in den Symbolfarben der Haupt-Tour. */
   const _modellBilder = new Map();
-  function _modellBildUrl(art0) {
-    const art = _modellArt(art0);
+  function _modellBildUrl(art0) { return _modellBildFest(_modellArt(art0)); }
+  /** Bild genau dieser Bauform (ohne die Wahl des Projekts) */
+  function _modellBildFest(art) {
     if (!window.rzModelle || !window.rzModelle.ARTEN.includes(art)) return "";
     const sf = _symFarben(currentLineColor()) || { dunkel: currentLineColor(), akzent: "#ffffff" }, key = art + "|" + sf.dunkel + "|" + sf.akzent;
     if (!_modellBilder.has(key)) {
@@ -21700,22 +22152,27 @@ function mountAnimator(body, headerActions, opts) {
    *  die Formen, die auf diesem Track fahren (Etappe: ihre Verkehrsmittel), sonst die Form der Haupt-Tour. */
   function _autoKacheln(zeile) {
     if (!zeile) return;
-    const arten = [...new Set(zeile.__arten ? zeile.__arten() : [dotStil()])].filter(a => MODELL_FORMEN[a]);
+    const roh = zeile.__arten ? zeile.__arten() : [dotStil()], arten = [...new Set(roh.map(_fzOber))].filter(a => MODELL_FORMEN[a]);
     zeile.hidden = !_zeile3dAn(zeile) || !arten.length || !window.rzModelle;
     if (zeile.hidden) { zeile.innerHTML = ""; return; }
-    const sf = _symFarben(currentLineColor()) || { dunkel: currentLineColor(), akzent: "#ffffff" };
+    const w = zeile.closest(".fz-wahl"), seite = w && w.querySelector(".fz-seite:not([hidden])");
     zeile.innerHTML = arten.map(art => {
-      const m = MODELL_FORMEN[art], akt = _modellForm(art);
-      return `<label data-form-titel>${_animEscapeHtml(t(m.titel[0], m.titel[1]))}</label><div class="dot-wahl" data-auto-wahl>` + Object.keys(m.formen).map(v => {
-        let url = "";
-        try { url = window.rzModelle.vorschau(v, 96, { farbe: sf.dunkel, farbe2: sf.akzent }).toDataURL("image/png"); } catch (e) { applog("warn", "[dot] Form-Vorschau: " + e); }
-        const name = t(m.i18n + v, m.formen[v]);
-        return `<button type="button" class="dot-kachel${v === akt ? " ist-an" : ""}" data-art="${art}" data-auto="${v}" title="${_animEscapeHtml(name)}"><span class="dot-kachel-bild">${url ? `<img src="${url}" alt="">` : _animEscapeHtml(name)}</span></button>`;
-      }).join("") + "</div>";
+      const m = MODELL_FORMEN[art], akt = roh.includes(art) ? _modellForm(art) : roh.find(a => FZ_UNTER[a] === art), name = (v) => _animEscapeHtml(t(m.i18n + v, m.formen[v]));
+      // Spitze zeigt auf die Kachel darüber (fünf je Zeile, s. CSS .fz-seite)
+      const i = seite ? [...seite.querySelectorAll("button")].findIndex(b => [b.dataset.form, b.dataset.fz].some(x => x === art || x === "m:" + art)) : -1;
+      return `<div class="fz-form" data-form-art="${art}"${i >= 0 && i < 5 ? ` style="--fz-x:${(i + 0.5) * 20}%"` : ""}><b data-form-titel>${_animEscapeHtml(t(m.titel[0], m.titel[1]))}</b><div class="dot-wahl">` + Object.keys(m.formen).filter(v => !FZ_SONDER[v]).map(v => {
+        const url = _modellBildFest(v);
+        return `<button type="button" class="dot-kachel mit-name${v === akt ? " ist-an" : ""}" data-art="${art}" data-auto="${v}" title="${name(v)}"><span class="dot-kachel-bild">${url ? `<img src="${url}" alt="">` : ""}</span><i>${name(v)}</i></button>`;
+      }).join("") + "</div></div>";
     }).join("");
     zeile.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => {
       const h = document.getElementById(MODELL_FORMEN[b.dataset.art].feld); if (!h) return;
-      h.value = b.dataset.auto; dotGeaendert(true);
+      h.value = b.dataset.auto;
+      // stand die Form auf „mountainbike“ (2D-Symbol, ältere Projekte), wird sie zu „Fahrrad“ mit dieser Bauform
+      const alt = Object.keys(FZ_UNTER).filter(a => FZ_UNTER[a] === b.dataset.art && roh.includes(a));
+      if (alt.length && zeile.__artTausch) zeile.__artTausch(alt, b.dataset.art);
+      dotGeaendert(true);
+      _dotKachelnAlle();   // die Kachel der Form zeigt die neue Bauform
       try { if (_etEd) _etEdZeichnen(); } catch (e) { applog("warn", "[dot] Bauform im Etappen-Editor: " + e); }
     });
   }
@@ -21760,8 +22217,7 @@ function mountAnimator(body, headerActions, opts) {
     if (!speichern) return;
     try { if (!window.__rzUndoApplying) _animPushUndo(t("undo.laufpunkt_geaendert", "Laufpunkt geändert")); } catch (_) {}   // 10.09.2026
     const patch = { marker_dot_show: dotZeigen(), marker_dot_style: dotStil(), marker_dot_fz_stil: dotFzStil(),
-                    marker_dot_size: dotGroesse(), marker_dot_smooth: dotGlaettung(), marker_dot_modell_tempo: dotModellTempo(), marker_dot_modell_auto: dotModellAuto(), marker_dot_modell_drohne: dotModellDrohne(), marker_dot_modell_wohnmobil: dotModellWohnmobil(),
-                    marker_dot_modell_wanderer: _modellForm("wanderer"),   // 20.12.2026
+                    marker_dot_size: dotGroesse(), marker_dot_smooth: dotGlaettung(), marker_dot_modell_tempo: dotModellTempo(), ...Object.fromEntries(Object.keys(MODELL_FORMEN).map(a => ["marker_dot_modell_" + a, _modellForm(a)])),
                     marker_dot_rueckblick_m: dotRueckblick(),
                     marker_dot_bild: dotBild(), marker_dot_bild_form: dotBildForm(), marker_dot_bild_drehen: dotBildDrehen(),
                     marker_dot_sym_farbe: dotSymFarbe(), marker_dot_sym_dunkel: dotSymDunkel(), marker_dot_sym_akzent: dotSymAkzent(),
@@ -21899,10 +22355,10 @@ function mountAnimator(body, headerActions, opts) {
       if (stil) stil.value = a.marker_dot_style || "dot";
       const fzs = document.getElementById("anim-dot-fz-stil");
       if (fzs) fzs.value = FZ_STILE.includes(a.marker_dot_fz_stil) ? a.marker_dot_fz_stil : "plakette";
-      const mta = document.getElementById("anim-dot-modell-auto"); if (mta) mta.value = AUTO_FORMEN[a.marker_dot_modell_auto] ? a.marker_dot_modell_auto : "auto";
-      const mtd = document.getElementById("anim-dot-modell-drohne"); if (mtd) mtd.value = DROHNEN_FORMEN[a.marker_dot_modell_drohne] ? a.marker_dot_modell_drohne : "drohne";
-      const mtw = document.getElementById("anim-dot-modell-wohnmobil"); if (mtw) mtw.value = WOHNMOBIL_FORMEN[a.marker_dot_modell_wohnmobil] ? a.marker_dot_modell_wohnmobil : "wohnmobil";   // 02.12.2026
-      const mtg = document.getElementById("anim-dot-modell-wanderer"); if (mtg) mtg.value = WANDERER_FORMEN[a.marker_dot_modell_wanderer] ? a.marker_dot_modell_wanderer : "wanderer";   // 20.12.2026
+      for (const art of Object.keys(MODELL_FORMEN)) {   // Bauform je Laufpunkt-Form
+        const h = document.getElementById(MODELL_FORMEN[art].feld), v = a["marker_dot_modell_" + art];
+        if (h) h.value = MODELL_FORMEN[art].formen[v] ? v : art;
+      }
       const mte = document.getElementById("anim-dot-modell-tempo"); if (mte) mte.value = (a.marker_dot_modell_tempo != null && isFinite(+a.marker_dot_modell_tempo)) ? +a.marker_dot_modell_tempo : 1;   // 08.11.2026
       const lpb = document.getElementById("anim-dot-bild"); if (lpb) lpb.value = a.marker_dot_bild || "";
       const lpf = document.getElementById("anim-dot-bild-form"); if (lpf) lpf.value = LP_FORMEN.includes(a.marker_dot_bild_form) ? a.marker_dot_bild_form : "plakette";
@@ -22806,7 +23262,7 @@ function mountAnimator(body, headerActions, opts) {
     // wickeln die Fahrtrichtung immer weiter auf, auch geglättet. Bei „Flug in der Luft“ ohne ausdrücklich gewählten Modus:
     // EINE feste Blickrichtung (Hauptrichtung des Flugs, wie der Flugstil „Pusteblume“) — der Schirm kreist im Bild, die
     // Landschaft steht still.
-    if (!o.modus && _flugKameraRuhig()) o.modus = "fest";
+    if ((!o.modus || o.modus === "ruhig") && _flugKameraRuhig()) o.modus = "fest";
     const co = currentCoords;
     if (!co || co.length < 3) return null;
     const a = _activeProject?.[_MODKEY] || {};
@@ -22814,11 +23270,13 @@ function mountAnimator(body, headerActions, opts) {
     let lenM = 0; for (let i = 1; i < co.length; i++) lenM += kursMeter(co[i - 1], co[i]);
     // 14.10.2026 — Flugstile (schnellvideo.js FLUGSTILE): fenster_f verkürzt/verlängert das Lesestück der Fahrtrichtung
     let fenster = o.fenster_m || Math.max(120, Math.max(250, Math.min(1500, lenM / 15)) * (+o.fenster_f > 0 ? +o.fenster_f : 1));
+    if (o.modus === "voraus") fenster = Math.max(80, Math.min(lenM / 4, lenM / animS * 5));   // 30.12.2026 — Richtung über ~5 s Fahrt
+    if (o.modus === "ruhig") fenster = Math.max(150, Math.min(lenM / 4, lenM / animS * 8));   // die Richtung über ~8 s Fahrt
     if (_flugKameraRuhig()) fenster = Math.max(fenster, Math.min(FLUG_KURS_FENSTER_M, lenM / 4));   // 14.10.2026 — Flug: Kreise nicht mitdrehen
     const N = Math.max(40, Math.min(480, Math.round(animS * 8)));
     const roh = [];
     for (let k = 0; k < N; k++) {
-      const an = k / (N - 1);
+      const an = Math.min(1, k / (N - 1) + (o.modus === "voraus" ? 0.75 / animS : 0));   // 0,75 s voraus: dreht schon vor der Kurve
       roh.push(kursGlattAn(co, trackFracAusAnker(an), fenster, 3, undefined, true));   // Glättung 1: langes Stück + Gauß entlang der Strecke; als Pfeile gemittelt (Schleifen drehen nicht mit)
     }
     const u = [roh[0]];
@@ -22837,6 +23295,33 @@ function mountAnimator(body, headerActions, opts) {
       for (const x of g) { sx += Math.cos(x * Math.PI / 180); sy += Math.sin(x * Math.PI / 180); }
       const m = (Math.hypot(sx, sy) > 1e-6) ? Math.atan2(sy, sx) * 180 / Math.PI : g[0];
       return [{ anchor: 0, value: _rund(m) }, { anchor: 1, value: _rund(m) }];
+    }
+    // 28.12.2026 — Flugstil „Albatros“ (ruhiger Flug): das Bild dreht nur, wenn sich die Hauptrichtung deutlich ändert, dann
+    // langsam und schon vorher beginnend (ui/js/ruhebahn.js `richtung`); Kehren drehen nicht mit
+    if (o.modus === "ruhig" && window.rzRuheBahn) g = Array.from(window.rzRuheBahn.richtung(u, { dt: animS / (N - 1), ruhe: isFinite(+o.ruhe) ? +o.ruhe : 0.7 }));
+    // 30.12.2026 — Flugstil „Dicht hinterher“: höchstens dreh_max Grad je Sekunde. Erst weicher glätten, der Rest wird gedeckelt:
+    // einmal vorwärts, einmal rückwärts mit höchstens dieser Drehung nachgeführt, die Mitte aus beiden dreht nie schneller und
+    // beginnt schon vor der Kurve. Gerechnet in Videozeit (Fotostopps, wechselndes Tempo).
+    if (o.modus === "voraus") {
+      const max = +o.dreh_max > 0 ? +o.dreh_max : 10, z = g.map((_, i) => _fortschrittAusStrecke(i / (N - 1)) * animS);
+      const deckel = (f) => {
+        const r = Float64Array.from(f);
+        for (let i = 1; i < N; i++) { const m = max * Math.max(0, z[i] - z[i - 1]); r[i] = r[i - 1] + Math.max(-m, Math.min(m, f[i] - r[i - 1])); }
+        return r;
+      };
+      for (let s = 1; s <= 7; s += 0.5) {
+        const sg = s * (N - 1) / animS;
+        g = u.map((_, i) => { const r = Math.min(Math.ceil(3 * sg), i, N - 1 - i); let sw = 0, sx = 0;
+          for (let j = i - r; j <= i + r; j++) { const q = (j - i) / sg, w = Math.exp(-0.5 * q * q); sx += u[j] * w; sw += w; } return sx / sw; });
+        let zuviel = false;
+        for (let i = 1; i < N && !zuviel; i++) if (Math.abs(g[i] - g[i - 1]) > max * Math.max(1e-6, z[i] - z[i - 1])) zuviel = true;
+        if (!zuviel) break;
+      }
+      const vor = deckel(g), T = z[N - 1];
+      const zr = z.slice().reverse().map(x => T - x), gr = g.slice().reverse(), rueck = new Float64Array(N);
+      rueck[0] = gr[0];
+      for (let i = 1; i < N; i++) { const m = max * Math.max(0, zr[i] - zr[i - 1]); rueck[i] = rueck[i - 1] + Math.max(-m, Math.min(m, gr[i] - rueck[i - 1])); }
+      g = g.map((_, i) => (vor[i] + rueck[N - 1 - i]) / 2);
     }
     // Flugstile „Falke“/„Orbit“: gleichmäßig kreisen (Grad je Sekunde), Start in Fahrtrichtung; Anker = Zeit
     if (o.modus === "kreisen") {
@@ -22890,10 +23375,31 @@ function mountAnimator(body, headerActions, opts) {
     // umrechnen. Sonst lief die Blickrichtung nach jedem Halt (Fotostopp) der Strecke voraus.
     return idx.map(i => ({ anchor: Math.round(_fortschrittAusStrecke(i / (N - 1)) * 1e6) / 1e6, value: Math.round(g[i] * 100) / 100 }));
   }
+  /** 30.12.2026 — Flugstil „Dicht hinterher“: Kameraabstand in Metern. Ohne Vorgabe der Weg, den der Punkt in ~2,2 s Video
+   *  zurücklegt, mindestens 600 m (gemessen am Vorbild: näher rast der Boden vorbei), mal Regler (1 = so). */
+  function _abstandMeter(faktor) {
+    const co = currentCoords; if (!co || co.length < 2) return 0;
+    let m = 0; for (let i = 1; i < co.length; i++) m += kursMeter(co[i - 1], co[i]);
+    const animS = Math.max(2, +(_activeProject?.[_MODKEY] || {}).duration_s || animSekunden() || 20);
+    return Math.max(600, Math.min(12000, 2.2 * m / animS)) * (+faktor > 0 ? +faktor : 1);
+  }
+  /** Gespeicherter Zoomwert (Bezugsbreite, s. _rzZoomShift), bei dem die Kamera `m` Meter vom Punkt entfernt steht. */
+  function _abstandZoom(m) {
+    const b = _kartenBreiteCss(), a = _activeProject?.[_MODKEY] || {}, co = currentCoords;
+    const w = +a.width || +document.getElementById("anim-w")?.value || 16, h = +a.height || +document.getElementById("anim-h")?.value || 9;
+    if (!(b > 0) || !(m > 0) || !co || !co.length) return null;
+    const lat = co[Math.floor(co.length / 2)][1], hoehe = b * h / w;
+    const px = 0.5 * hoehe / Math.tan(_bildwinkel() * Math.PI / 360);   // Abstand Kamera–Bildmitte in Bildpunkten
+    return Math.log2(40075016.686 * Math.cos(lat * Math.PI / 180) * px / (512 * m)) - _rzZoomShiftSchreiben();
+  }
+  window.__rzAbstand = { meter: _abstandMeter, zoom: _abstandZoom };   // Prüfstand
   window.__rzSchnellKamera = (opts) => {
     const kf = _kursKeyframes(opts);
     if (!kf || !kf.length) return 0;
-    const alt = (getRawTimelineEvents() || []).slice();
+    // „Dicht hinterher“: Zoomwerte mit `nah` (Zoomstufen gegenüber dem Kameraabstand) in feste Werte umrechnen
+    const zAb = (opts && opts.abstand_f > 0) ? _abstandZoom(_abstandMeter(opts.abstand_f)) : null;
+    const alt = (getRawTimelineEvents() || []).map(e => (e && e.kind === "zoom" && e.nah != null && zAb != null)
+      ? Object.assign({}, e, { value_absolute: +(zAb + e.nah).toFixed(3) }) : e);
     const easing0 = (alt.find(e => e && e.kind === "bearing" && Math.abs((+e.anchor || 0)) < 1e-6) || {}).easing || "ease_in_out";
     const rest = alt.filter(e => !(e && e.kind === "bearing" && +e.anchor >= -1e-6 && +e.anchor <= 1 + 1e-6));
     const neu = kf.map((k, i) => ({ kind: "bearing", anchor: k.anchor, value: k.value, easing: i === 0 ? easing0 : "linear" }));
@@ -23720,6 +24226,7 @@ function mountAnimator(body, headerActions, opts) {
   // zu normalen, automatisch gepflegten Schildern (Kennzahl-Stile in sign_draw.js):
   // editierbar, in der Liste und Zeitleiste, in Vorschau, Szene und klassischem Render.
   const HL_ARTEN = ["hoechster", "steilste", "schnellste", "halbe", "wegpunkte"];
+  const HL_GIPFEL_NAH_M = 40;   // Flug: Gipfelname nur, wenn die Flughöhe höchstens so weit von der Gipfelhöhe weg ist
   // 17.10.2026 (Beta-Tester: „Wenn man bei einer Pause das Symbol ändert, kann man es nicht wieder zu einer Kaffeetasse
   // zurückändern.“) — die Symbol-Auswahl im Schild-Editor kannte nur die Highlight-Zeichen; die Logbuch-Zeichen (Tasse,
   // Mond, Stift aus sign_draw.js) fehlten. Schlimmer: das Feld zeigte bei einer Pause „keins“ und schrieb beim nächsten
@@ -23758,9 +24265,9 @@ function mountAnimator(body, headerActions, opts) {
     const rand = (i) => { const f = anteil(i); return f < 0.03 || f > 0.97; };   // Start/Ziel zeigt der Film ohnehin
     if (arten.includes("hoechster") && eg) {
       let bi = 0; for (let i = 1; i < n; i++) if (eg[i] > eg[bi]) bi = i;
-      if (!rand(bi)) aus.push({ art: "hoechster", i: bi, wert: _ovFmtM(eg[bi]) });
+      if (!rand(bi)) aus.push({ art: "hoechster", i: bi, wert: _ovFmtM(eg[bi]), hoehe: eg[bi] });
     }
-    if (arten.includes("steilste") && eg) {
+    if (arten.includes("steilste") && eg && !_luftFlug()) {   // 30.12.2026 — ein Flug hat keine Steigung (Marc)
       // Steigung über ein Fenster (≥ 150 m, bei langen Touren 2 % der Strecke, max. 500 m) —
       // ein einzelner Höhen-Sprung im GPS wäre sonst die „steilste Stelle".
       const W = Math.max(150, Math.min(500, 0.02 * L));
@@ -23887,11 +24394,17 @@ function mountAnimator(body, headerActions, opts) {
         const c = co[Math.min(h.i, co.length - 1)];
         const farbe = ps.farbmodus === "art" ? ((window.__rzHlFarben || {})[h.art] || ps.farbe) : ps.farbe;
         // 02.10.2026 — am höchsten Punkt der Name des Gipfels, wenn einer daneben liegt (sonst „Höchster Punkt")
-        const gipfel = h.art === "hoechster" ? _hlGipfelName(c[1], c[0]) : "";
+        let gipfel = h.art === "hoechster" ? _hlGipfelName(c[1], c[0]) : "";
+        // 30.12.2026 — hoch über dem Gipfel geflogen: die echte Flughöhe zeigen, nicht den Berg darunter
+        const luft = _luftFlug();
+        if (luft && gipfel && !(+gipfel.ele && Math.abs(h.hoehe - +gipfel.ele) <= HL_GIPFEL_NAH_M)) gipfel = "";
+        const cdM = sr.cumDistM[Math.min(h.i, co.length - 1)];
         const s = sg.normalize({ ...HL_SCHILD, style: ps.stil, color: farbe, size: ps.groesse, icon: h.art,
                                  // Gipfel: Name UND seine Höhe aus OpenStreetMap (Teide 3715 statt GPS 3727)
                                  text: (gipfel ? gipfel.name : _hlText(h.art)) + "\n" + (gipfel && isFinite(+gipfel.ele) && gipfel.ele ? _ovFmtM(+gipfel.ele) : h.wert),
-                                 lat: c[1], lon: c[0], auto: key });
+                                 lat: c[1], lon: c[0], auto: key,
+                                 // im Flug an der Linie; Kreise in der Thermik: `strecke_m` hält die richtige Runde
+                                 ...(luft ? { am_flug: true, ...(isFinite(cdM) ? { strecke_m: Math.round(cdM * 10) / 10 } : {}) } : {}) });
         s.auto_sig = _hlSig(s);
         neu.push(s);
       }
@@ -23932,7 +24445,7 @@ function mountAnimator(body, headerActions, opts) {
       }
     } catch (e) { applog("warn", "[etappe] Stations-Schilder: " + e); }
     _hlZeitlichTrennen(neu);
-    const gleich = (a, b) => a.length === b.length && a.every((x, i) => x.auto === b[i].auto && _hlSig(x) === _hlSig(b[i]));
+    const gleich = (a, b) => a.length === b.length && a.every((x, i) => x.auto === b[i].auto && _hlSig(x) === _hlSig(b[i]) && !x.am_flug === !b[i].am_flug);
     const altAuto = alt.filter(s => s && s.auto && s.auto_sig === _hlSig(s));
     if (!_hlRepariert && gleich(altAuto, neu)) return 0;
     // 14.12.2026 — `opt.nurZeiten` (nach einer neuen Tempo-Kurve): nur Ein-/Ausblendzeiten der bestehenden automatischen
@@ -24024,13 +24537,14 @@ function mountAnimator(body, headerActions, opts) {
     const k = LW / (map.getContainer().clientWidth || 1);
     const sichtbar = [];
     for (const pt of punkte) {
-      let p; try { p = window.rzProjektGezeichnet ? window.rzProjektGezeichnet(map, [pt.lon, pt.lat]) : map.project([pt.lon, pt.lat]); } catch (_) { continue; }   // 02.10.2026 Gelände wie gezeichnet
+      const h = (pt.luftF != null && window.rzSchild3d) ? window.rzSchild3d.hoehe(map, +pt.lon, +pt.lat, _flugAglBei(pt.luftF)) : undefined;   // 30.12.2026 — an der Fluglinie
+      let p; try { p = window.rzProjektGezeichnet ? window.rzProjektGezeichnet(map, [pt.lon, pt.lat], h) : map.project([pt.lon, pt.lat]); } catch (_) { continue; }   // 02.10.2026 Gelände wie gezeichnet
       const x = p.x * k, y = p.y * k;
       if (!(x >= 0 && x <= LW && y >= 0 && y <= LH)) continue;   // außerhalb des Bilds: kein Punkt (kein Randpunkt)
       // 25.10.2026 (Marc, Masca: „die gelben Punkte der Highlights sind wieder überall zu sehen“ — durch den Berg) — die
       // Vorankündigungs-Punkte liegen als HTML über der Karte; wie die Schilder (sign_draw.js rzSignSicht) hinter dem
       // Gelände ausblenden. Wenige Punkte je Bild, der Sichtstrahl kostet hier nichts.
-      const sicht = window.rzSignSicht ? window.rzSignSicht(map, +pt.lon, +pt.lat) : 1;
+      const sicht = window.rzSignSicht ? window.rzSignSicht(map, +pt.lon, +pt.lat, h) : 1;
       if (sicht < 0.01) continue;
       sichtbar.push({ pt: sicht < 1 ? Object.assign({}, pt, { op: pt.op * sicht }) : pt, x, y });
     }
@@ -25086,7 +25600,7 @@ function mountAnimator(body, headerActions, opts) {
     const anim = {};
     ["line_color", "line_width", "kontur_breite", "kontur_farbe", "ghost_track_enabled", "ghost_track_color", "ghost_track_opacity_pct",
      "linien_look", "schweif_pct", "highlights_farbe", "highlights_stil", "marker_dot_style", "bergnamen_an",
-     "linie_3d", "roehre_glanz", "roehre_breite_m", "roehre_abstand_m", "kopf_3d", "nachgluehen_sek", "glut_look"].forEach(k => { if (a[k] !== undefined) anim[k] = a[k]; });
+     "linie_3d", "roehre_glanz", "roehre_breite_m", "roehre_abstand_m", "kopf_3d", "nachgluehen_sek", "glut_look", "spur_art", "spur_weg_sek", "spur_rest"].forEach(k => { if (a[k] !== undefined) anim[k] = a[k]; });
     try {
       const r = await api().videovorlage_eigen_speichern(String(name), {   // warte-ok: Einstellungen, sofort
         container: _ctListe().filter(c => c.vorlage !== "foto"), verlauf: _ctVerlauf(), animator: anim, titel_alt: _ctProjektTitel(),
@@ -26774,7 +27288,129 @@ function mountAnimator(body, headerActions, opts) {
     if (!_kamBahnCache || _kamBahnCache.co !== currentCoords || _kamBahnCache.m !== m) _kamBahnCache = { co: currentCoords, m, bahn: rzSpurGlaetten(currentCoords, m) };
     return _kamBahnCache.bahn;
   }
-  function _folgePunkt(frac) {
+  // 28.12.2026 (Marc: „einen neuen Kameramodus, der wirklich nur grob mitfliegt. Der Laufpunkt muss immer im Bild bleiben,
+  // kann aber die Mitte deutlich verlassen, damit die Kamera super ruhig fliegt“) — „Ruhiger Flug“ (camera_follow_ruhe,
+  // 0 = aus … 100 = ganz ruhig): die Bildmitte ist die ruhigste Linie, bei der der Punkt die freie Zone in der Bildmitte
+  // nie verlässt (ui/js/ruhebahn.js). Gerechnet über die Videozeit (Anker), nicht über die Strecke — an Fotostopps bremst
+  // die Kamera weich. Die Zone hängt an Zoom, Neigung, Blickrichtung und Format, darum gehört alles in den Schlüssel.
+  var _ruheStand, _ruheGeprueft, _ruheTimer, _ruheRechnet;   // ohne Zuweisung, s. _spurRoh
+  function _folgeRuhe() {
+    if (_isStaticFrame) return 0;
+    const v = parseFloat(document.getElementById("anim-follow-ruhe")?.value);
+    return isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : 0;
+  }
+  function _bildwinkel() {   // senkrechter Bildwinkel der Karte in Grad (MapLibre: Standard 36,87°)
+    const t = map && map.transform;
+    return (t && typeof t.fov === "number" && t.fov > 0) ? t.fov : (t && typeof t.fovInRadians === "number" ? t.fovInRadians * 180 / Math.PI : 36.87);
+  }
+  function _ruheNeu() { _ruheStand = null; _ruheGeprueft = false; }
+  function _ruheRechnen(ruhe) {
+    const co = currentCoords, base = effectiveFitZoomBase(), tr = map && map.transform;
+    if (!co || co.length < 3 || base == null || !tr || !window.rzRuheBahn) return null;
+    const W = tr.width || map.getCanvas().clientWidth, H = tr.height || map.getCanvas().clientHeight;
+    if (!(W > 0 && H > 0)) return null;
+    const ti = introFraction(), tf = trackFraction();
+    const trim = (_tlBar && typeof _tlBar.getTrim === "function") ? _tlBar.getTrim() : { start: 0, end: 1 };
+    const A = Math.max(0, Math.min(1, trim.start ?? 0)), B = Math.max(A, Math.min(1, trim.end ?? 1));
+    const animS = Math.max(1, animSekunden()), events = getEffectiveEvents() || [];
+    const p0 = currentPitch(), rot0 = parseFloat(document.getElementById("anim-rot")?.value) || 0;
+    const schluessel = [_kamSig(events), JSON.stringify(events.filter(e => e && _KAM_LANES.includes(e.kind)).map(e => e.anchor)), ruhe, co.length,
+      co[0], co[co.length - 1], co[co.length >> 1], ti, tf, A, B, animS, W, H, base, p0, rot0, _animFokusPfad || "", hauptStartAnteil(),
+      _paceMap ? _paceMap.length + ":" + [0.2, 0.4, 0.5, 0.6, 0.8].map(q => _paceMap[Math.floor(_paceMap.length * q)]).join(",") : 0].join("§");
+    if (_ruheStand && _ruheStand.schluessel === schluessel && _ruheStand.co === co && _ruheStand.pace === _paceMap) return _ruheStand;
+    const t0 = performance.now();
+    const M = Math.max(24, Math.min(1600, Math.round(animS * 8) + 1)), dt = animS / (M - 1);
+    const evZ = eventsMitZeit(events, ti, tf, A, B);
+    const cine = getActiveProject()?.[_MODKEY]?.cinematic_flyto !== false;
+    const punkte = [];
+    _ruheRechnet = true;   // die Keyframe-Auswertung fragt über _trackPointAtAnchor wieder nach der Bahn
+    try { for (let k = 0; k < M; k++) {
+      const a = A + (k / (M - 1)) * (B - A), f = trackFracAusAnkerHaupt(a);
+      const c = _fokusZiel(f) || coordBeiFrac(co, f);
+      const ip = interpolateCameraJs(evZ, ankerZuZeit(a, ti, tf, A, B), p0, rot0, undefined, base, { cinematic: cine });
+      const sin = Math.sin(Math.max(-85, Math.min(85, c[1])) * Math.PI / 180);
+      punkte.push({ x: c[0] / 360 + 0.5, y: 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI),
+        zoom: base + (ip.zoom_offset || 0), kurs: +ip.bearing || 0, neigung: +ip.pitch || 0 });
+    } } finally { _ruheRechnet = false; }
+    const loesen = () => {
+      const b = window.rzRuheBahn.bahn(punkte, { dt, W, H, fov: _bildwinkel(), ruhe, kachel: 512 });
+      return Array.from(b.x, (x, i) => [(x - 0.5) * 360, Math.atan(Math.sinh(Math.PI * (1 - 2 * b.y[i]))) * 180 / Math.PI]);
+    };
+    _ruheStand = { schluessel, co, pace: _paceMap, A, B, dt, punkte, loesen, linie: loesen(), gelaende: false, wartet: null };
+    clearTimeout(_ruheTimer); _ruheTimer = setTimeout(() => { _ruheBereit().then((neu) => {
+      if (neu && !_previewRaf && _tlBar) { try { scrubPreview(_tlBar.getScrubber(), { skipSelectionSync: true }); } catch (_) {} } }); }, 500);
+    try { applog("info", `[ruhebahn] Ruhe ${Math.round(ruhe * 100)} % · ${M} Stützstellen · ${W}×${H} · ${(performance.now() - t0).toFixed(0)} ms`); } catch (_) {}
+    return _ruheStand;
+  }
+  /** Zweiter Gang mit echten Geländehöhen: Am Hang liegt der Punkt höher oder tiefer als der Boden in der Bildmitte und
+   *  rückt dadurch im Bild nach oben oder unten (Masca-Schlucht: 39 statt 27 % ab der Mitte). Höhen wie bei der ruhigen
+   *  3D-Kamera aus fester Kachelstufe (dem_hoehen, gecacht), damit Vorschau und Video dieselbe Bahn fliegen. Liefert true,
+   *  wenn sich die Bahn geändert hat. */
+  function _ruheBereit() {
+    const ruhe = _folgeRuhe();
+    if (!(ruhe > 0) || !map || !map.getTerrain || !map.getTerrain() || _flugLuftAn()) return Promise.resolve(false);
+    if (!(_previewRaf > 0 && _ruheStand)) _ruheStand = _ruheRechnen(ruhe);
+    const s = _ruheStand;
+    if (!s || s.gelaende) return Promise.resolve(false);
+    if (s.wartet) return s.wartet;
+    const ex = +map.getTerrain().exaggeration || 1, M = s.punkte.length, schritt = Math.max(1, Math.round(0.4 / s.dt));
+    const stellen = []; for (let k = 0; k < M; k += schritt) stellen.push(k);
+    if (stellen[stellen.length - 1] !== M - 1) stellen.push(M - 1);
+    const hoehen = async (lls) => { const r = await api().dem_hoehen(lls, 13); return (r && r.ok && Array.isArray(r.hoehen) && r.hoehen.length === lls.length) ? r.hoehen : null; };   // warte-ok: Sanduhr am Play-Knopf
+    const breite = (p) => Math.atan(Math.sinh(Math.PI * (1 - 2 * p.y))) * 180 / Math.PI;
+    s.wartet = (async () => {
+      const t0 = performance.now(), hp = await hoehen(stellen.map(k => [(s.punkte[k].x - 0.5) * 360, breite(s.punkte[k])]));
+      if (!hp) return false;
+      let linie = s.linie;
+      for (let runde = 0; runde < 3; runde++) {
+        const hm = await hoehen(stellen.map(k => linie[k]));
+        if (!hm) return false;
+        const d = stellen.map((k, i) => { const p = s.punkte[k];
+          return (hp[i] == null || hm[i] == null) ? 0 : (hp[i] - hm[i]) * ex * 512 * Math.pow(2, p.zoom) / (40075016.686 * Math.cos(breite(p) * Math.PI / 180)); });
+        const g = d.map((v, i) => (d[Math.max(0, i - 1)] + v + d[Math.min(d.length - 1, i + 1)]) / 3);   // ±0,4 s wie der Tiefpass der ruhigen Kamera
+        for (let i = 1; i < stellen.length; i++) for (let k = stellen[i - 1]; k <= stellen[i]; k++) {
+          const soll = g[i - 1] + (g[i] - g[i - 1]) * (k - stellen[i - 1]) / (stellen[i] - stellen[i - 1]);
+          s.punkte[k].dh = runde ? ((s.punkte[k].dh || 0) + soll) / 2 : soll;
+        }
+        linie = s.loesen();
+      }
+      s.gelaende = true;
+      if (_previewRaf > 0 && !window.__rzStepMode) s.neu = linie; else s.linie = linie;   // im laufenden Probelauf nicht springen
+      try { applog("info", `[ruhebahn] mit Geländehöhen (${stellen.length} Stellen) · ${(performance.now() - t0).toFixed(0)} ms`); } catch (_) {}
+      return true;
+    })().catch((e) => { applog("warn", "[ruhebahn] Geländehöhen: " + e); return false; }).finally(() => { s.wartet = null; });
+    return s.wartet;
+  }
+  /** Bildmitte des ruhigen Flugs am Anker (Zeit-Achse) — null: aus oder noch nicht rechenbar. */
+  function _ruhePunkt(anker) {
+    if (_ruheRechnet || anker == null || !isFinite(anker)) return null;
+    const ruhe = _folgeRuhe();
+    if (!(ruhe > 0)) return null;
+    // Schlüssel je Aufruf-Schub nur einmal prüfen (der Aufbau der ruhigen Kamera fragt hunderte Stellen am Stück);
+    // im laufenden Probelauf gilt der Stand vom Start.
+    if (!_ruheGeprueft && !(_previewRaf && _ruheStand)) {
+      _ruheStand = _ruheRechnen(ruhe);
+      _ruheGeprueft = true; Promise.resolve().then(() => { _ruheGeprueft = false; });
+    }
+    const s = _ruheStand;
+    if (!s) return null;
+    if (s.neu && !_previewRaf) { s.linie = s.neu; s.neu = null; }
+    const q = s.B > s.A ? Math.max(0, Math.min(1, (anker - s.A) / (s.B - s.A))) * (s.linie.length - 1) : 0;
+    const i = Math.min(s.linie.length - 2, Math.floor(q)), u = q - i, L = s.linie;
+    const p0 = L[Math.max(0, i - 1)], p1 = L[i], p2 = L[i + 1], p3 = L[Math.min(L.length - 1, i + 2)];
+    const w = (k) => {   // kubisch (Hermite) zwischen den Stützstellen: kein Tempoknick; über einen Sprung hinweg gerade
+      const d = p2[k] - p1[k], m1 = (p2[k] - p0[k]) / 2, m2 = (p3[k] - p1[k]) / 2;
+      if (Math.abs(m1) > 3 * Math.abs(d) + 1e-9 || Math.abs(m2) > 3 * Math.abs(d) + 1e-9) return p1[k] + d * u;
+      return p1[k] + u * (m1 + u * (3 * d - 2 * m1 - m2 + u * (m1 + m2 - 2 * d)));
+    };
+    return [w(0), w(1)];
+  }
+  // Prüfstand (tests/test_ruhiger_flug.py): Kamera und Laufpunkt an einem Anker, dazu die gerechnete Bahn
+  window.__rzRuheProbe = (anker) => { const f = trackFracAusAnkerHaupt(anker); return { kamera: _kameraSkizze(anker), punkt: coordBeiFrac(currentCoords, f).slice(0, 2), frac: f }; };
+  window.__rzRuheStand = () => { const st = _ruheStand; return st ? { n: st.linie.length, dt: st.dt, gelaende: st.gelaende, linie: st.linie.map(p => p.slice()) } : null; };
+  function _folgePunkt(frac, anker) {
+    const r = _ruhePunkt(anker);
+    if (r) return r;
     const z = _fokusZiel(frac);
     if (z) return [z[0], z[1]];
     const b = _kameraBahn();
@@ -27146,6 +27782,7 @@ function mountAnimator(body, headerActions, opts) {
       // stabil"), und der verwaiste once-Handler feuerte beim ersten
       // Nutzer-Pan mit dem NUTZER-Zoom als Fit-Basis.
       map.once("moveend", () => {
+        try { _tmZielInsBild(); } catch (_) {}
         try {
           _fitZoomBase = map.getZoom();
           console.log("[fit] _fitZoomBase =", _fitZoomBase.toFixed(3));
@@ -27342,7 +27979,6 @@ function mountAnimator(body, headerActions, opts) {
           <label>${t("animator.dot.sym_koerper", "Körper")} <input type="color" data-sym="dunkel"></label>
           <label>${t("animator.dot.sym_akzent", "Akzent")} <input type="color" data-sym="akzent"></label>
           <button type="button" class="btn btn-sm" data-sym-zurueck title="${_animEscapeHtml(t("animator.dot.sym_zurueck_tip", "Schiefer und Mint"))}">${t("animator.dot.sym_zurueck", "Vorgabe")}</button></div></div>
-      <div class="anim-stil-zeile" data-nur-auto3d hidden></div>
       <div class="anim-stil-zeile" data-nur-3d ${st.dot_show && !ganz && dotFzStil() === "3d" ? "" : "hidden"} title="${_animEscapeHtml(t("animator.dot.modell_tempo_tip", "Wie schnell sich Beine, Pedale, Räder und Rotor der 3D-Modelle bewegen — 1× ist der Grundtakt. Steht der Laufpunkt, steht auch die Bewegung (außer Rotor und Brenner)."))}"><label>${t("animator.dot.modell_tempo", "Bewegungstempo (3D-Modelle)")} <b data-gv="anim-dot-modell-tempo">${dotModellTempo()}</b>×</label>
         <input type="range" data-global="anim-dot-modell-tempo" min="0.25" max="3" step="0.25" value="${dotModellTempo()}"></div>
       <div class="anim-stil-zeile" data-nur-dot ${st.dot_show && !ganz ? "" : "hidden"}><label>${t("animator.dot.size", "Größe")} <b data-v="dot_size">${st.dot_size}</b>×</label>
@@ -27370,10 +28006,8 @@ function mountAnimator(body, headerActions, opts) {
         _dotReiter = null;
         _etFzZeigenAnwenden({ pfad: etPfad(), fzZeigen: e.target.checked }); fuellen();
       });
-      const zA = el.querySelector("[data-nur-auto3d]");
-      if (zA) zA.__arten = () => etFzAn() ? etVon().arten : [ziel === "haupt" ? dotStil() : sel.value];
       const fuellen = () => { _dotKacheln(fb, zb, ziel === "haupt" ? dotStil() : sel.value, (f) => { sel.value = f; sel.dispatchEvent(new Event("change")); fuellen(); }, ziel === "haupt",
-                                { zeigt: () => !ganz && !!el.querySelector('[data-stil="dot_show"]').checked, etFz: etFzAn, vorWahl: formGewaehlt });
+                                { zeigt: () => !ganz && !!el.querySelector('[data-stil="dot_show"]').checked, etFz: etFzAn, etArten: () => (etVon() || {}).arten || [], vorWahl: formGewaehlt });
                               const c = el.querySelector("[data-et-fz]"); if (c) c.checked = (etVon() || {}).fz_zeigen !== false;
                               _zeilen3dFuellen(el);
                               _symZeileFuellen(el.querySelector("[data-sym-zeile]")); };
@@ -27569,6 +28203,7 @@ function mountAnimator(body, headerActions, opts) {
     "anim-roehre-abstand": v => Math.round(v) + " m",
     "anim-nachgluehen": v => v > 0 ? (Math.round(v * 100) / 100).toLocaleString(window.rzSprachCode ? window.rzSprachCode() : undefined) + " s" : t("animator.nachgluehen.aus", "aus"),
   };
+  _R3_FMT["anim-spur-weg"] = v => v > 0 ? t("animator.spur.weg_nach", { sek: v.toLocaleString(window.rzSprachCode ? window.rzSprachCode() : undefined) }) : t("animator.spur.weg_nie", "bleibt");
   function _r3Wert(id, std) { const e = document.getElementById(id); return e ? e.value : std; }
   function _r3Zeilen() {
     const roehre = _roehreGewaehlt(), sek = _zahlVon("anim-nachgluehen", 0);
@@ -27577,9 +28212,14 @@ function mountAnimator(body, headerActions, opts) {
       return `<div class="anim-stil-zeile"${extra || ""} title="${_animEscapeHtml(tip)}"><label>${_animEscapeHtml(label)} <b data-r3-v="${id}">${_R3_FMT[id](v)}</b></label>
         <input type="range" data-r3="${id}" min="${e ? e.min : 0}" max="${e ? e.max : 1}" step="${e ? e.step : 0.1}" value="${v}"></div>`; };
     const nurR = ` data-nur-roehre${roehre ? "" : " hidden"}`;
-    return `<div class="anim-stil-zeile" title="${_animEscapeHtml(t("animator.linie3d.tip", "Flach: die Linie liegt auf der Karte. Röhre: der Track schwebt als leuchtende 3D-Röhre knapp über dem Gelände (nur freie Karten)."))}"><label>${t("animator.linie3d", "Darstellung")}</label>
-        <select data-r3="anim-linie-3d">${opt("anim-linie-3d", "flach", t("animator.linie3d.flach", "Flach"))}${opt("anim-linie-3d", "roehre", t("animator.linie3d.roehre", "3D-Röhre"))}</select></div>
-      <div class="anim-stil-zeile muted" data-roehre-mapbox${_roehreMapbox() ? "" : " hidden"}>${_animEscapeHtml(t("animator.roehre.mapbox", "Die 3D-Röhre gibt es nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet."))}</div>
+    return `<div class="anim-stil-zeile" title="${_animEscapeHtml(t("animator.linie3d.tip", "Flach: die Linie liegt auf der Karte. Röhre: der Track schwebt als leuchtende 3D-Röhre knapp über dem Gelände. Spur: Reifen, Schuhe, Hufe, Ski … passend zum Laufpunkt (Röhre und Spur nur mit freien Karten)."))}"><label>${t("animator.linie3d", "Darstellung")}</label>
+        <select data-r3="anim-linie-3d">${opt("anim-linie-3d", "flach", t("animator.linie3d.flach", "Flach"))}${opt("anim-linie-3d", "roehre", t("animator.linie3d.roehre", "3D-Röhre"))}${opt("anim-linie-3d", "spur", t("animator.linie3d.spur", "Spur des Laufpunkts"))}</select></div>
+      <div class="anim-stil-zeile" data-nur-spur${_spurGewaehlt() ? "" : " hidden"} title="${_animEscapeHtml(t("animator.spur.art_tip", "Welche Spur der Laufpunkt hinterlässt. „Wie der Laufpunkt“ passt sich an: zwei Reifenspuren beim Auto, eine beim Motorrad, Schuhabdrücke beim Wandern."))}"><label>${t("animator.spur.art", "Art der Spur")}</label>
+        <select data-r3="anim-spur-art">${Object.keys(SPUR_ARTEN).map(k => opt("anim-spur-art", k, t("animator.spur.art_" + k, SPUR_ARTEN[k]))).join("")}</select></div>
+      ${_isStaticFrame ? "" : regler("anim-spur-weg", t("animator.spur.weg", "Verblassen"), t("animator.spur.weg_tip", "Nach wie vielen Videosekunden die Abdrücke hinter dem Laufpunkt verschwunden sind. Ganz links bleiben sie stehen."), ` data-nur-spur${_spurGewaehlt() ? "" : " hidden"}`)}
+      ${_isStaticFrame ? "" : `<div class="anim-stil-zeile" data-nur-spurweg${_spurGewaehlt() && _spurWeg() ? "" : " hidden"} title="${_animEscapeHtml(t("animator.spur.rest_tip", "Was vom Weg zu sehen ist, wenn die Abdrücke verblassen."))}"><label>${t("animator.spur.rest", "Linie dazu")}</label>
+        <select data-r3="anim-spur-rest">${opt("anim-spur-rest", "linie", t("animator.spur.rest_linie", "Normale Linie, immer"))}${opt("anim-spur-rest", "wechsel", t("animator.spur.rest_wechsel", "Erst Spur, dann Linie"))}${opt("anim-spur-rest", "nichts", t("animator.spur.rest_nichts", "Keine Linie"))}</select></div>`}
+      <div class="anim-stil-zeile muted" data-roehre-mapbox${_roehreMapbox() ? "" : " hidden"}>${_animEscapeHtml(t("animator.linie3d.mapbox", "3D-Röhre und Spur gibt es nur mit den freien Karten — mit Mapbox wird die Linie flach gezeichnet."))}</div>
       <!-- 08.11.2026 — „Kopf“ wählt man jetzt in der Laufpunkt-Form (erste Kacheln bei der Röhre) -->
       ${regler("anim-roehre-glanz", t("animator.roehre.glanz", "Glanz"), t("animator.roehre.glanz_tip", "Wie stark die Röhre im Licht glänzt."), nurR)}
       ${regler("anim-roehre-breite", t("animator.roehre.breite", "Röhren-Dicke"), t("animator.roehre.breite_tip", "Dicke der Röhre in Metern. Aus der Ferne bleibt sie mindestens so breit wie die Track-Dicke."), nurR)}
@@ -27597,6 +28237,8 @@ function mountAnimator(body, headerActions, opts) {
         const v = el.querySelector(`[data-r3-v="${id}"]`); if (v && _R3_FMT[id]) v.textContent = _R3_FMT[id](parseFloat(f.value) || 0);
         alt.dispatchEvent(new Event(ev, { bubbles: true }));
         if (id === "anim-linie-3d") el.querySelectorAll("[data-nur-roehre]").forEach(z => { z.hidden = f.value !== "roehre"; });
+        if (id === "anim-linie-3d") el.querySelectorAll("[data-nur-spur]").forEach(z => { z.hidden = f.value !== "spur"; });
+        el.querySelectorAll("[data-nur-spurweg]").forEach(z => { z.hidden = !(_spurGewaehlt() && _spurWeg()); });
         if (id === "anim-nachgluehen") {
           el.querySelectorAll("[data-nur-glut]").forEach(z => { z.hidden = !(parseFloat(f.value) > 0); });
           // der alte Schweif (% der Strecke) weicht dem Nachglühen, sobald man es benutzt
@@ -29283,7 +29925,7 @@ function mountAnimator(body, headerActions, opts) {
    *  länger, nicht proportional); die Abschnitte addieren sich, höchstens 1,5. Tempo je Etappe bleibt über den Faktor. */
   const _ET_ZEIT = { flugzeug: 0.3, zug: 0.4, boot: 0.4, auto: 0.45, motorrad: 0.45, rad: 0.6, laeufer: 0.65, wanderer: 0.7,
     hubschrauber: 0.35, drohne: 0.35, faehre: 0.4, wohnmobil: 0.5, expeditionsmobil: 0.55, bus: 0.5, segelboot: 0.45, gleitschirm: 0.5, heissluftballon: 0.55,
-    kajak: 0.55, ski: 0.6, schlitten: 0.6, sup: 0.6, mountainbike: 0.6, rollstuhl: 0.65, reiter: 0.65 };
+    kajak: 0.55, skates: 0.6, ski: 0.6, schlitten: 0.6, sup: 0.6, mountainbike: 0.6, rollstuhl: 0.65, reiter: 0.65 };
   function _etZeitAnteil(et) {
     const ab = Array.isArray(et && et.abschnitte) ? et.abschnitte : [];
     const kmAb = (a) => {
@@ -30926,7 +31568,7 @@ function mountAnimator(body, headerActions, opts) {
   // 13.10.2026 — alle Bewegungsarten mit Symbol (ui/js/bewegung.js) statt Emojis; Reihenfolge Straße, Schiene, Wasser, Luft
   const _ET_ARTEN = (window.RZ_BEWEGUNGEN || ["auto", "motorrad", "rad", "wanderer", "laeufer", "zug", "boot", "flugzeug"]).filter(a => FAHRZEUGE.includes(a));
   /** Arten, die der Straße/dem Weg folgen — die übrigen fahren einen Bogen (synchron zu ARTEN_STRASSE in core/route.py) */
-  const _ET_STRASSE = new Set(["auto", "motorrad", "wohnmobil", "expeditionsmobil", "bus", "rad", "mountainbike", "wanderer", "laeufer", "rollstuhl", "reiter"]);
+  const _ET_STRASSE = new Set(["auto", "motorrad", "wohnmobil", "expeditionsmobil", "bus", "rad", "mountainbike", "wanderer", "laeufer", "skates", "rollstuhl", "reiter"]);
   let _etEd = null;   // offener Editor (siehe _etappeNeu)
   const _etLeer = () => ({ text: "", lon: null, lat: null, label: "" });
   const _etName = (w) => {
@@ -31366,7 +32008,7 @@ function mountAnimator(body, headerActions, opts) {
     const artAb = j < E.wps.length - 1 ? (E.arten[j] || "auto") : "";
     el.innerHTML = `<span class="et-menue-griff" title="${esc(t("animator.etappe.m_ziehen", "Leiste verschieben"))}">⠿</span>
       <button type="button" data-m="scharf">${esc(w.scharf ? t("animator.etappe.m_rund", "Rund machen") : t("animator.etappe.m_scharf", "Scharfe Ecke"))}</button>
-      ${j < E.wps.length - 1 ? `<label>${esc(t("animator.etappe.m_ab_hier", "ab hier mit"))} <select data-m="art">${_ET_ARTEN.map(a => `<option value="${a}"${artAb === a ? " selected" : ""}>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</option>`).join("")}</select></label>` : ""}
+      ${j < E.wps.length - 1 ? `<label>${esc(t("animator.etappe.m_ab_hier", "ab hier mit"))} <select data-m="art">${_fzOptionen(_ET_ARTEN, artAb)}</select></label>` : ""}
       ${E.wps.length > 2 ? `<button type="button" data-m="weg" class="ist-weg">🗑 ${esc(t("animator.etappe.m_weg", "Punkt löschen"))}</button>` : ""}`;
     el.querySelector('[data-m="scharf"]').onclick = () => _etScharf(j);
     const sel = el.querySelector('[data-m="art"]');
@@ -31479,12 +32121,14 @@ function mountAnimator(body, headerActions, opts) {
     if (E && E.pfad && E.beimOeffnen && !E.busy) { Object.assign(E, JSON.parse(E.beimOeffnen)); _etFzSofort(E); }
     _etEdZu();
   }
+  const _etFzBild = (a) => dotFzStil() === "3d" && _modellBildFest(a) ? `<img class="et-fz-3d" src="${_modellBildFest(a)}" alt="">` : `<span class="rz-sym-chip">${_symUiSvg(a, 24)}</span>`;
+  const _etFzIstAn = (a, gleich) => !!gleich && (FZ_SONDER[a] ? FZ_SONDER[a].art === gleich && _sonderAktiv(gleich) === a : a === (dotFzStil() === "3d" ? _fzOber(gleich) : gleich) && !_sonderAktiv(gleich));
   /** Fahrzeugleiste an die Auswahl anpassen (ohne das Panel neu zu bauen — ein Eingabefeld behält den Fokus). */
   function _etFzLeiste() {
     const E = _etEd, box = document.querySelector("#anim-etappe-editor .et-fahrzeuge"); if (!E || !box) return;
     const n = E.wps.length, ab = (E.sel >= 0 && E.sel < n - 1) ? E.sel : 0, teil = E.arten.slice(ab, n - 1);
     const gleich = teil.length && teil.every(a => a === teil[0]) ? teil[0] : "";
-    box.querySelectorAll(".et-fz").forEach(b => b.classList.toggle("ist-an", b.dataset.fz === gleich));
+    box.querySelectorAll(".et-fz").forEach(b => b.classList.toggle("ist-an", _etFzIstAn(b.dataset.fz, gleich)));
     _autoKacheln(box.querySelector("[data-nur-auto3d]"));
     const s = box.querySelector(".et-fz-titel .muted");
     if (s) s.textContent = ab > 0 ? t("animator.etappe.ab_punkt", "ab Punkt {n}").replace("{n}", String(ab)) : t("animator.etappe.alle_abschnitte", "alle Abschnitte");
@@ -31606,10 +32250,11 @@ function mountAnimator(body, headerActions, opts) {
         const gleich = teil.length && teil.every(a => a === teil[0]) ? teil[0] : "";
         return `<div class="et-fahrzeuge"><div class="et-fz-titel">${esc(t("animator.etappe.unterwegs", "Unterwegs mit"))} <span class="muted">${esc(ab > 0 ? t("animator.etappe.ab_punkt", "ab Punkt {n}").replace("{n}", String(ab)) : t("animator.etappe.alle_abschnitte", "alle Abschnitte"))}</span>
             <div class="et-fz-23d" role="group" title="${esc(t("animator.etappe.fz_23d_tip", "Laufpunkt flach (2D) oder als 3D-Modell — gilt für alle Fahrzeuge im Projekt"))}">${["2d", "3d"].map(v => `<button type="button" class="btn btn-small${(dotFzStil() === "3d") === (v === "3d") ? " ist-an" : ""}" data-fz-dim="${v}" aria-pressed="${(dotFzStil() === "3d") === (v === "3d")}">${v.toUpperCase()}</button>`).join("")}</div></div>
-          <div class="et-fz-knoepfe">${_ET_ARTEN.map(a => `<button type="button" class="et-fz${gleich === a ? " ist-an" : ""}" data-fz="${a}" title="${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}">${dotFzStil() === "3d" && _modellBildUrl(a) ? `<img class="et-fz-3d" src="${_modellBildUrl(a)}" alt="">` : `<span class="rz-sym-chip">${_symUiSvg(a, 24)}</span>`}<i>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</i></button>`).join("")}</div>
+          <div class="et-fz-gruppen">${_fzWahlHtml({ wo: "et", arten: _ET_ARTEN, d3: dotFzStil() === "3d", klasse: "et-fz-knoepfe", gewaehlt: gleich ? [gleich] : teil.length ? teil : [E.arten[0] || "auto"], punkt: null,
+            buehne: (() => { const a = gleich || teil[0] || E.arten[0] || "auto"; return E.fzZeigen === false ? "" : _fzBuehneHtml(dotFzStil() === "3d" ? _modellArt(a) : "", `<span class="rz-sym-chip">${_symUiSvg(a, 96)}</span>`, "fahrzeug"); })(),
+            kachel: a => `<button type="button" class="et-fz${_etFzIstAn(a, gleich) ? " ist-an" : ""}" data-fz="${a}" title="${esc(_fzName(a))}">${_etFzBild(a)}<i>${esc(_fzName(a))}</i>${dotFzStil() === "3d" && _bauformZahl(a) > 1 ? `<em class="dot-kachel-zahl">${_bauformZahl(a)}</em>` : ""}</button>` })}</div>
           <label class="et-fz-zeigen" title="${esc(t("animator.etappe.fz_zeigen_tip", "An: Der Laufpunkt wird zum Verkehrsmittel des Abschnitts (Auto, Flugzeug …). Aus: Er behält seine Form aus „Laufpunkt“ (Kugel, Pfeil, Symbol, 3D-Modell, eigenes Bild) — das Verkehrsmittel bestimmt dann nur noch die Linie."))}"><input type="checkbox" class="et-fz-zeigen-cb"${E.fzZeigen !== false ? " checked" : ""}> ${esc(t("animator.etappe.fz_zeigen", "Fahrzeug der Etappe zeigen"))}</label>
-          <div class="et-fz-hinweis muted">${esc(t("animator.etappe.fz_zeigen_hinweis", "Form des Laufpunkts und „Laufpunkt zeigen“ (ganz ohne Punkt, nur die Linie): unter „Aussehen der Linie“."))}${E.pfad ? ` <button type="button" class="btn btn-small et-fz-laufpunkt">${typeof rzIcon === "function" ? rzIcon("palette", { size: 12 }) : ""} ${esc(t("animator.etappe.laufpunkt_knopf", "Laufpunkt einstellen …"))}</button>` : ""}</div>
-          <div class="et-fz-bauform" data-nur-auto3d hidden></div></div>`;
+          <div class="et-fz-hinweis muted">${esc(t("animator.etappe.fz_zeigen_hinweis", "Form des Laufpunkts und „Laufpunkt zeigen“ (ganz ohne Punkt, nur die Linie): unter „Aussehen der Linie“."))}${E.pfad ? ` <button type="button" class="btn btn-small et-fz-laufpunkt">${typeof rzIcon === "function" ? rzIcon("palette", { size: 12 }) : ""} ${esc(t("animator.etappe.laufpunkt_knopf", "Laufpunkt einstellen …"))}</button>` : ""}</div></div>`;
       })()}
       <div class="et-knoepfe">
         <button type="button" class="btn btn-small" data-et="glaetten" title="${esc(t("animator.etappe.glaetten_tip", "Eigene Hebel und scharfe Ecken zurücksetzen — alle Kurven folgen der Weichheit"))}">〰 ${esc(t("animator.etappe.glaetten", "Alles glätten"))}</button>
@@ -31632,7 +32277,7 @@ function mountAnimator(body, headerActions, opts) {
         </div>
         <div class="et-status muted" data-i="${i}"></div>
         ${i < n - 1 ? `<div class="et-art" title="${esc(t("animator.etappe.abschnitt_tip", "Abschnitt {a} → {b}").replace("{a}", i === 0 ? "A" : String(i)).replace("{b}", i + 1 === n - 1 ? "B" : String(i + 1)))}">
-          <select class="et-art-sel" data-i="${i}">${_ET_ARTEN.map(a => `<option value="${a}"${(E.arten[i] || "auto") === a ? " selected" : ""}>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</option>`).join("")}</select>
+          <select class="et-art-sel" data-i="${i}">${_fzOptionen(_ET_ARTEN, (E.arten[i] || "auto"))}</select>
           <label class="et-folgen" title="${esc(t("animator.etappe.folgen_tip", "An: der Straße folgen (Flug, Boot, Zug: Bogen). Aus: freie Kurve, am Punkt mit dem Hebel drehbar."))}"><input type="checkbox" class="et-folgen-cb" data-i="${i}"${E.kurve[i] ? "" : " checked"}> ${esc(!_ET_STRASSE.has(E.arten[i] || "auto") ? t("animator.etappe.folgen_bogen", "Bogen") : t("animator.etappe.folgen_kurz", "Straße"))}</label>${E.kurve[i] ? `<span class="et-kurve-hinweis">${esc(t("animator.etappe.freie_kurve", "freie Kurve"))}</span>` : ""}
           <button type="button" class="btn btn-small et-hoch${w.hoch && w.hoch.m > 0 ? " ist-an" : ""}${E.hochOffen === i ? " offen" : ""}" data-i="${i}" title="${esc(t("animator.hoch.knopf_tip", "Hochflug: dieser Abschnitt fliegt in die Höhe — Profil und höchsten Punkt einstellen"))}">${typeof rzIcon === "function" ? rzIcon("mountain", { size: 13 }) : ""} ${esc(w.hoch && w.hoch.m > 0 ? window.rzHochflug.mText(w.hoch.m) : t("animator.hoch.knopf", "Höhe"))}</button></div>
         ${E.hochOffen === i ? `<div class="et-hoch-ed" data-i="${i}"></div>` : ""}` : ""}</div>`).join("")}
@@ -31643,7 +32288,7 @@ function mountAnimator(body, headerActions, opts) {
       ${(() => { const geht = _etRundGeht(E), an = !!E.rund && geht, ra = E.rund_art || E.arten[n - 2] || "auto";
         return `<label class="et-rund${geht ? "" : " aus"}" title="${esc(t("animator.etappe.rund_tip", "Ab drei Punkten: die Etappe führt am Ende zurück zum Start."))}"><input type="checkbox" class="et-rund-cb"${an ? " checked" : ""}${geht ? "" : " disabled"}> ${esc(t("animator.etappe.rund", "🔄 Rundtour — zurück zum Start"))}</label>
         ${an ? `<div class="et-art et-art-rund" title="${esc(t("animator.etappe.rund_abschnitt", "Weg zurück zum Start"))}"><span class="muted">↩ A</span>
-          <select class="et-rund-art">${_ET_ARTEN.map(a => `<option value="${a}"${ra === a ? " selected" : ""}>${esc(t("animator.dot.fz_" + a, FAHRZEUG_NAMEN[a] || a))}</option>`).join("")}</select>
+          <select class="et-rund-art">${_fzOptionen(_ET_ARTEN, ra)}</select>
           <label class="et-folgen"><input type="checkbox" class="et-rund-folgen"${E.rund_kurve ? "" : " checked"}> ${esc(t("animator.etappe.folgen", "Straße folgen"))}</label></div>` : ""}`; })()}
       <button type="button" class="btn btn-small et-station-plus" data-et="station">＋ ${esc(t("animator.etappe.station", "Station"))}</button>
       <details class="et-anleitung"${E.wps.filter(w => w.lon != null).length < 2 ? " open" : ""}><summary>${esc(t("animator.etappe.so_gehts", "So zeichnest du"))}</summary><ol>
@@ -31696,9 +32341,9 @@ function mountAnimator(body, headerActions, opts) {
     box.querySelector(".et-rund-folgen")?.addEventListener("change", (ev) => { _etMerken(); E.rund_kurve = !ev.target.checked; _etKarteZeichnen(); _etTeileHolen(); });
     box.querySelectorAll(".et-fz").forEach(b => b.addEventListener("click", () => {
       _etMerken();
-      const ab = (E.sel >= 0 && E.sel < E.wps.length - 1) ? E.sel : 0;
-      for (let k = ab; k < E.wps.length - 1; k++) E.arten[k] = b.dataset.fz;
-      if (E.rund) E.rund_art = b.dataset.fz;   // „ab hier“ schließt den Weg zurück zum Start ein
+      const ab = (E.sel >= 0 && E.sel < E.wps.length - 1) ? E.sel : 0, fz = _fzSonderWahl(b.dataset.fz);
+      for (let k = ab; k < E.wps.length - 1; k++) E.arten[k] = fz;
+      if (E.rund) E.rund_art = fz;   // „ab hier“ schließt den Weg zurück zum Start ein
       _etEdZeichnen(); _etFzSofort(E); _etTeileHolen();
     }));
     box.querySelectorAll(".et-art-sel").forEach(sel => sel.addEventListener("change", () => { _etMerken(); E.arten[+sel.dataset.i] = sel.value; _etKarteZeichnen(); _etFzLeiste(); _etFzSofort(E); _etTeileHolen(); }));
@@ -31786,11 +32431,11 @@ function mountAnimator(body, headerActions, opts) {
     box.querySelector(".et-fz-laufpunkt")?.addEventListener("click", _etAussehenOeffnen);
     box.querySelector(".et-fz-zeigen-cb")?.addEventListener("change", (ev) => { E.fzZeigen = !!ev.target.checked; _etFzZeigenAnwenden(E); _autoKacheln(box.querySelector("[data-nur-auto3d]")); });
     // 24.12.2026 (Marc: „eigene Etappe … kann ich gar keinen 3D-Laufpunkt wählen“) — 2D/3D direkt über den Verkehrsmitteln, darunter die Bauformen
+    _fzWahlVerdrahten(box.querySelector(".et-fz-gruppen"), () => _etEd && _etEd.fzZeigen !== false ? _etEd.arten.slice(0, _etEd.wps.length - 1) : [],
+      (alt, neu) => { _etMerken(); E.arten = E.arten.map(a => alt.includes(a) ? neu : a); if (alt.includes(E.rund_art)) E.rund_art = neu; _etFzSofort(E); _etTeileHolen(); });
     box.querySelectorAll("[data-fz-dim]").forEach(b => b.addEventListener("click", () => {
       _dotReiter = null; _fzAussehenSetzen(b.dataset.fzDim === "3d" ? "3d" : _fz2dZuletzt); _etEdZeichnen();
     }));
-    { const z = box.querySelector("[data-nur-auto3d]");
-      if (z) { z.__arten = () => _etEd && _etEd.fzZeigen !== false ? _etEd.arten.slice(0, _etEd.wps.length - 1) : []; _autoKacheln(z); } }
     // 14.10.2026 — Orte nacheinander (ohne Linie)
     box.querySelector(".et-nur-orte-cb")?.addEventListener("change", (ev) => { E.nurOrte = !!ev.target.checked; if (E.nurOrte) E.beschriften = true; _etEdZeichnen(); });
     box.querySelector(".et-ort-s")?.addEventListener("change", (ev) => { const v = parseFloat(ev.target.value); E.ortS = isFinite(v) ? Math.max(1, Math.min(20, v)) : ORT_STD_S; });
@@ -32949,6 +33594,8 @@ function mountAnimator(body, headerActions, opts) {
       camera_follow_inertia: (parseInt(document.getElementById("anim-follow-inertia")?.value, 10) || 0) / 100,
       spur_glaetten_m: _spurGlattM(),
       camera_follow_glatt_m: _folgeGlattM(),
+      camera_follow_ruhe: Math.round(_folgeRuhe() * 100),   // 28.12.2026
+      camera_punkt_y: Math.round(_punktHoehe() * 100), himmel_an: !!document.getElementById("anim-himmel")?.checked,   // 30.12.2026
       smooth_camera_3d: !!document.getElementById("anim-smooth-camera")?.checked,  // v0.9.318 entkoppelte FreeCamera
       show_overlays: !_isReiseroute && !!document.getElementById("anim-overlays")?.checked,
       line_color: document.getElementById("anim-color").value,

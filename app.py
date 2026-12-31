@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.885"
+APP_VERSION = "0.9.886"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -794,6 +794,10 @@ DEFAULT_SETTINGS = {
         # statisch auf Bbox-Center (aus, Default). Im KF-Modus ignoriert.
         "camera_follow_track": False,
         "camera_follow_inertia_pct": 0,  # v0.9.275 — Trägheit (0..100 %) beim Kamera-Folgen
+        "camera_punkt_y": 50,            # 30.12.2026 — Höhe des Laufpunkts im Bild in % von oben (50 = Mitte), solange die Kamera folgt
+        "gebaeude_art": "fassade",       # 30.12.2026 — 3D-Häuser: fassade · farbig · einfarbig
+        "himmel_an": True,               # 30.12.2026 — Himmel über dem Horizont bei flacher Kamera
+        "camera_follow_ruhe": 0,         # 28.12.2026 — „Ruhiger Flug“ (0 = aus … 100 = ganz ruhig), ui/js/ruhebahn.js
         "spur_glaetten_m": 0,            # 29.09.2026 — Spur glätten (Meter, 0 = Originalspur)
         "smooth_camera_3d": False,  # v0.9.318 — Ruhige Kamera (entkoppelte FreeCamera gegen Berg-Hüpfen); Default AUS (alter, gut getesteter Modus). Ersetzt den toten follow_height_smooth_pct-Regler.
         # Stats-Overlays: pro Box enabled + Position (tl/tr/bl/br/bc)
@@ -3220,7 +3224,12 @@ class Api:
                 vs.sort(key=lambda v: (v["frac"], v["art"]))
                 for k, v in enumerate(vs):
                     v["id"] = f"v{k}"
+            # 30.12.2026 — „Flug in der Luft“: Track-Stellen und Fotos aus dem Flug hängen an der Fluglinie, Orte/Gipfel am Boden
+            ep_foto = {f.get("path"): f.get("epoch") for f in fz}
             for v in vs:
+                if v.get("art") in chl.TRACK_ARTEN or (v.get("grund") in ("foto", "serie", "halt_foto")
+                                                       and chl.waehrend_der_tour(pts, ep_foto.get(v.get("foto")))):
+                    v["am_flug"] = True
                 v["uhrzeit"] = czeit.fmt_uhrzeit(v.get("epoch"), tz_off) if v.get("epoch") else ""
                 # 18.10.2026 — Stelle in Metern ab Start (Schild-Feld `strecke_m`): auf Hin-und-zurück-Strecken landet das
                 # Schild an SEINER Durchfahrt, nicht an der nächstgelegenen (module.js `_animSignsNearestIdx`).
@@ -17396,6 +17405,8 @@ class Api:
                     e["text"] = fe["text"]
                 if f.get("manuell"):
                     e["manuell"] = True
+                elif chl.waehrend_der_tour(punkte, f.get("epoch")):   # 30.12.2026 — Flug: das Schild hängt an der Fluglinie
+                    e["am_flug"] = True
                 if clip:
                     ci = cclips.info(f["path"])
                     if not ci.get("ok"):

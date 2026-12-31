@@ -1657,8 +1657,6 @@ body.is-rendering .anim-transport { pointer-events: none; opacity: 0.4; }
 .anim-etappe-editor .et-fz-23d .btn { font-size: 11px; font-weight: 600; padding: 2px 10px; }
 .anim-etappe-editor .et-fz-23d .btn.ist-an { border-color: var(--accent, #48d6c4); background: color-mix(in srgb, var(--accent, #48d6c4) 18%, transparent); }
 .anim-etappe-editor .et-fz-3d { width: 30px; height: 30px; object-fit: contain; }
-.anim-etappe-editor .et-fz-bauform { margin-top: 8px; }
-.anim-etappe-editor .et-fz-bauform label { display: block; font-size: 11px; margin: 6px 0 4px; }
 .anim-etappe-editor .et-fz-knoepfe { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; }   /* 13.10.2026: 20 Arten */
 /* 16.10.2026 — „Fahrzeug der Etappe zeigen“ + Hinweis, wo der Laufpunkt eingestellt wird */
 .anim-etappe-editor .et-fz-zeigen { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 7px; cursor: pointer; }
@@ -1692,6 +1690,56 @@ body.is-rendering .anim-transport { pointer-events: none; opacity: 0.4; }
 .dot-kachel-bild { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .dot-kachel-bild img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .dot-fzs-wahl .dot-kachel { background: #5d6e5f; }   /* mittleres Kartengrün — helle und dunkle Stile sind beide zu erkennen */
+
+/* 28.12.2026 — aufklappbare Gruppen (Straße, Zweirad …) und Bauformen; Kacheln darin mit Namen */
+/* 28.12.2026 — Laufpunkt-Auswahl: Reiter → Kacheln → Bauformen direkt unter der gewählten Kachel */
+.dot-wahl > .fz-wahl, .dot-wahl > .fz-kopf { grid-column: 1 / -1; min-width: 0; }
+.fz-kopf { display: flex; align-items: center; gap: 9px; }
+.fz-kopf > .dot-kachel-bild { width: 42px; height: 42px; flex: none; border-radius: 8px; background: var(--bg-3); }
+.fz-kopf .rz-sym-chip { width: 34px; height: 34px; }
+.fz-kopf-text { min-width: 0; flex: 1; }
+.fz-kopf-text b, .fz-kopf-text i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fz-kopf-text b { font-size: 13px; }
+.fz-kopf-text i { font-style: normal; font-size: 11px; color: var(--text-muted); }
+.dot-wahl .fz-kopf .dot-reiter { flex: none; margin: 0; width: 84px; gap: 4px; }
+.dot-wahl .fz-kopf .dot-reiter .dot-bild-form { min-width: 0; padding: 3px 0; font-size: 12px; }
+.fz-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--bg-1); }
+.fz-tab { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; border: 0; border-radius: 7px; background: none; color: var(--text-muted); font: inherit; font-size: 10px; line-height: 1.1; cursor: pointer; }
+.fz-tab span { white-space: nowrap; }
+.fz-tab:hover { color: var(--text); background: var(--bg-3); }
+.fz-tab.hat-wahl { color: var(--accent); }
+.fz-tab.ist-an { color: var(--accent-ink); background: var(--accent); font-weight: 600; }
+.fz-seite.dot-wahl, .anim-etappe-editor .fz-seite.et-fz-knoepfe, .fz-form .dot-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 7px; }
+.fz-seite[hidden], .fz-arten[hidden] { display: none !important; }
+.fz-form { position: relative; margin-top: 10px; padding: 7px; border: 1.5px solid var(--accent); border-radius: 9px; background: var(--bg-1); }
+.fz-form[style]::before { content: ""; position: absolute; top: -7px; left: calc(var(--fz-x, 50%) - 5px); width: 10px; height: 10px; background: var(--bg-1); border: solid var(--accent); border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); }
+.fz-seite .dot-kachel.mit-name, .fz-form .dot-kachel.mit-name { min-width: 0; padding-left: 0; padding-right: 0; }
+.fz-seite .dot-kachel.mit-name > i, .fz-form .dot-kachel.mit-name > i { font-size: 9px; letter-spacing: -.01em; hyphens: auto; -webkit-hyphens: auto; }
+.fz-buehne { position: relative; height: 190px; margin-top: 10px; border-radius: 9px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, var(--bg-3), var(--bg-1) 78%); }
+.fz-buehne canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.fz-buehne canvas:active { cursor: grabbing; }
+.fz-buehne-flach { display: flex; align-items: center; justify-content: center; perspective: 520px; font-size: 124px; line-height: 1; color: var(--text); }
+.fz-buehne-flach > div { width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; transform: rotateX(48deg); animation: fz-buehne-dreh 9s linear infinite; }
+.fz-buehne-flach > div > * { width: 100%; height: 100%; object-fit: contain; }
+.fz-buehne-flach .rz-sym-chip { border-radius: 18px; }
+.fz-buehne-flach .rz-sym-chip svg { width: 82%; height: 82%; }
+.fz-buehne-flach:is([data-buehne-form="dot"], [data-buehne-form="leucht"], [data-buehne-form="kopf"]) > div { transform: none; animation: none; }
+.fz-buehne-flach[data-buehne-form="leucht"] > div > * { transform: scale(4); flex: none; width: 10px !important; height: 10px !important; animation: fz-buehne-atmen 1.6s ease-in-out infinite; }
+@keyframes fz-buehne-dreh { from { transform: rotateX(48deg) rotateZ(0deg); } to { transform: rotateX(48deg) rotateZ(360deg); } }
+@keyframes fz-buehne-atmen { 50% { transform: scale(4.6); } }
+@media (prefers-reduced-motion: reduce) { .fz-buehne-flach > div, .fz-buehne-flach > div > * { animation: none !important; } }
+.fz-form > b { font-size: 11.5px; font-weight: 600; }
+.fz-form .dot-wahl { margin-top: 5px; }
+.fz-form .dot-kachel.ist-an { background: var(--accent); }
+.fz-form .dot-kachel.mit-name.ist-an > i { color: var(--accent-ink); font-weight: 600; }
+.anim-etappe-editor .et-fz { position: relative; }
+.anim-etappe-editor .et-fz em { font-style: normal; }
+.dot-kachel.mit-name { position: relative; aspect-ratio: auto; flex-direction: column; gap: 2px; padding: 3px 2px 4px; }
+.dot-kachel.mit-name .dot-kachel-bild { height: 40px; }
+.dot-kachel.mit-name .rz-sym-chip { width: 34px; height: 34px; }
+.dot-kachel.mit-name > i { font-style: normal; font-size: 9.5px; line-height: 1.15; color: var(--text-muted); text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.dot-kachel.mit-name.ist-an > i { color: var(--text); }
+.dot-kachel-zahl { position: absolute; top: 2px; right: 3px; font-size: 9px; line-height: 13px; min-width: 13px; border-radius: 7px; text-align: center; background: var(--bg-2, #1b2229); color: var(--text-muted); }
 
 /* 07.10.2026 — Track-Editor rechts in der Detail-Spalte (✎ an jedem Track) */
 .anim-track-editor { padding: 12px; box-sizing: border-box; overflow-y: auto; }

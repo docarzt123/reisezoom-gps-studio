@@ -765,6 +765,15 @@ def fotos_zuordnen(points: List[dict], fotos: List[dict], tz_off_min: int = 0) -
     return out
 
 
+def waehrend_der_tour(points: List[dict], epoch: Optional[float]) -> bool:
+    """30.12.2026 — Aufnahmezeit zwischen erstem und letztem Zeitstempel? Nur dann gehört ein Foto zu einem Flug
+    (ein Foto vom Startplatz oder von der Hütte am selben Ort bleibt am Boden)."""
+    if epoch is None or len(points) < 2:
+        return False
+    a, b = _parse_t(points[0].get("time")), _parse_t(points[-1].get("time"))
+    return a is not None and b is not None and a <= float(epoch) <= b
+
+
 def _nahes_foto(hl: dict, fotos: List[dict], points: List[dict], ts) -> Optional[dict]:
     """Das zeitlich/räumlich nächste Foto zu einem Highlight, oder None."""
     best, bd = None, None

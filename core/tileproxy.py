@@ -462,6 +462,7 @@ def _gelaende_vergroessert(region_id: str, z: int, x: int, y: int, cache_dir, ti
         return st, ct, body
 
 
+AWS_KEY_SUFFIX = "#clamp0g1"      # AWS-Kacheln geklemmt + ausgebessert (28.12.2026): neuer Schlüssel, damit alte Gräben verschwinden
 CLAMP_KEY_SUFFIX = "#clamp0"     # eigener Schlüssel: alte, ungeklemmte Kacheln bleiben liegen
 
 
@@ -490,6 +491,51 @@ def clamp_terrarium(body: bytes) -> bytes:
         return body
 
 
+def aws_ausbessern(im, z: int, x: int, y: int, cache_dir):
+    """Gräben, Stufen und Löcher der AWS-Höhenkacheln füllen (core/hoehenreparatur). PIL-RGB → PIL-RGB, ohne Fund dasselbe Bild.
+    Ganz leere Kacheln (Pyrenäen, z14 um 8191/6039) kommen aus der Elternkachel, vergrößert."""
+    from . import hoehenreparatur as _hr
+    if z < _hr.AB_ZOOM:
+        return im
+    try:
+        from PIL import Image
+        roh = _hr.lesen(im)
+        if (roh < _hr.UNMOEGLICH_M).mean() > 0.9:
+            el = _terrarium_raw(z - 1, x // 2, y // 2, cache_dir)
+            if el is None:
+                return im
+            n = el.width // 2; ox, oy = (x % 2) * n, (y % 2) * n
+            teil = Image.fromarray(_hr.lesen(el)[oy:oy + n, ox:ox + n].copy(), "F").resize(im.size, Image.BILINEAR)
+            import numpy as _np
+            return Image.fromarray(_hr.schreiben(_np.asarray(teil)), "RGB")
+        h, ng, ns = _hr.ausbessern(roh, _hr.meter_je_pixel(z, y, im.width))
+        return Image.fromarray(_hr.schreiben(h), "RGB") if ng or ns else im
+    except Exception as e:      # noqa: BLE001
+        _log.info("Höhenkachel ausbessern: %s", e)
+        return im
+
+
+def aws_gelaende_fertig(body: bytes, z: int, x: int, y: int, cache_dir) -> bytes:
+    """AWS-Geländekachel fürs Bild: ausgebessert und auf 0 m geklemmt (PNG)."""
+    try:
+        from io import BytesIO
+        from PIL import Image
+        im = Image.open(BytesIO(body)).convert("RGB")
+        neu = aws_ausbessern(im, z, x, y, cache_dir)
+        if neu is not im:
+            out = BytesIO(); neu.save(out, format="PNG", compress_level=1); body = out.getvalue()
+    except Exception as e:      # noqa: BLE001
+        _log.debug("aws_gelaende_fertig: %s", e)
+    return clamp_terrarium(body)
+
+
+def aws_zxy(url: str) -> tuple[int, int, int]:
+    """(z, x, y) aus …/terrarium/z/x/y.png; (0, 0, 0) = unbekannt (dann nur klemmen)"""
+    import re
+    m = re.search(r"/terrarium/(\d+)/(\d+)/(\d+)\.png", url)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else (0, 0, 0)
+
+
 SEA_MASK_DEPTH = -3.0      # tiefer als 3 m = Meer (Küsten-Rauschen im DEM bleibt Land)
 # Meerestiefen stecken in AWS-Terrarium nur bis z10 (darüber ist das Meer 0 m,
 # 04.09.2026 gemessen) → Maske immer aus der z10-Kachel (≈150 m/px) schneiden.
@@ -498,7 +544,7 @@ SEA_MASK_MAX_Z = 18        # alle Kacheln gleich behandeln — sonst Stufen zwis
 
 
 def _terrarium_raw(z: int, x: int, y: int, cache_dir, timeout: float = 30.0):
-    """UNgeklemmte Terrarium-Kachel als PIL-RGB (oder None). Eigener Cache-Schlüssel."""
+    """UNgeklemmte AWS-Kachel als PIL-RGB (oder None), ab Zoom 11 ausgebessert. Eigener Cache-Schlüssel."""
     from io import BytesIO
     from PIL import Image
     from . import net
@@ -526,7 +572,7 @@ def _terrarium_raw(z: int, x: int, y: int, cache_dir, timeout: float = 30.0):
             except OSError:
                 pass
     try:
-        return Image.open(BytesIO(body)).convert("RGB")
+        return aws_ausbessern(Image.open(BytesIO(body)).convert("RGB"), z, x, y, cache_dir)
     except Exception:
         return None
 
@@ -766,7 +812,7 @@ def _fetch_tile_roh(region_id: str, z: int, x: int, y: int, transparent: bool,
     if mh:
         url = "mapterhorn:" + MAPTERHORN_URL.replace("{z}", str(z)).replace("{x}", str(x)).replace("{y}", str(y))
     if terrain:
-        _suffix = CLAMP_KEY_SUFFIX if klemmen else ""   # geklemmt und roh liegen unter verschiedenen Schlüsseln
+        _suffix = (CLAMP_KEY_SUFFIX if mh else AWS_KEY_SUFFIX) if klemmen else ""   # geklemmt und roh liegen unter verschiedenen Schlüsseln
     else:
         _suffix = SEA_MASK_VERSION if (region is not None and region.get("sea_mask") and z <= SEA_MASK_MAX_Z) else ""
     cp = cache_path(Path(cache_dir), url + _suffix) if cache_dir else None   # eigener Schlüssel je Nachbearbeitung
@@ -787,7 +833,8 @@ def _fetch_tile_roh(region_id: str, z: int, x: int, y: int, transparent: bool,
             return _gelaende_vergroessert(region_id, z, x, y, cache_dir, timeout)
         else:   # keine Mapterhorn-Kachel → AWS (eigener Cache-Schlüssel wie bisher)
             url = ms.TERRAIN["aws"]["tiles"][0].replace("{z}", str(z)).replace("{x}", str(x)).replace("{y}", str(y))
-            cp = cache_path(Path(cache_dir), url + _suffix) if cache_dir else None
+            mh = False   # ab hier eine AWS-Kachel
+            cp = cache_path(Path(cache_dir), url + AWS_KEY_SUFFIX) if cache_dir else None
             if cp is not None and cache_fresh(cp):
                 try:
                     raw = cp.read_bytes(); nl = raw.index(b"\n")
@@ -840,7 +887,7 @@ def _fetch_tile_roh(region_id: str, z: int, x: int, y: int, transparent: bool,
         return 502, "text/plain", body[:400]
     if terrain:
         if klemmen:
-            body = clamp_terrarium(body)
+            body = clamp_terrarium(body) if mh else aws_gelaende_fertig(body, z, x, y, cache_dir)
     elif region is not None and not keine_abdeckung:
         if oversample_factor(region, z) > 1:
             body, ct = downscale_tile(body, ct)

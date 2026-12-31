@@ -103,7 +103,23 @@ void main() {
     other.z -= u_senkM * cosh(3.14159265 * (1.0 - 2.0 * (a_other.y + u_rzOrigin.y))) / 40075016.686;
   }
   vec4 p = rzProject(pos, elev);
-  vec4 q = rzProject(other, a_elevOther - u_senkM);
+  float elevQ = a_elevOther - u_senkM;
+  vec4 q = rzProject(other, elevQ);
+  // Stück (teilweise) hinter oder ganz dicht an der Kamera: bei w <= 0 spiegelte die Teilung durch w es über das ganze
+  // Bild, und die Röhrenbreite (Messpunkt quer daneben) wüchse über alle Grenzen. Näher als wNah wird nicht gezeichnet.
+  float wNah = 0.01 * max(p.w, q.w);
+  if (u_breiteM > 0.0) {
+    float bm = u_breiteM * cosh(3.14159265 * (1.0 - 2.0 * (a_pos.y + u_rzOrigin.y))) / 40075016.686;
+    wNah = max(wNah, 4.0 * length(vec2(rzProject(pos + vec3(bm, 0.0, 0.0), elev).w, rzProject(pos + vec3(0.0, bm, 0.0), elev).w) - p.w));
+  }
+  if (max(p.w, q.w) <= wNah) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (p.w < wNah) {
+    float t = (wNah - p.w) / (q.w - p.w);
+    pos = mix(pos, other, t); elev = mix(elev, elevQ, t); p = rzProject(pos, elev);
+  } else if (q.w < wNah) {
+    float t = (wNah - q.w) / (p.w - q.w);
+    other = mix(other, pos, t); q = rzProject(other, mix(elevQ, elev, t));
+  }
   vec2 sp = p.xy / p.w * u_res * 0.5;
   vec2 sq = q.xy / q.w * u_res * 0.5;
   vec2 dd = sq - sp;
@@ -376,7 +392,7 @@ void main() {
         this._demNeu = (e) => {
           try {
             const tr = map.getTerrain && map.getTerrain();
-            if (tr && e && e.sourceId === tr.source && e.tile) { this._elevDirty = true; map.triggerRepaint(); }
+            if (tr && e && e.sourceId === tr.source && e.tile) { this._elevDirty = true; this._demZeit = performance.now(); map.triggerRepaint(); }
           } catch (_) {}
         };
         try { map.on("sourcedata", this._demNeu); } catch (_) {}
@@ -407,7 +423,7 @@ void main() {
       },
       onRemove(map, gl) {
         try { if (this._demNeu) map.off("sourcedata", this._demNeu); } catch (_) {}
-        for (const b of this._bufs) { try { gl.deleteBuffer(b.vbo); gl.deleteBuffer(b.ibo); } catch (_) {} }
+        for (const b of this._bufs) { try { gl.deleteBuffer(b.vbo); gl.deleteBuffer(b.ibo); if (b.endVbo) gl.deleteBuffer(b.endVbo); } catch (_) {} }
         this._bufs = [];
       },
       /** Spuren setzen: [{coords:[[lng,lat],…], color, width(px), opacity, roehre {glanz}, breiteM, hebMinPx, featherRel,
@@ -452,9 +468,10 @@ void main() {
         this._counts = counts ? counts.slice() : null; this._ranges = null;
         try { this._map && this._map.triggerRepaint(); } catch (_) {}
       },
-      /** Bereich je Spur: [[startIdx, endIdx]] (Punktindizes, inkl.); null = alles. */
+      /** Bereich je Spur: [[startIdx, endIdx]] (Punktindizes, inkl.); null = alles. Das Ende darf ein Bruchteil sein
+       *  (30.12.2026): 12.4 = bis 40 % des Wegs von Punkt 12 zu 13 — sonst wuchs die Röhre Trackpunkt für Trackpunkt. */
       setRanges(ranges) {
-        this._ranges = ranges ? ranges.map(r => r ? [r[0] | 0, r[1] | 0] : null) : null; this._counts = null;
+        this._ranges = ranges ? ranges.map(r => r ? [r[0] | 0, Math.max(0, +r[1] || 0)] : null) : null; this._counts = null;
         try { this._map && this._map.triggerRepaint(); } catch (_) {}
       },
       /** Geländehöhen neu abfragen (nach dem Laden der DEM-Kacheln). */
@@ -496,7 +513,7 @@ void main() {
         } catch (_) {}
         const hebF = offsetM > 0 ? hebM / offsetM : 1;   // je Spur gesetzte Versätze (z. B. 150,5 für das Glanzlicht) gleich mitskalieren
         this._hebM = hebM; this._aglMin = aglMin;   // Prüfstand
-        for (const b of this._bufs) { try { gl.deleteBuffer(b.vbo); gl.deleteBuffer(b.ibo); } catch (_) {} }
+        for (const b of this._bufs) { try { gl.deleteBuffer(b.vbo); gl.deleteBuffer(b.ibo); if (b.endVbo) gl.deleteBuffer(b.endVbo); } catch (_) {} }
         this._bufs = [];
         this._bodenProbe = [];   // Prüfstand: ~20 abgefragte Bodenhöhen der ersten Spur [lng, lat, m]
         // 30.11.2026 — Ursprung der Pufferkoordinaten: der erste Punkt der ersten Spur (s. u_rzOrigin im Shader)
@@ -592,7 +609,7 @@ void main() {
           }
           const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
           const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-          this._bufs.push({ vbo, ibo, segs, color: t.color, width: t.width, dash: t.dash, feather: t.feather, translate: t.translate,
+          this._bufs.push({ vbo, ibo, segs, verts: t.lot ? null : verts, endVbo: null, color: t.color, width: t.width, dash: t.dash, feather: t.feather, translate: t.translate,
                            roehre: t.roehre, breiteM: t.breiteM, nahHebM: (t.nahHebM || 0) * ex, featherRel: t.featherRel, glut: t.glut, halo: t.halo, tiefeHebM: t.tiefeHebM, kopf: t.kopf, kopfFarbe: t.kopfFarbe,
                            kopfAus: t.kopfAus, kopfOrtAn: t.kopfOrtAn, lotCoords: t.lot ? c : null, lotK: 1 });
         }
@@ -631,17 +648,19 @@ void main() {
           let ok = true;
           if (tr && tr.source && mp.isSourceLoaded) { try { ok = !!mp.isSourceLoaded(tr.source); } catch (_) { ok = true; } }
           const jetzt = (typeof performance !== "undefined") ? performance.now() : Date.now();
-          const demFrisch = this._elevDirty && ok && !(jetzt - (this._elevZeit || 0) < 200);
+          // Hängt eine einzelne Kachel, gilt die Quelle nie als geladen: dann vorläufig mit den vorhandenen Höhen (synchron zu rz-spur.js);
+          // der genaue Aufbau folgt über _elevOk, sobald alles da ist
+          const seit = jetzt - (this._elevZeit || 0), demFrisch = this._elevDirty && (ok ? !(seit < 200) : seit > 800 && jetzt - (this._demZeit || 0) > 150);
           if (z !== this._lastZ || (ok && !this._elevOk) || !this._bufs.length || demFrisch) {
             this._lastZ = z; this._elevOk = ok; this._ppmRef = null; this._elevZeit = jetzt;
-            if (ok) this._elevDirty = false;
+            if (ok || demFrisch) this._elevDirty = false;
             this._rebuild();
             if (typeof opts.nachAufbau === "function") {
               setTimeout(() => {
                 try { opts.nachAufbau(); } catch (e) { if (typeof window.applog === "function") window.applog("warn", "[line3d] nachAufbau: " + e); }
               }, 0);
             }
-          } else if (this._elevDirty && ok) { try { mp.triggerRepaint(); } catch (_) {} }   // nur die 200 ms abwarten; lädt noch etwas, meldet sich sourcedata
+          } else if (this._elevDirty) { try { mp.triggerRepaint(); } catch (_) {} }   // nur die Wartezeit abwarten
         } catch (_) {}
         if (!this._bufs.length) return;
         const m = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix)
@@ -698,10 +717,16 @@ void main() {
           const b = this._bufs[i];
           let segs = b.segs, first = 0;
           if (this._counts && this._counts[i] != null) segs = Math.max(0, Math.min(b.segs, Math.floor(this._counts[i])));
-          if (this._ranges && this._ranges[i]) { const r = this._ranges[i]; first = Math.max(0, Math.min(b.segs, r[0])); segs = Math.max(0, Math.min(b.segs, r[1]) - first); }
-          if (!segs) continue;
-          gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
+          let rest = 0;   // Bruchteil des Segments nach dem letzten ganzen (0 = keins)
+          if (this._ranges && this._ranges[i]) {
+            const r = this._ranges[i], bis = Math.floor(r[1] + 1e-6);
+            first = Math.max(0, Math.min(b.segs, r[0])); segs = Math.max(0, Math.min(b.segs, bis) - first);
+            if (b.verts && bis >= first && bis < b.segs && r[1] - bis > 1e-4) rest = r[1] - bis;
+          }
+          if (!segs && !rest) continue;
           const ST = 68;
+          const zeiger = (vbo) => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
           gl.enableVertexAttribArray(L.pos); gl.vertexAttribPointer(L.pos, 3, gl.FLOAT, false, ST, 0);
           gl.enableVertexAttribArray(L.other); gl.vertexAttribPointer(L.other, 3, gl.FLOAT, false, ST, 12);
           if (L.elev >= 0) { gl.enableVertexAttribArray(L.elev); gl.vertexAttribPointer(L.elev, 1, gl.FLOAT, false, ST, 24); }
@@ -711,6 +736,8 @@ void main() {
           if (L.dist >= 0) { gl.enableVertexAttribArray(L.dist); gl.vertexAttribPointer(L.dist, 1, gl.FLOAT, false, ST, 40); }
           if (L.color >= 0) { gl.enableVertexAttribArray(L.color); gl.vertexAttribPointer(L.color, 4, gl.FLOAT, false, ST, 44); }
           if (L.zeit >= 0) { gl.enableVertexAttribArray(L.zeit); gl.vertexAttribPointer(L.zeit, 1, gl.FLOAT, false, ST, 60); }
+          };
+          zeiger(b.vbo);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
           const halfw = Math.max(0.5, b.width * zf * pr * 0.5);
           gl.uniform1f(L.halfw, halfw);
@@ -767,8 +794,15 @@ void main() {
           if (L.jetzt) gl.uniform1f(L.jetzt, jetzt);
           if (L.halo) gl.uniform1f(L.halo, b.halo ? b.halo.stark : 0);
           const k = b.lotCoords ? this._lotSchritt(b, first, segs, pr) : 1;
-          if (k <= 1) gl.drawElements(gl.TRIANGLES, segs * 6, gl.UNSIGNED_INT, first * 6 * 4);
+          if (k <= 1) { if (segs) gl.drawElements(gl.TRIANGLES, segs * 6, gl.UNSIGNED_INT, first * 6 * 4); }
           else for (let s = Math.ceil(first / k) * k; s < first + segs; s += k) gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, s * 6 * 4);
+          if (rest) {   // das angefangene Segment: eigener kleiner Puffer, Ende auf den Bruchteil gekürzt (Indizes 0…5 passen)
+            if (!b.endVbo) b.endVbo = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b.endVbo);
+            gl.bufferData(gl.ARRAY_BUFFER, teilSegment(b.verts, first + segs, rest), gl.DYNAMIC_DRAW);
+            zeiger(b.endVbo);
+            gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
+          }
         }
         gl.blendEquation(gl.FUNC_ADD);
         gl.disableVertexAttribArray(L.pos); gl.disableVertexAttribArray(L.other);
@@ -781,7 +815,20 @@ void main() {
     return layer;
   }
 
-  const api = { create, hexToRgba };
+  /** Segment s aus dem Eckenpuffer (4 Ecken × 17 Werte: Lage, Gegenpunkt, Höhen, Seite, Ende, Strecke, Farbe, Zeit), auf den
+   *  Anteil u gekürzt: der Endpunkt rückt auf Anfang + u · (Ende − Anfang), Höhe, Farbe und Zeit ebenso. */
+  function teilSegment(verts, s, u) {
+    const v = verts.slice(s * 68, s * 68 + 68), mix = (a, b) => a + (b - a) * u;
+    const E = [mix(v[0], v[34]), mix(v[1], v[35]), mix(v[2], v[36])], eE = mix(v[6], v[40]);
+    for (const o of [0, 17]) { v[o + 3] = E[0]; v[o + 4] = E[1]; v[o + 5] = E[2]; v[o + 7] = eE; }
+    for (const o of [34, 51]) {
+      v[o] = E[0]; v[o + 1] = E[1]; v[o + 2] = E[2]; v[o + 6] = eE;
+      for (let k = 11; k < 17; k++) v[o + k] = mix(v[k], v[o + k]);
+    }
+    return v;
+  }
+
+  const api = { create, hexToRgba, teilSegment };
   if (typeof window !== "undefined") window.rzLine3d = api;
   if (typeof globalThis !== "undefined") globalThis.rzLine3d = api;
 })();

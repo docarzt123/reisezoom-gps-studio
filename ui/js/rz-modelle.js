@@ -212,15 +212,18 @@
   };
   /** o = {x, y, boden (Sohle auf dieser Höhe) | sitz (Hüfthöhe), neig, beine [{h, k, seit} | {ziel}], arme [{h, e, seit} | {ziel, knick}],
    *       kleid, hose, schuhe, kopf: "haar" | "helm" | "muetze" | "kappe" | "weihnacht" (rote Zipfelmütze, weißer Bart), helm (Rolle),
-   *       rucksack (Rolle), dick (Leibesfülle, 1 = normal), guertel (Rolle), saum (Rolle, Fellrand der Jacke), handschuh (Rolle)} → Gelenke */
+   *       rucksack (Rolle), dick (Leibesfülle, 1 = normal), guertel (Rolle), saum (Rolle, Fellrand der Jacke), handschuh (Rolle), kopfdreh (Grad, + = nach links)} → Gelenke */
   Teile.prototype.mensch = function (o) {
     const ne = (o.neig || 0) * PI / 180, R = (v) => [v[0], v[1] * Math.cos(ne) + v[2] * Math.sin(ne), -v[1] * Math.sin(ne) + v[2] * Math.cos(ne)];
     const plus = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    // Kopf: gedreht (kopfdreh, + = nach links) und im Nacken gegen die Neigung des Rumpfs — wer sich vorbeugt oder zurücklehnt, schaut trotzdem nach vorn
+    const kd = (o.kopfdreh || 0) * PI / 180, kn = -0.65 * ne;
+    const RK = (v) => { const y = v[1] * Math.cos(kn) + v[2] * Math.sin(kn), z = -v[1] * Math.sin(kn) + v[2] * Math.cos(kn); return R([v[0] * Math.cos(kd) - y * Math.sin(kd), v[0] * Math.sin(kd) + y * Math.cos(kd), z]); };
     const hip = [o.x || 0, o.y || 0, o.sitz != null ? o.sitz : 0.95];
     const chest = plus(hip, R([0, 0, 0.42])), nack = plus(hip, R([0, 0, 0.56])), kopf = plus(hip, R([0, 0.01, 0.72]));
     const beine = (o.beine || [{ h: 0, k: 5 }, { h: 0, k: 5 }]).map((b, i) => {
       const st = plus(hip, [(i ? -1 : 1) * 0.095, 0, -0.03]);
-      return b.ziel ? [st, ...zweiGlied(st, b.ziel, BEIN, [0, 1, 0.15])] : [st, ...glied(st, b.h, b.k, BEIN, (i ? -1 : 1) * (b.seit || 0))];
+      return b.ziel ? [st, ...zweiGlied(st, b.ziel, BEIN, b.knick || [0, 1, 0.15])] : [st, ...glied(st, b.h, b.k, BEIN, (i ? -1 : 1) * (b.seit || 0))];
     });
     const arme = (o.arme || [{ h: 0, e: 10 }, { h: 0, e: 10 }]).map((a, i) => {
       const st = plus(chest, R([(i ? -1 : 1) * 0.2, 0, 0.07]));
@@ -244,27 +247,27 @@
     if (o.saum) this.schlauch([T(-0.085, 0.16 * di + 0.03, 0.105 * tb + 0.03), T(-0.03, 0.165 * di + 0.035, 0.108 * tb + 0.035), T(0.02, 0.16 * di + 0.03, 0.108 * tb + 0.03)], o.saum, 12);   // Fellrand der Jacke
     this.rohr(v(nack), v(plus(hip, R([0, 0, 0.63]))), 0.05, "haut", 8);                            // Hals
     this.kugel(v(kopf), [0.098, 0.108, 0.122], "haut", 8, 14);                                      // Kopf
-    for (const s of [1, -1]) this.kugel(v(plus(kopf, R([s * 0.035, 0.1, 0.02]))), [0.012, 0.008, 0.014], "dunkel", 3, 5);   // Augen
-    this.kugel(v(plus(kopf, R([0, 0.108, -0.01]))), [0.014, 0.02, 0.022], "haut", 3, 5);           // Nase
+    for (const s of [1, -1]) this.kugel(v(plus(kopf, RK([s * 0.035, 0.1, 0.02]))), [0.012, 0.008, 0.014], "dunkel", 3, 5);   // Augen
+    this.kugel(v(plus(kopf, RK([0, 0.108, -0.01]))), [0.014, 0.02, 0.022], "haut", 3, 5);           // Nase
     const k = o.kopf || "haar";
-    if (k === "helm") { this.kugel(v(plus(kopf, R([0, -0.01, 0.04]))), [0.118, 0.13, 0.1], o.helm || "farbe2", 5, 12); }
-    else if (k === "muetze") { this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.106, 0.114, 0.09], o.helm || "farbe2", 4, 12); this.kugel(v(plus(kopf, R([0, 0, 0.14]))), [0.03, 0.03, 0.03], o.helm || "farbe2", 3, 6); }
+    if (k === "helm") { this.kugel(v(plus(kopf, RK([0, -0.01, 0.04]))), [0.118, 0.13, 0.1], o.helm || "farbe2", 5, 12); }
+    else if (k === "muetze") { this.kugel(v(plus(kopf, RK([0, -0.005, 0.05]))), [0.106, 0.114, 0.09], o.helm || "farbe2", 4, 12); this.kugel(v(plus(kopf, RK([0, 0, 0.14]))), [0.03, 0.03, 0.03], o.helm || "farbe2", 3, 6); }
     else if (k === "weihnacht") {   // 20.12.2026 — rote Zipfelmütze mit Fellrand und Bommel, weißer Bart
-      this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.106, 0.114, 0.095], "rot", 4, 12);
-      this.rohr(v(plus(kopf, R([0, -0.004, 0.04]))), v(plus(kopf, R([0, -0.004, 0.085]))), 0.116, "weiss", 12);
-      const z1 = plus(kopf, R([0, -0.11, 0.2])), z2 = plus(kopf, R([0, -0.2, 0.1]));
-      this.rohr(v(plus(kopf, R([0, -0.01, 0.1]))), v(z1), 0.08, "rot", 8, 0.045); this.rohr(v(z1), v(z2), 0.045, "rot", 6, 0.025);
+      this.kugel(v(plus(kopf, RK([0, -0.005, 0.05]))), [0.106, 0.114, 0.095], "rot", 4, 12);
+      this.rohr(v(plus(kopf, RK([0, -0.004, 0.04]))), v(plus(kopf, RK([0, -0.004, 0.085]))), 0.116, "weiss", 12);
+      const z1 = plus(kopf, RK([0, -0.11, 0.2])), z2 = plus(kopf, RK([0, -0.2, 0.1]));
+      this.rohr(v(plus(kopf, RK([0, -0.01, 0.1]))), v(z1), 0.08, "rot", 8, 0.045); this.rohr(v(z1), v(z2), 0.045, "rot", 6, 0.025);
       this.kugel(v(plus(z2, [0, -0.01, -0.03])), [0.045, 0.045, 0.045], "weiss", 4, 8);
-      this.kugel(v(plus(kopf, R([0, 0.07, -0.095]))), [0.088, 0.062, 0.105], "weiss", 4, 10);      // Bart
-      for (const s of [1, -1]) this.kugel(v(plus(kopf, R([s * 0.03, 0.105, -0.045]))), [0.036, 0.022, 0.018], "weiss", 3, 6);   // Schnurrbart
+      this.kugel(v(plus(kopf, RK([0, 0.07, -0.095]))), [0.088, 0.062, 0.105], "weiss", 4, 10);      // Bart
+      for (const s of [1, -1]) this.kugel(v(plus(kopf, RK([s * 0.03, 0.105, -0.045]))), [0.036, 0.022, 0.018], "weiss", 3, 6);   // Schnurrbart
     }
-    else if (k === "kappe") { this.kugel(v(plus(kopf, R([0, -0.005, 0.05]))), [0.104, 0.112, 0.085], o.helm || "farbe2", 4, 12); this.blatt(v(plus(kopf, R([0, 0.12, 0.06]))), [0, 1, 0], 0.09, 0.15, 0.012, o.helm || "farbe2", [1, 0, 0]); }
-    else { this.kugel(v(plus(kopf, R([0, -0.018, 0.04]))), [0.104, 0.112, 0.1], "haar", 4, 12); }
+    else if (k === "kappe") { this.kugel(v(plus(kopf, RK([0, -0.005, 0.05]))), [0.104, 0.112, 0.085], o.helm || "farbe2", 4, 12); this.blatt(v(plus(kopf, RK([0, 0.12, 0.06]))), [0, 1, 0], 0.09, 0.15, 0.012, o.helm || "farbe2", [1, 0, 0]); }
+    else { this.kugel(v(plus(kopf, RK([0, -0.018, 0.04]))), [0.104, 0.112, 0.1], "haar", 4, 12); }
     const zw = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-    for (const [st, kn, fu] of beine) {
+    for (const [i, [st, kn, fu]] of beine.entries()) {
       this.schlauch([[v(st), 0.088], [v(zw(st, kn, 0.4)), 0.084], [v(zw(st, kn, 0.85)), 0.066], [v(kn), 0.062], [v(zw(kn, fu, 0.3)), 0.064], [v(zw(kn, fu, 0.75)), 0.05], [v(fu), 0.045]], ho, 10);
-      const vor = norm([0, 1, 0]);   // Schuh zeigt nach vorn
-      this.kugel(v([fu[0], fu[1] + vor[1] * 0.05, fu[2] - 0.012]), [0.052, 0.115, 0.042], o.schuhe || "schuhe", 4, 10);
+      if (o.beine && o.beine[i].hoch) this.kugel(v([fu[0], fu[1] + 0.012, fu[2] + 0.05]), [0.052, 0.042, 0.115], o.schuhe || "schuhe", 5, 10);   // im Liegen: Zehen nach oben
+      else this.kugel(v([fu[0], fu[1] + 0.05, fu[2] - 0.012]), [0.052, 0.115, 0.042], o.schuhe || "schuhe", 4, 10);   // Schuh zeigt nach vorn
     }
     for (const [st, el, ha] of arme) {
       this.kugel(v(st), [0.058, 0.06, 0.056], kl, 4, 8);
@@ -294,13 +297,24 @@
   const mix = (a, b, r) => a + (b - a) * r;
   const STEHEN = { h: 1, k: 3 };
   const bein = (b, r) => ({ h: mix(b.h, STEHEN.h, r), k: mix(b.k, STEHEN.k, r) });
+  /** 28.12.2026 (Marc: „die Frau hinterm Kinderwagen hüpft“) — Hüfte beim Gehen: Stand die Figur nur auf der jeweils tiefsten
+   *  Sohle, ging sie je Schritt 6,6 cm auf und ab, mit hartem Knick beim Aufsetzen. Jetzt hebt und senkt sich die Hüfte weich um
+   *  `hub`, die Füße bleiben auf ihrer Bahn am Boden, das Standbein federt im Knie. → { x, y, sitz, beine } für mensch() */
+  const schreiten = (L, Q, p, r, o) => {
+    const { x = 0, y = 0, hub = 0.03, weite = 0.86 } = o || {}, W = (B) => ({ h: 9 + (B.h - 9) * weite, k: B.k });
+    const fuss = (B, s) => glied([x + s * 0.095, y, -0.03], B.h, B.k, BEIN, 0)[1], stand = (a, b) => 0.045 - Math.min(a[2], b[2]);
+    const [l, q] = r ? [L, Q] : [W(L), W(Q)], a = fuss(l, 1), b = fuss(q, -1), genau = stand(a, b);
+    let tief = 9; for (let i = 0; i < 24; i++) tief = Math.min(tief, stand(fuss(W(gehen(i / 48)), 1), fuss(W(gehen(i / 48 + 0.5)), -1)));
+    const weich = tief + 0.012 + hub * (1 - Math.cos(4 * PI * (p - 0.05))) / 2;
+    return { x, y, sitz: mix(weich, genau, r), beine: [a, b].map((f) => ({ ziel: [f[0], f[1], f[2] + genau] })) };
+  };
 
   // ── Modelle (Meter) ───────────────────────────────────────────────────────
   const M = {};
-  const LUFT = new Set(["flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"]);
+  const LUFT = new Set(["flugzeug", "flugzeug_klein", "flugzeug_doppel", "flugzeug_segel", "gleitschirm_drachen", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"]);
   /** 23.12.2026 — Neigung am Hang (rz-figur3d): Anteil der Hangneigung und größter Winkel. Fahrzeuge und Tiere legen sich ganz
    *  auf den Hang; wer zu Fuß geht, lehnt sich nur halb (sonst fiele er optisch um); auf dem Wasser und in der Luft bleibt es waagrecht. */
-  const HANG_AUFRECHT = new Set(["wanderer", "wanderer_weihnachtsmann", "laeufer"]), WASSER = new Set(["boot", "segelboot", "faehre", "kajak", "sup"]);
+  const HANG_AUFRECHT = new Set(["wanderer", "wanderer_ohne", "wanderer_weihnachtsmann", "wanderer_trekking", "wanderer_nordic", "wanderer_hund", "wanderer_kinderwagen", "laeufer", "laeufer_trail"]), WASSER = new Set(["boot", "boot_jetski", "boot_haus", "segelboot", "segelboot_kat", "faehre", "faehre_kreuzfahrt", "faehre_fracht", "kajak", "kajak_kanadier", "kajak_rudern", "kajak_raft", "sup", "sup_wind", "sup_kite", "sup_wing"]);
   const hang = (art) => (LUFT.has(art) || WASSER.has(art)) ? { anteil: 0, max: 0 } : HANG_AUFRECHT.has(art) ? { anteil: 0.5, max: 20 } : { anteil: 1, max: 45 };
   /** Standfläche (Modelllänge = 1, ab Mitte): halbe Breite, halbe Länge, Versatz nach vorn — aus den Punkten nahe dem Boden,
    *  in der Luft und auf dem Wasser der ganze Umriss. Immer aus Phase 0, damit sie im Schritt nicht pumpt. */
@@ -314,7 +328,9 @@
     return (_fuss[art] = { b, l: (v1 - v0) / 2, vorn: (v1 + v0) / 2 });
   }
   /** Dauer eines Bewegungszyklus in Sekunden Fahrt (in der App: Videosekunden, in denen sich der Laufpunkt bewegt). Fehlt = keine Bewegung. */
-  const ZYKLUS = { wanderer: 1.1, laeufer: 0.7, rollstuhl: 1.1, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, schlitten: 1.3, wanderer_weihnachtsmann: 1.15, kajak: 1.5, sup: 2.2,
+  const ZYKLUS = { kajak_kanadier: 1.6, kajak_rudern: 2.0, kajak_raft: 1.6, sup_wind: 2.6, sup_kite: 2.8, sup_wing: 2.6, wanderer_ohne: 1.1, flugzeug_klein: 0.3, flugzeug_doppel: 0.35, gleitschirm_drachen: 3.0, zug_dampf: 0.9, zug_tram: 0.6, bus_doppel: 0.65, auto_lkw: 0.6, auto_traktor: 1.0, auto_quad: 0.45, auto_oldtimer: 0.5,
+                   motorrad_sport: 0.4, motorrad_enduro: 0.4, motorrad_cross: 0.4, motorrad_chopper: 0.4, motorrad_roller: 0.4, motorrad_gespann: 0.4, rad_renn: 0.85, rad_ebike: 1.05, rad_reise: 1.0, rad_lasten: 1.05, rad_liege: 0.95, rad_tandem: 0.95, rollstuhl_handbike: 1.0, wanderer_trekking: 1.2, wanderer_nordic: 1.05, wanderer_hund: 1.15, wanderer_kinderwagen: 1.15, laeufer_trail: 0.68, ski_schlittschuh: 1.7, ski_skating: 1.6, ski_biathlon: 1.6, ski_langlauf: 1.4, ski_tour: 1.6, ski_snowboard: 2.6, skates: 1.5, skates_board: 2.4, skates_scooter: 0.5, schlitten_hunde: 0.9, schlitten_motor: 0.6,
+                   wanderer: 1.1, laeufer: 0.7, rollstuhl: 1.1, rad: 0.95, mountainbike: 1.05, reiter: 1.3, ski: 1.8, schlitten: 1.3, wanderer_weihnachtsmann: 1.15, kajak: 1.5, sup: 2.2,
                    motorrad: 0.4, auto: 0.45, auto_klein: 0.45, auto_limousine: 0.45, auto_suv: 0.45, auto_sport: 0.45, auto_cabrio: 0.45, auto_pickup: 0.45, auto_van: 0.45, auto_gelaende: 0.45,
                    wohnmobil: 0.6, wohnmobil_kasten: 0.55, wohnmobil_t3: 0.5, expeditionsmobil: 0.6, bus: 0.65, hubschrauber: 0.45, drohne: 0.3, drohne_mini: 0.3, drohne_fpv: 0.3, drohne_race: 0.3, drohne_360: 0.3, drohne_profi: 0.3, gleitschirm: 3.2, heissluftballon: 0.5 };
   M.flugzeug = (t) => {   // Mittelstreckenjet ~ 37 m, Spannweite 34 m
@@ -490,21 +506,6 @@
     for (const sx of [1, -1]) for (const y of [-1.8, 0.6]) t.rohr([0.7 * sx, y, 1.9], [0.7 * sx, y, 1.99], 0.02, "dunkel", 4);
   };
 
-  M.motorrad = (t, p) => {   // Tourer ~ 2,2 m, mit Fahrer; Räder drehen
-    const dr = -p * 2 * PI;
-    for (const y of [0.72, -0.72]) t.rad(0, y, 0.33, 0.33, 0.13, "grau", dr);
-    t.rohr([0, 0.72, 0.33], [0, 0.5, 1.0], 0.04, "grau");                                         // Gabel
-    t.rohr([-0.38, 0.47, 1.05], [0.38, 0.47, 1.05], 0.025, "dunkel");                               // Lenker
-    t.kasten(-0.17, 0.17, -0.15, 0.35, 0.35, 0.68, "grau");                                         // Motor
-    t.kugel([0, 0.2, 0.86], [0.2, 0.34, 0.14], "farbe");                                            // Tank
-    t.kasten(-0.15, 0.15, -0.6, -0.05, 0.78, 0.88, "dunkel");                                       // Sitz
-    t.kasten(-0.13, 0.13, -0.95, -0.55, 0.6, 0.82, "farbe2");                                       // Heck
-    t.rohr([0.2, -0.3, 0.45], [0.22, -0.95, 0.55], 0.06, "grau");                                   // Auspuff
-    t.kugel([0, 0.62, 1.05], [0.12, 0.08, 0.1], "licht", 4, 8);                                     // Scheinwerfer
-    t.kugel([0, 0.56, 1.22], [0.2, 0.04, 0.12], "glas", 3, 8);                                      // Windschild
-    t.mensch({ y: -0.28, sitz: 0.95, neig: 28, beine: [{ ziel: [0.2, 0.15, 0.42] }, { ziel: [-0.2, 0.15, 0.42] }],
-               arme: [{ ziel: [0.36, 0.45, 1.06] }, { ziel: [-0.36, 0.45, 1.06] }], kleid: "dunkel", hose: "dunkel", kopf: "helm", helm: "farbe2" });
-  };
 
   /** Radkasten an einer glatten Wand: dunkle, oben abgeflachte Öffnung um das Rad (sx Seite, x Wand, y/r Rad, zb Unterkante) */
   const radkasten = (t, sx, x, y, r, zb) => t.profil([[y - r - 0.14, zb], [y + r + 0.14, zb], [y + r + 0.11, r + 0.3], [y + r * 0.6, 2 * r + 0.12],
@@ -821,11 +822,15 @@
 
   M.wanderer = (t, p, r = 0) => {
     const L = bein(gehen(p), r), Rr = bein(gehen((p + 0.5) % 1), r);
-    const m = t.mensch({ boden: 0, neig: mix(6, 2, r), beine: [L, Rr],
+    const m = t.mensch({ neig: mix(6, 2, r), ...schreiten(L, Rr, p, r),
       arme: [{ h: -0.75 * (L.h - 9) + 2, e: 18 }, { h: -0.75 * (Rr.h - 9) + 6, e: 30 }],
       kleid: "farbe", hose: "dunkel", kopf: "kappe", helm: "farbe2", rucksack: "farbe2" });
     const h = m.haende[1];   // Stock in der linken Hand, schwingt mit
     t.rohr([h[0], h[1] - 0.02, h[2] + 0.15], [h[0] + 0.02, h[1] + 0.22, Math.max(0, h[2] - 0.95)], 0.012, "grau", 5);
+  };
+  M.wanderer_ohne = (t, p, r = 0) => {   // Wanderer ohne Stock: beide Arme schwingen frei
+    const L = bein(gehen(p), r), Q = bein(gehen((p + 0.5) % 1), r), arm = (B) => ({ h: -0.8 * (B.h - 9) + 3, e: mix(26, 14, r) });
+    t.mensch({ neig: mix(6, 2, r), ...schreiten(L, Q, p, r), arme: [arm(L), arm(Q)], kleid: "farbe", hose: "dunkel", kopf: "kappe", helm: "farbe2", rucksack: "farbe2" });
   };
   M.laeufer = (t, p, r = 0) => {
     const L = bein(laufen(p), r), Rr = bein(laufen((p + 0.5) % 1), r);
@@ -891,7 +896,7 @@
   };
   M.wanderer_weihnachtsmann = (t, p, r = 0) => {   // Weihnachtsmann zu Fuß, Sack über der Schulter
     const L = bein(gehen(p), r), Rr = bein(gehen((p + 0.5) % 1), r);
-    const m = t.mensch({ boden: 0, neig: mix(5, 2, r), beine: [L, Rr],
+    const m = t.mensch({ neig: mix(5, 2, r), ...schreiten(L, Rr, p, r),
       arme: [{ h: -0.75 * (L.h - 9) + 2, e: 20 }, { ziel: [-0.2, 0.13, 1.4] }], ...NIKOLAUS });
     const h = m.haende[1], sz = m.hip[2] + 0.33 + Math.sin(4 * PI * p) * 0.012 * (1 - r);   // der Sack wippt im Schritt
     t.kugel([-0.05, -0.36, sz], [0.25, 0.21, 0.31], "jute", 5, 10);
@@ -1004,7 +1009,7 @@
   };
   M.ski = (t, p, r = 0) => {   // Skifahrer, wiegt sich und setzt die Stöcke abwechselnd
     const w = Math.sin(2 * PI * p) * (1 - r), sx = 0.06 * w;
-    for (const s of [0.13, -0.13]) { t.kasten(s + sx - 0.05, s + sx + 0.05, -0.75, 0.9, 0.0, 0.03, "farbe2"); t.kasten(s + sx - 0.05, s + sx + 0.05, 0.9, 0.98, 0.03, 0.07, "farbe2"); }
+    for (const s of [0.13, -0.13]) brett(t, s + sx, 0, 0, 0, 1.75, 0.09, "farbe2", 0.54);
     // 28.11.2026 — Ruhe (Halt, Pause, Liftfahrt): aufrechter, Knie nur leicht gebeugt, Stöcke ruhig neben dem Körper
     const bh = mix(42, 14, r), bk = mix(62, 20, r), ah = mix(25, 12, r);
     const m = t.mensch({ x: sx, boden: 0.03, neig: mix(28, 8, r), beine: [{ h: bh, k: bk, seit: -3 * w }, { h: bh, k: bk, seit: -3 * w }],
@@ -1335,6 +1340,628 @@
   const _cache = {};
   // Normierung je Art einmal aus Phase 0 — sonst würde das Modell mit jeder Haltung anders groß/versetzt
   const _norm = {};
+  // ── Bauformen ab 28.12.2026 ──
+  // ── 28.12.2026 (Nutzer: „verschiedene Motorräder … Sport / Touring / Cross“; Marc: „generell von allen Fahrzeugen ganz
+  // verschiedene machen“) — Bauformen je Verkehrsart. Alle Maße in Metern, Räder/Beine/Paddel bewegen sich wie bei den anderen.
+  const lin = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  /** Offenes Rad (Motorrad, Roller): Reifen als Wulst, Felge, Speichen beidseitig sichtbar, Bremsscheibe */
+  const wulstrad = (t, y, r, d, dreh, o = {}) => {
+    const n = 20, x = o.x || 0, z = r, ri = r - d, P = Array.from({ length: n }, (_, i) => [x, y + Math.cos(i / n * 2 * PI) * ri, z + Math.sin(i / n * 2 * PI) * ri]);
+    for (let i = 0; i < n; i++) t.rohr(P[i], P[(i + 1) % n], d, "reifen", 8);
+    const rf = ri - d * 0.9, Q = P.map((p) => [x, y + (p[1] - y) * rf / ri, z + (p[2] - z) * rf / ri]);
+    for (let i = 0; i < n; i++) t.rohr(Q[i], Q[(i + 1) % n], d * 0.32, o.felge || "grau", 5);
+    const s = o.speichen || 5;
+    for (let k = 0; k < s; k++) { const w = dreh + k / s * 2 * PI; t.rohr([x, y, z], [x, y + Math.cos(w) * rf, z + Math.sin(w) * rf], s > 8 ? 0.006 : 0.016, o.felge || "grau", s > 8 ? 3 : 5); }
+    t.rohr([x - d * 1.1, y, z], [x + d * 1.1, y, z], 0.035, "dunkel", 8);
+    if (o.scheibe !== false) for (const q of [-1, 1]) t.rohr([x + q * d * 0.9, y, z], [x + q * (d * 0.9 + 0.006), y, z], r * 0.4, "grau", 14);
+  };
+  /** Schutzblech: Bogen über dem Rad von Winkel a bis b (Grad, 90 = oben) */
+  const schutzblech = (t, y, r, breite, a, b, rolle, x = 0) => {
+    const n = 7, R1 = r + 0.025, R2 = r + 0.045;
+    for (let i = 0; i < n; i++) {
+      const w0 = (a + (b - a) * i / n) * PI / 180, w1 = (a + (b - a) * (i + 1) / n) * PI / 180, q = (s, w, R) => [x + s * breite / 2, y + Math.cos(w) * R, r + Math.sin(w) * R];
+      t.quader([q(-1, w0, R1), q(1, w0, R1), q(1, w1, R1), q(-1, w1, R1), q(-1, w0, R2), q(1, w0, R2), q(1, w1, R2), q(-1, w1, R2)], rolle);
+    }
+  };
+  /** Gemeinsames Motorrad-Fahrwerk: Räder, Gabel, Schwinge, Rahmen, Motor mit Kühlrippen, Lenker, Lichter */
+  const moto = (t, p, o) => {
+    const dr = -p * 2 * PI, [yv, rv, dv] = o.vorn, [yh, rh, dh] = o.hinten, [ly, lz, lb] = o.lenker, [gy, gz] = o.gabel;
+    wulstrad(t, yv, rv, dv, dr, { speichen: o.speichen, felge: o.felge }); wulstrad(t, yh, rh, dh, dr, { speichen: o.speichen, felge: o.felge });
+    for (const s of [1, -1]) {
+      const x = s * (dv + 0.035);
+      t.rohr([x, yv, rv], lin([x, yv, rv], [x, gy, gz], 0.55), 0.03, o.gabelRolle || "grau", 8); t.rohr(lin([x, yv, rv], [x, gy, gz], 0.5), [x, gy, gz], 0.022, "gold", 8);
+      t.rohr([s * (dh + 0.04), yh, rh], [s * 0.1, -0.12, 0.42], 0.026, o.rahmen || "dunkel", 6);                       // Schwinge
+      t.rohr([s * 0.09, gy - 0.02, gz - 0.06], [s * 0.12, -0.14, 0.5], 0.024, o.rahmen || "dunkel", 6);                 // Rahmen
+      t.schlauch([[[s * 0.05, gy, gz], 0.014], [[s * lb * 0.55, ly + 0.02, lz], 0.014], [[s * lb, ly - 0.05, lz - 0.01], 0.014]], "dunkel", 6);
+      t.rohr([s * (lb - 0.11), ly - 0.03, lz], [s * (lb + 0.01), ly - 0.05, lz - 0.01], 0.021, "dunkel", 8);             // Griff
+      if (o.spiegel) { t.rohr([s * lb * 0.75, ly, lz], [s * (lb * 0.95), ly + 0.02, lz + 0.14], 0.007, "dunkel", 4); t.kugel([s * (lb * 0.98), ly + 0.02, lz + 0.16], [0.06, 0.015, 0.036], "dunkel", 4, 8); }
+      t.rohr([s * 0.1, o.raste[0], o.raste[1]], [s * 0.24, o.raste[0], o.raste[1]], 0.014, "dunkel", 5);                // Fußraste
+    }
+    t.rohr([-0.09, gy, gz], [0.09, gy, gz], 0.03, "dunkel", 6);
+    t.kasten(-0.13, 0.13, -0.16, 0.3, 0.26, 0.48, "dunkel");                                                          // Kurbelgehäuse
+    for (const [y0, k] of (o.zyl || [[0.14, 22], [0.0, -12]])) { const w = k * PI / 180;                                // Zylinder mit Rippen
+      for (let i = 0; i < 6; i++) { const h = 0.48 + i * 0.034; t.rohr([-0.0, y0 + Math.sin(w) * i * 0.034, h], [0.0, y0 + Math.sin(w) * (i + 0.55) * 0.034, h + 0.019], i % 2 ? 0.085 : 0.1, i % 2 ? "dunkel" : "grau", 10); } }
+    for (const s of [1, -1]) t.rohr([s * 0.13, 0.06, 0.37], [s * 0.155, 0.06, 0.37], 0.085, "grau", 12);                  // Motordeckel
+  };
+  const fahrer = (t, o) => t.mensch({ y: o.y, sitz: o.sitz, neig: o.neig, beine: [1, -1].map((s) => ({ ziel: [s * (o.fx || 0.2), o.fuss[0], o.fuss[1] + 0.06] })),
+    arme: [1, -1].map((s) => ({ ziel: [s * o.hand[0], o.hand[1], o.hand[2]], knick: [s * 0.9, -0.3, -0.7] })), kleid: o.kleid || "dunkel", hose: o.hose || "dunkel", schuhe: "dunkel", kopf: "helm", helm: o.helm || "farbe2", handschuh: "dunkel", rucksack: o.rucksack });
+  const visier = (t, m) => t.kugel([m.kopf[0], m.kopf[1] + 0.065, m.kopf[2] + 0.015], [0.092, 0.075, 0.05], "glas", 4, 10);
+  M.motorrad = (t, p) => {   // Tourer ~ 2,3 m: Verkleidung mit Scheibe, zwei Koffer, Topcase
+    moto(t, p, { vorn: [0.8, 0.32, 0.062], hinten: [-0.78, 0.32, 0.085], gabel: [0.5, 0.96], lenker: [0.4, 1.06, 0.38], raste: [0.0, 0.34], spiegel: true });
+    schutzblech(t, 0.8, 0.32, 0.16, 30, 165, "farbe"); schutzblech(t, -0.78, 0.32, 0.2, 50, 180, "dunkel");
+    t.schlauch([[[0, 0.52, 0.8], 0.1, 0.09], [[0, 0.34, 0.86], 0.18, 0.13], [[0, 0.1, 0.84], 0.17, 0.12], [[0, -0.14, 0.76], 0.11, 0.07]], "farbe", 14);   // Tank
+    t.schlauch([[[0, 0.82, 0.9], 0.07, 0.07], [[0, 0.72, 0.92], 0.2, 0.17], [[0, 0.55, 0.92], 0.27, 0.2], [[0, 0.42, 0.88], 0.22, 0.17]], "farbe", 14);    // Verkleidung
+    for (const s of [1, -1]) { t.quader([[s * 0.14, 0.12, 0.4], [s * 0.19, 0.12, 0.4], [s * 0.19, 0.56, 0.46], [s * 0.14, 0.56, 0.46], [s * 0.17, 0.2, 0.82], [s * 0.21, 0.2, 0.82], [s * 0.24, 0.62, 0.86], [s * 0.19, 0.62, 0.86]], "farbe");
+      t.kugel([s * 0.09, 0.82, 0.94], [0.06, 0.04, 0.045], "licht", 5, 10); t.kugel([s * 0.23, 0.68, 0.98], [0.03, 0.03, 0.02], "flamme", 3, 6); }
+    t.quader([[-0.2, 0.74, 1.04], [0.2, 0.74, 1.04], [0.2, 0.71, 1.02], [-0.2, 0.71, 1.02], [-0.15, 0.52, 1.36], [0.15, 0.52, 1.36], [0.15, 0.5, 1.35], [-0.15, 0.5, 1.35]], "glas");
+    t.schlauch([[[0, -0.06, 0.8], 0.11, 0.05], [[0, -0.3, 0.81], 0.17, 0.06], [[0, -0.52, 0.86], 0.15, 0.055], [[0, -0.8, 0.88], 0.13, 0.05]], "dunkel", 12);   // Sitzbank
+    t.schlauch([[[0, -0.5, 0.76], 0.12, 0.07], [[0, -0.8, 0.8], 0.11, 0.06], [[0, -0.98, 0.83], 0.06, 0.04]], "farbe", 12);
+    for (const s of [1, -1]) { t.schlauch([[[s * 0.31, -0.46, 0.6], 0.07, 0.13], [[s * 0.33, -0.54, 0.6], 0.115, 0.19], [[s * 0.33, -0.94, 0.62], 0.115, 0.19], [[s * 0.31, -1.03, 0.62], 0.08, 0.14]], "farbe2", 12);   // Koffer
+      t.rohr([s * 0.17, 0.1, 0.32], [s * 0.2, -0.95, 0.36], 0.048, "grau", 10); }
+    t.schlauch([[[0, -0.86, 1.04], 0.17, 0.1], [[0, -0.92, 1.05], 0.22, 0.14], [[0, -1.16, 1.05], 0.22, 0.14], [[0, -1.22, 1.04], 0.16, 0.1]], "farbe2", 12);   // Topcase
+    t.kasten(-0.1, 0.1, -1.03, -1.0, 0.82, 0.87, "rot"); t.kasten(-0.12, 0.12, -1.09, -1.075, 0.58, 0.7, "weiss");
+    visier(t, fahrer(t, { y: -0.24, sitz: 0.95, neig: 10, fuss: [0.0, 0.34], hand: [0.35, 0.36, 1.08], fx: 0.21 }));
+  };
+  M.motorrad_sport = (t, p) => {   // Supersportler ~ 2,05 m: Vollverkleidung, Stummellenker, hoher Höcker, Fahrer liegt auf dem Tank
+    moto(t, p, { vorn: [0.72, 0.3, 0.062], hinten: [-0.68, 0.31, 0.095], gabel: [0.44, 0.86], lenker: [0.42, 0.87, 0.29], raste: [-0.3, 0.42], felge: "farbe2" });
+    schutzblech(t, 0.72, 0.3, 0.15, 60, 165, "farbe");
+    t.schlauch([[[0, 0.92, 0.76], 0.03, 0.03], [[0, 0.82, 0.8], 0.13, 0.09], [[0, 0.62, 0.86], 0.2, 0.14], [[0, 0.44, 0.86], 0.19, 0.13]], "farbe", 14);
+    t.schlauch([[[0, 0.42, 0.84], 0.11, 0.08], [[0, 0.24, 0.88], 0.18, 0.12], [[0, 0.0, 0.83], 0.14, 0.09], [[0, -0.12, 0.77], 0.09, 0.05]], "farbe", 14);
+    for (const s of [1, -1]) {
+      t.quader([[s * 0.1, -0.12, 0.24], [s * 0.16, -0.12, 0.24], [s * 0.17, 0.4, 0.28], [s * 0.1, 0.4, 0.28], [s * 0.15, 0.05, 0.72], [s * 0.19, 0.05, 0.72], [s * 0.22, 0.66, 0.8], [s * 0.15, 0.66, 0.8]], "farbe");
+      t.quader([[s * 0.162, 0.0, 0.34], [s * 0.176, 0.0, 0.34], [s * 0.19, 0.4, 0.42], [s * 0.17, 0.4, 0.42], [s * 0.17, 0.05, 0.43], [s * 0.186, 0.05, 0.43], [s * 0.202, 0.45, 0.52], [s * 0.18, 0.45, 0.52]], "farbe2");
+      t.quader([[s * 0.03, 0.885, 0.755], [s * 0.1, 0.835, 0.77], [s * 0.1, 0.82, 0.77], [s * 0.03, 0.86, 0.755], [s * 0.03, 0.885, 0.79], [s * 0.11, 0.825, 0.82], [s * 0.11, 0.81, 0.82], [s * 0.03, 0.86, 0.79]], "licht");
+    }
+    t.quader([[-0.13, 0.74, 0.92], [0.13, 0.74, 0.92], [0.13, 0.7, 0.92], [-0.13, 0.7, 0.92], [-0.1, 0.5, 1.09], [0.1, 0.5, 1.09], [0.1, 0.48, 1.07], [-0.1, 0.48, 1.07]], "glas");
+    t.schlauch([[[0, -0.1, 0.79], 0.1, 0.04], [[0, -0.3, 0.83], 0.13, 0.045], [[0, -0.46, 0.9], 0.1, 0.04]], "dunkel", 10);
+    t.schlauch([[[0, -0.36, 0.8], 0.1, 0.05], [[0, -0.56, 0.93], 0.11, 0.07], [[0, -0.78, 1.0], 0.07, 0.045], [[0, -0.92, 1.03], 0.02, 0.015]], "farbe", 12);
+    t.kasten(-0.05, 0.05, -0.92, -0.86, 0.965, 0.99, "rot"); t.rohr([0.1, -0.1, 0.34], [0.17, -0.45, 0.42], 0.03, "grau", 8); t.rohr([0.17, -0.42, 0.41], [0.2, -0.76, 0.56], 0.055, "dunkel", 10, 0.045);
+    visier(t, fahrer(t, { y: -0.3, sitz: 0.93, neig: 50, fuss: [-0.3, 0.42], hand: [0.27, 0.38, 0.89], fx: 0.18, kleid: "farbe2" }));
+  };
+  M.motorrad_enduro = (t, p) => {   // Reise-Enduro ~ 2,3 m: hoch, Schnabel, Windschild, Alukoffer, Sturzbügel, Speichenräder
+    moto(t, p, { vorn: [0.84, 0.36, 0.056], hinten: [-0.76, 0.34, 0.08], gabel: [0.5, 1.08], lenker: [0.42, 1.2, 0.43], raste: [-0.06, 0.42], speichen: 14, felge: "gold", spiegel: true });
+    t.quader([[-0.06, 0.62, 0.9], [0.06, 0.62, 0.9], [0.04, 1.1, 0.84], [-0.04, 1.1, 0.84], [-0.09, 0.6, 0.97], [0.09, 0.6, 0.97], [0.05, 1.1, 0.87], [-0.05, 1.1, 0.87]], "farbe");   // Schnabel
+    schutzblech(t, -0.76, 0.34, 0.18, 60, 170, "dunkel");
+    t.schlauch([[[0, 0.62, 0.92], 0.1, 0.08], [[0, 0.44, 0.98], 0.21, 0.15], [[0, 0.16, 0.98], 0.19, 0.13], [[0, -0.1, 0.9], 0.11, 0.06]], "farbe", 14);
+    t.schlauch([[[0, 0.72, 1.02], 0.09, 0.07], [[0, 0.62, 1.05], 0.14, 0.11], [[0, 0.5, 1.05], 0.12, 0.09]], "dunkel", 12);
+    for (const s of [1, -1]) { t.kugel([s * 0.07, 0.72, 1.04], [0.055, 0.035, 0.05], "licht", 5, 10);
+      t.schlauch([[[s * 0.12, 0.42, 0.88], 0.014], [[s * 0.27, 0.36, 0.72], 0.014], [[s * 0.27, 0.22, 0.44], 0.014], [[s * 0.12, 0.16, 0.3], 0.014]], "grau", 6);   // Sturzbügel
+      t.kasten(s * 0.24, s * 0.5, -1.0, -0.52, 0.5, 0.9, "grau"); t.kasten(s * 0.235, s * 0.505, -1.005, -0.515, 0.9, 0.945, "dunkel"); t.kasten(s * 0.5, s * 0.507, -0.88, -0.64, 0.62, 0.78, "farbe2");
+      t.kugel([s * 0.44, 0.42, 1.2], [0.07, 0.08, 0.06], "farbe2", 4, 8); }                                                                                     // Handprotektor
+    t.quader([[-0.15, 0.68, 1.14], [0.15, 0.68, 1.14], [0.15, 0.66, 1.13], [-0.15, 0.66, 1.13], [-0.12, 0.52, 1.5], [0.12, 0.52, 1.5], [0.12, 0.5, 1.5], [-0.12, 0.5, 1.5]], "glas");
+    t.schlauch([[[0, -0.02, 0.92], 0.1, 0.045], [[0, -0.28, 0.94], 0.16, 0.05], [[0, -0.6, 1.0], 0.14, 0.05], [[0, -0.78, 1.0], 0.11, 0.04]], "dunkel", 12);
+    t.schlauch([[[-0.24, -0.86, 1.13], 0.09, 0.1], [[-0.2, -0.86, 1.13], 0.13, 0.13], [[0.2, -0.86, 1.13], 0.13, 0.13], [[0.24, -0.86, 1.13], 0.09, 0.1]], "farbe2", 12, [0, 1, 0]);   // Gepäckrolle quer
+    t.kasten(-0.08, 0.08, -1.0, -0.97, 0.92, 0.97, "rot"); t.rohr([0.16, -0.2, 0.42], [0.2, -0.86, 0.72], 0.05, "grau", 10);
+    visier(t, fahrer(t, { y: -0.24, sitz: 1.08, neig: 8, fuss: [-0.06, 0.42], hand: [0.4, 0.38, 1.21], fx: 0.21, kleid: "grau" }));
+  };
+  M.motorrad_cross = (t, p) => {   // Crosser ~ 2,15 m: schmal, langer Federweg, Stollenreifen, Fahrer steht in den Rasten
+    moto(t, p, { vorn: [0.78, 0.36, 0.052], hinten: [-0.72, 0.34, 0.068], gabel: [0.44, 1.02], lenker: [0.36, 1.14, 0.41], raste: [-0.1, 0.46], speichen: 14, felge: "dunkel", zyl: [[0.1, 14]] });
+    for (const [y, r, d] of [[0.78, 0.36, 0.052], [-0.72, 0.34, 0.068]]) for (let k = 0; k < 24; k++) { const w = -p * 2 * PI + k / 24 * 2 * PI, c = Math.cos(w), s = Math.sin(w);   // Stollen
+      t.rohr([0, y + c * (r - 0.012), r + s * (r - 0.012)], [0, y + c * (r + 0.014), r + s * (r + 0.014)], d * 0.75, "reifen", 4); }
+    t.quader([[-0.07, 0.42, 0.84], [0.07, 0.42, 0.84], [0.05, 1.12, 0.92], [-0.05, 1.12, 0.92], [-0.09, 0.42, 0.88], [0.09, 0.42, 0.88], [0.06, 1.12, 0.945], [-0.06, 1.12, 0.945]], "farbe");
+    t.quader([[-0.11, 0.56, 0.92], [0.11, 0.56, 0.92], [0.11, 0.53, 0.92], [-0.11, 0.53, 0.92], [-0.12, 0.5, 1.16], [0.12, 0.5, 1.16], [0.12, 0.47, 1.16], [-0.12, 0.47, 1.16]], "weiss");   // Startnummer
+    t.schlauch([[[0, 0.42, 0.88], 0.07, 0.07], [[0, 0.24, 0.94], 0.12, 0.09], [[0, 0.04, 0.93], 0.08, 0.05]], "farbe", 12);
+    for (const s of [1, -1]) { t.quader([[s * 0.1, 0.1, 0.58], [s * 0.14, 0.1, 0.58], [s * 0.18, 0.46, 0.66], [s * 0.13, 0.46, 0.66], [s * 0.1, 0.1, 0.88], [s * 0.13, 0.1, 0.88], [s * 0.17, 0.5, 0.94], [s * 0.12, 0.5, 0.94]], "farbe2");
+      t.quader([[s * 0.09, -0.62, 0.72], [s * 0.12, -0.62, 0.72], [s * 0.12, -0.22, 0.62], [s * 0.09, -0.22, 0.62], [s * 0.09, -0.7, 0.93], [s * 0.12, -0.7, 0.93], [s * 0.12, -0.2, 0.88], [s * 0.09, -0.2, 0.88]], "weiss"); }
+    t.schlauch([[[0, 0.16, 0.98], 0.07, 0.035], [[0, -0.2, 0.95], 0.09, 0.04], [[0, -0.6, 0.97], 0.08, 0.035]], "dunkel", 10);
+    t.quader([[-0.07, -0.55, 0.92], [0.07, -0.55, 0.92], [0.05, -1.0, 1.04], [-0.05, -1.0, 1.04], [-0.08, -0.55, 0.95], [0.08, -0.55, 0.95], [0.06, -1.0, 1.065], [-0.06, -1.0, 1.065]], "farbe");
+    t.rohr([0.13, -0.1, 0.62], [0.15, -0.68, 0.8], 0.045, "grau", 10);
+    const m = fahrer(t, { y: -0.26, sitz: 1.24, neig: 42, fuss: [-0.1, 0.46], hand: [0.38, 0.31, 1.16], fx: 0.19, kleid: "farbe", hose: "farbe2", helm: "weiss" });
+    visier(t, m); t.quader([[-0.08, m.kopf[1] + 0.05, m.kopf[2] + 0.1], [0.08, m.kopf[1] + 0.05, m.kopf[2] + 0.1], [0.07, m.kopf[1] + 0.23, m.kopf[2] + 0.05], [-0.07, m.kopf[1] + 0.23, m.kopf[2] + 0.05], [-0.08, m.kopf[1] + 0.05, m.kopf[2] + 0.12], [0.08, m.kopf[1] + 0.05, m.kopf[2] + 0.12], [0.07, m.kopf[1] + 0.23, m.kopf[2] + 0.062], [-0.07, m.kopf[1] + 0.23, m.kopf[2] + 0.062]], "farbe");
+  };
+  M.motorrad_chopper = (t, p) => {   // Cruiser/Chopper ~ 2,5 m: lange flache Gabel, Hochlenker, tiefe Sitzmulde, Füße weit vorn
+    moto(t, p, { vorn: [1.12, 0.34, 0.052], hinten: [-0.78, 0.32, 0.105], gabel: [0.44, 0.92], lenker: [0.18, 1.22, 0.4], raste: [0.52, 0.36], speichen: 18, zyl: [[0.2, 32], [-0.04, -28]] });
+    schutzblech(t, 1.12, 0.34, 0.14, 55, 175, "farbe"); schutzblech(t, -0.78, 0.32, 0.25, 25, 185, "farbe");
+    for (const s of [1, -1]) { t.rohr([s * 0.09, 0.42, 0.93], [s * 0.3, 0.26, 1.2], 0.014, "grau", 8); t.rohr([s * 0.17, 0.2, 0.42], [s * 0.19, -1.05, 0.28], 0.045, "grau", 10);
+      t.schlauch([[[s * 0.13, 0.24, 0.62], 0.03], [[s * 0.19, 0.32, 0.5], 0.035], [[s * 0.18, 0.2, 0.42], 0.045]], "grau", 8);
+      t.schlauch([[[s * 0.25, -0.5, 0.56], 0.05, 0.1], [[s * 0.27, -0.58, 0.55], 0.075, 0.15], [[s * 0.27, -0.92, 0.55], 0.075, 0.15], [[s * 0.25, -1.0, 0.55], 0.05, 0.1]], "dunkel", 12); }
+    t.schlauch([[[0, 0.42, 0.86], 0.06, 0.05], [[0, 0.26, 0.87], 0.15, 0.12], [[0, 0.04, 0.8], 0.14, 0.1], [[0, -0.14, 0.7], 0.06, 0.04]], "farbe", 14);
+    t.schlauch([[[0, -0.1, 0.66], 0.12, 0.04], [[0, -0.32, 0.63], 0.18, 0.05], [[0, -0.5, 0.7], 0.15, 0.06], [[0, -0.78, 0.76], 0.12, 0.045]], "dunkel", 12);
+    t.rohr([0, 0.54, 0.86], [0, 0.68, 0.86], 0.075, "grau", 12); t.kugel([0, 0.68, 0.86], [0.07, 0.03, 0.07], "licht", 5, 12);
+    t.schlauch([[[-0.13, -0.86, 0.72], 0.012], [[-0.13, -1.04, 1.1], 0.012], [[0.13, -1.04, 1.1], 0.012], [[0.13, -0.86, 0.72], 0.012]], "grau", 6);
+    t.kugel([0, -1.12, 0.6], [0.06, 0.03, 0.04], "rot", 4, 8);
+    fahrer(t, { y: -0.34, sitz: 0.8, neig: -6, fuss: [0.52, 0.38], hand: [0.38, 0.14, 1.23], fx: 0.25, kleid: "dunkel", hose: "farbe2", helm: "dunkel" });
+  };
+  M.motorrad_roller = (t, p) => {   // Motorroller ~ 1,8 m: Beinschild, freier Durchstieg, runde Heckhauben
+    const dr = -p * 2 * PI;
+    wulstrad(t, 0.62, 0.22, 0.055, dr); wulstrad(t, -0.56, 0.22, 0.06, dr);
+    schutzblech(t, 0.62, 0.22, 0.16, 10, 175, "farbe");
+    t.rohr([0.09, 0.62, 0.22], [0.02, 0.5, 0.62], 0.025, "grau", 8); t.rohr([0, 0.54, 0.45], [0, 0.4, 0.98], 0.045, "farbe", 10);
+    t.quader([[-0.13, 0.46, 0.27], [0.13, 0.46, 0.27], [0.13, 0.41, 0.27], [-0.13, 0.41, 0.27], [-0.23, 0.47, 0.62], [0.23, 0.47, 0.62], [0.23, 0.42, 0.62], [-0.23, 0.42, 0.62]], "farbe");
+    t.quader([[-0.23, 0.47, 0.62], [0.23, 0.47, 0.62], [0.23, 0.42, 0.62], [-0.23, 0.42, 0.62], [-0.15, 0.42, 0.9], [0.15, 0.42, 0.9], [0.15, 0.37, 0.9], [-0.15, 0.37, 0.9]], "farbe");
+    t.kasten(-0.17, 0.17, -0.12, 0.45, 0.24, 0.3, "farbe2");                                                          // Trittbrett
+    t.schlauch([[[0, -0.06, 0.42], 0.15, 0.12], [[0, -0.2, 0.5], 0.2, 0.2], [[0, -0.55, 0.5], 0.22, 0.2], [[0, -0.8, 0.5], 0.15, 0.14], [[0, -0.92, 0.5], 0.06, 0.06]], "farbe", 14);
+    for (const s of [1, -1]) { t.kugel([s * 0.19, -0.5, 0.45], [0.09, 0.26, 0.17], "farbe", 6, 14); t.rohr([0, 0.38, 1.0], [s * 0.33, 0.32, 1.02], 0.016, "grau", 8); t.rohr([s * 0.24, 0.335, 1.015], [s * 0.36, 0.315, 1.02], 0.022, "dunkel", 8);
+      t.rohr([s * 0.2, 0.34, 1.02], [s * 0.27, 0.34, 1.18], 0.006, "grau", 4); t.kugel([s * 0.27, 0.34, 1.2], [0.05, 0.012, 0.05], "grau", 4, 10); }
+    t.kugel([0, 0.4, 1.0], [0.1, 0.1, 0.085], "farbe", 6, 12); t.kugel([0, 0.47, 1.0], [0.06, 0.045, 0.06], "licht", 5, 10);
+    t.schlauch([[[0, -0.1, 0.75], 0.12, 0.05], [[0, -0.3, 0.77], 0.17, 0.06], [[0, -0.72, 0.78], 0.14, 0.055]], "dunkel", 12);
+    t.kugel([0, -0.92, 0.55], [0.06, 0.03, 0.035], "rot", 4, 8); t.rohr([0.2, -0.45, 0.22], [0.2, -0.78, 0.26], 0.045, "grau", 10);
+    t.mensch({ y: -0.24, sitz: 0.9, neig: 4, beine: [1, -1].map((s) => ({ ziel: [s * 0.11, 0.28, 0.37] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.31, 0.31, 1.04] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss", handschuh: "dunkel" });
+  };
+  M.motorrad_gespann = (t, p) => {   // Klassisches Gespann ~ 2,2 m: Maschine mit Beiwagen rechts, Beifahrer mit Brille
+    const x0 = t.pos.length;
+    moto(t, p, { vorn: [0.76, 0.33, 0.055], hinten: [-0.7, 0.33, 0.065], gabel: [0.46, 0.9], lenker: [0.34, 1.02, 0.38], raste: [0.02, 0.32], speichen: 16, zyl: [] });
+    schutzblech(t, 0.76, 0.33, 0.15, 20, 175, "farbe"); schutzblech(t, -0.7, 0.33, 0.17, 20, 185, "farbe");
+    for (const s of [1, -1]) for (let i = 0; i < 5; i++) t.rohr([s * (0.13 + i * 0.03), 0.08, 0.42], [s * (0.147 + i * 0.03), 0.08, 0.42], i % 2 ? 0.07 : 0.09, "grau", 12);   // Boxermotor
+    t.schlauch([[[0, 0.42, 0.8], 0.07, 0.06], [[0, 0.24, 0.82], 0.15, 0.12], [[0, -0.02, 0.76], 0.12, 0.08]], "farbe", 12);
+    t.schlauch([[[0, -0.06, 0.8], 0.1, 0.04], [[0, -0.28, 0.83], 0.15, 0.05], [[0, -0.42, 0.82], 0.11, 0.04]], "dunkel", 10); t.kugel([0, 0.58, 0.88], [0.09, 0.08, 0.09], "farbe", 6, 12); t.kugel([0, 0.64, 0.88], [0.07, 0.04, 0.07], "licht", 5, 10);
+    const bx = 0.86;                                                                                                   // Beiwagen
+    wulstrad(t, -0.3, 0.3, 0.055, -p * 2 * PI, { x: bx + 0.42, speichen: 16, scheibe: false }); schutzblech(t, -0.3, 0.3, 0.15, 10, 170, "farbe", bx + 0.42);
+    t.schlauch([[[bx, 1.0, 0.56], 0.03, 0.03], [[bx, 0.82, 0.54], 0.15, 0.13], [[bx, 0.45, 0.52], 0.25, 0.2], [[bx, 0.0, 0.52], 0.28, 0.23], [[bx, -0.4, 0.55], 0.26, 0.24], [[bx, -0.66, 0.6], 0.14, 0.15]], "farbe", 16);
+    t.kugel([bx, -0.12, 0.73], [0.23, 0.36, 0.05], "dunkel", 4, 14); t.kasten(0.1, bx + 0.42, -0.32, -0.28, 0.28, 0.32, "grau"); t.kasten(0.1, bx, 0.3, 0.34, 0.3, 0.34, "grau");
+    t.quader([[bx - 0.17, 0.3, 0.72], [bx + 0.17, 0.3, 0.72], [bx + 0.17, 0.28, 0.72], [bx - 0.17, 0.28, 0.72], [bx - 0.13, 0.16, 0.95], [bx + 0.13, 0.16, 0.95], [bx + 0.13, 0.14, 0.95], [bx - 0.13, 0.14, 0.95]], "glas");
+    t.mensch({ x: bx, y: -0.24, sitz: 0.5, neig: 0, beine: [1, -1].map((s) => ({ ziel: [bx + s * 0.1, 0.5, 0.46] })), arme: [1, -1].map((s) => ({ ziel: [bx + s * 0.16, 0.14, 0.76] })), kleid: "farbe2", kopf: "helm", helm: "dunkel" });
+    fahrer(t, { y: -0.24, sitz: 0.95, neig: 8, fuss: [0.02, 0.32], hand: [0.35, 0.3, 1.04], fx: 0.2, helm: "dunkel" });
+    for (let i = x0; i < t.pos.length; i += 3) t.pos[i] -= 0.36;                                                          // Gespann um die Mitte
+  };
+  /** Teile einer Gruppe drehen und verschieben: dreh = Kurswinkel (Grad, + = nach links), roll = Schräglage nach rechts (Grad), nick = nach vorn */
+  const gruppe = (t, o, fn) => {
+    const w = new Teile(); const erg = fn(w);
+    const a = (o.dreh || 0) * PI / 180, b = (o.roll || 0) * PI / 180, c = (o.nick || 0) * PI / 180;
+    const D = (v) => { let [x, y, z] = v; [y, z] = [y * Math.cos(c) + z * Math.sin(c), -y * Math.sin(c) + z * Math.cos(c)];
+      [x, z] = [x * Math.cos(b) + z * Math.sin(b), -x * Math.sin(b) + z * Math.cos(b)]; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z]; };
+    for (let i = 0; i < w.pos.length; i += 3) { const q = D([w.pos[i], w.pos[i + 1], w.pos[i + 2]]), n = D([w.nor[i], w.nor[i + 1], w.nor[i + 2]]);
+      t.pos.push(q[0] + (o.x || 0), q[1] + (o.y || 0), q[2] + (o.z || 0)); t.nor.push(n[0], n[1], n[2]); t.rolle.push(w.rolle[i / 3]); }
+    return erg;
+  };
+  const brille = (t, m, dreh = 0) => { const a = dreh * PI / 180; t.kugel([m.kopf[0] - Math.sin(a) * 0.062, m.kopf[1] + Math.cos(a) * 0.062, m.kopf[2] + 0.02], [0.09, 0.09, 0.038].map((v, i) => i < 2 ? v * 0.8 + 0.01 : v), "glas", 4, 10); };
+  // ── Fahrräder ──
+  /** Kurbel mit Pedalen (Tretlager y/z, Winkel th) → Fußziele [rechts, links] */
+  const kurbel = (t, th, y, z, x = 0) => { const ziel = [];
+    t.rohr([x - 0.05, y, z], [x + 0.05, y, z], 0.085, "grau", 12);
+    for (const [s, w] of [[1, -th], [-1, -th + PI]]) { const pp = [x + 0.09 * s, y + Math.sin(w) * 0.17, z - Math.cos(w) * 0.17];
+      t.rohr([x + 0.06 * s, y, z], pp, 0.012, "grau", 5); t.kasten(pp[0] - 0.045, pp[0] + 0.045, pp[1] - 0.04, pp[1] + 0.04, pp[2] - 0.012, pp[2] + 0.012, "dunkel"); ziel.push({ ziel: [pp[0] + 0.01 * s, pp[1], pp[2] + 0.06] }); }
+    return ziel; };
+  const tritt = (p, r) => { const th0 = p * 2 * PI; return [mix(th0, Math.round((th0 - PI / 2) / PI) * PI + PI / 2, r || 0), -th0 * 2.2]; };
+  const tasche = (t, x, y, z, l, h, rolle) => { t.schlauch([[[x - 0.07, y, z], l * 0.45, h * 0.45], [[x - 0.05, y, z], l / 2, h / 2], [[x + 0.05, y, z], l / 2, h / 2], [[x + 0.07, y, z], l * 0.45, h * 0.45]], rolle, 10, [0, 1, 0]);
+    t.kasten(x - 0.077, x + 0.077, y - l * 0.32, y + l * 0.32, z + h * 0.32, z + h * 0.5, "dunkel"); };
+  M.rad_renn = (t, p, r = 0) => {   // Rennrad: Hochprofilfelgen, Rennlenker, tiefe Haltung
+    const [th, dr] = tritt(p, r), R = 0.34;
+    for (const y of [0.52, -0.5]) { t.laufrad(y, R, R, 0.016, dr); const n = 18, P = (i, q) => [0, y + Math.cos(i / n * 2 * PI) * q, R + Math.sin(i / n * 2 * PI) * q]; for (let i = 0; i < n; i++) t.rohr(P(i, R * 0.87), P(i + 1, R * 0.87), 0.024, "dunkel", 6); }
+    const h = [0, -0.5, R], tr = [0, 0, 0.29], sa = [0, -0.16, 0.92], st = [0, 0.36, 0.9];
+    for (const [a, b, d] of [[h, tr, 0.018], [tr, sa, 0.024], [[0, -0.12, 0.86], st, 0.022], [tr, [0, 0.37, 0.8], 0.032], [h, [0, -0.11, 0.7], 0.013]]) t.rohr(a, b, d, "farbe", 8);
+    t.rohr([0, 0.36, 0.92], [0, 0.4, 0.76], 0.026, "farbe2", 8); t.rohr([0, 0.4, 0.76], [0, 0.52, R], 0.019, "farbe2", 8);
+    t.schlauch([[[0, -0.28, 0.955], 0.065, 0.02], [[0, -0.18, 0.965], 0.045, 0.02], [[0, -0.02, 0.96], 0.015, 0.015]], "dunkel", 8);
+    t.rohr([0, 0.36, 0.93], [0, 0.46, 0.95], 0.016, "dunkel", 6); t.rohr([-0.21, 0.46, 0.95], [0.21, 0.46, 0.95], 0.014, "dunkel", 6);
+    for (const s of [1, -1]) { t.schlauch([[[s * 0.2, 0.46, 0.95], 0.016], [[s * 0.21, 0.54, 0.95], 0.017], [[s * 0.21, 0.59, 0.9], 0.016], [[s * 0.21, 0.56, 0.83], 0.016], [[s * 0.21, 0.46, 0.81], 0.016]], "dunkel", 6); t.rohr([s * 0.21, 0.55, 0.96], [s * 0.21, 0.59, 1.02], 0.018, "dunkel", 6, 0.012); }
+    t.rohr([0, 0.12, 0.42], [0, 0.2, 0.6], 0.036, "weiss", 8);                                                             // Trinkflasche
+    const m = t.mensch({ y: -0.2, sitz: 1.03, neig: 54, beine: kurbel(t, th, 0, 0.29), arme: [1, -1].map((s) => ({ ziel: [s * 0.21, 0.54, 1.0] })), kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "helm", helm: "weiss", aermel: false, handschuh: "dunkel" }); brille(t, m);
+  };
+  M.rad_ebike = (t, p, r = 0) => {   // E-Bike: tiefer Einstieg, Akku im Unterrohr, Mittelmotor, Gepäckträger mit Korb, aufrecht
+    const [th, dr] = tritt(p, r), R = 0.34; t.laufrad(0.58, R, R, 0.03, dr); t.laufrad(-0.55, R, R, 0.03, dr);
+    schutzblech(t, 0.58, R, 0.07, 40, 170, "dunkel"); schutzblech(t, -0.55, R, 0.07, 20, 160, "dunkel");
+    const h = [0, -0.55, R], tr = [0, -0.02, 0.3], sa = [0, -0.2, 0.84], st = [0, 0.4, 0.84];
+    t.schlauch([[[0, 0.42, 0.8], 0.035, 0.045], [[0, 0.3, 0.6], 0.045, 0.06], [[0, 0.12, 0.42], 0.045, 0.06], [[0, -0.02, 0.32], 0.04, 0.05]], "farbe", 10);
+    t.schlauch([[[0, 0.35, 0.715], 0.034, 0.03], [[0, 0.17, 0.51], 0.034, 0.03]], "dunkel", 8);                              // Akku
+    t.kugel([0, 0, 0.32], [0.07, 0.1, 0.09], "dunkel", 6, 12);                                                              // Motor
+    t.rohr(tr, sa, 0.026, "farbe", 8); t.rohr(h, tr, 0.018, "farbe", 6); t.rohr(h, [0, -0.16, 0.7], 0.014, "farbe", 6); t.rohr([0, 0.36, 0.94], [0, 0.44, 0.76], 0.028, "farbe", 8);
+    for (const s of [1, -1]) { t.rohr([s * 0.045, 0.45, 0.74], [s * 0.045, 0.58, R], 0.018, "grau", 6); t.schlauch([[[0, 0.35, 1.06], 0.014], [[s * 0.18, 0.36, 1.08], 0.014], [[s * 0.3, 0.24, 1.06], 0.016]], "dunkel", 6);
+      t.rohr([s * 0.06, -0.55, R], [s * 0.07, -0.55, 0.74], 0.008, "dunkel", 4); }
+    t.rohr([0, 0.36, 0.94], [0, 0.35, 1.06], 0.018, "grau", 6); t.kugel([0, 0.49, 0.86], [0.035, 0.03, 0.035], "licht", 4, 8);
+    t.kasten(-0.08, 0.08, -0.82, -0.28, 0.735, 0.755, "dunkel"); t.kasten(-0.03, 0.03, -0.84, -0.82, 0.69, 0.73, "rot");
+    t.quader([[-0.14, -0.78, 0.757], [0.14, -0.78, 0.757], [0.14, -0.42, 0.757], [-0.14, -0.42, 0.757], [-0.18, -0.84, 0.97], [0.18, -0.84, 0.97], [0.18, -0.38, 0.97], [-0.18, -0.38, 0.97]], "holz"); t.kugel([0, -0.61, 0.96], [0.15, 0.2, 0.09], "farbe2", 5, 10);
+    t.kugel([0, -0.24, 0.92], [0.1, 0.14, 0.04], "dunkel", 4, 10);
+    t.mensch({ y: -0.25, sitz: 1.0, neig: 12, beine: kurbel(t, th, -0.02, 0.3), arme: [1, -1].map((s) => ({ ziel: [s * 0.29, 0.25, 1.09] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss" });
+  };
+  M.rad_reise = (t, p, r = 0) => {   // Reiserad: vier Packtaschen, Lenkertasche, Zeltrolle
+    const [th, dr] = tritt(p, r), R = 0.34; t.laufrad(0.58, R, R, 0.026, dr); t.laufrad(-0.55, R, R, 0.026, dr);
+    schutzblech(t, 0.58, R, 0.06, 40, 170, "dunkel"); schutzblech(t, -0.55, R, 0.06, 20, 160, "dunkel");
+    const h = [0, -0.55, R], tr = [0, 0, 0.3], sa = [0, -0.18, 0.88], st = [0, 0.4, 0.86];
+    for (const [a, b, d] of [[h, tr, 0.016], [tr, sa, 0.022], [[0, -0.16, 0.82], st, 0.02], [tr, [0, 0.42, 0.78], 0.024], [h, [0, -0.15, 0.76], 0.013]]) t.rohr(a, b, d, "farbe", 8);
+    t.rohr(st, [0, 0.58, R], 0.02, "farbe", 8); t.rohr([0, 0.39, 0.86], [0, 0.4, 1.0], 0.016, "grau", 6);
+    for (const s of [1, -1]) { t.schlauch([[[0, 0.42, 1.0], 0.014], [[s * 0.2, 0.42, 1.01], 0.014], [[s * 0.28, 0.34, 1.0], 0.016]], "dunkel", 6); tasche(t, s * 0.14, 0.6, 0.38, 0.26, 0.3, "farbe2"); tasche(t, s * 0.17, -0.62, 0.5, 0.34, 0.38, "farbe2"); t.rohr([s * 0.06, -0.55, R], [s * 0.07, -0.55, 0.74], 0.008, "dunkel", 4); }
+    t.kasten(-0.08, 0.08, -0.84, -0.3, 0.735, 0.755, "dunkel"); t.schlauch([[[0, -0.86, 0.84], 0.085], [[0, -0.84, 0.84], 0.1], [[0, -0.36, 0.84], 0.1], [[0, -0.34, 0.84], 0.085]], "farbe", 12); for (const y of [-0.72, -0.48]) t.rohr([0, y - 0.015, 0.84], [0, y + 0.015, 0.84], 0.106, "dunkel", 12);
+    t.schlauch([[[-0.13, 0.52, 0.95], 0.06, 0.08], [[-0.1, 0.52, 0.95], 0.08, 0.1], [[0.1, 0.52, 0.95], 0.08, 0.1], [[0.13, 0.52, 0.95], 0.06, 0.08]], "farbe2", 10, [0, 1, 0]);
+    t.kugel([0, -0.2, 0.94], [0.08, 0.14, 0.035], "dunkel", 4, 10); t.rohr([0, 0.14, 0.44], [0, 0.22, 0.6], 0.036, "weiss", 8);
+    t.mensch({ y: -0.22, sitz: 1.02, neig: 28, beine: kurbel(t, th, 0, 0.3), arme: [1, -1].map((s) => ({ ziel: [s * 0.27, 0.35, 1.03] })), kleid: "farbe", hose: "dunkel", kopf: "helm", helm: "farbe2" });
+  };
+  M.rad_lasten = (t, p, r = 0) => {   // Lastenrad ~ 2,5 m: Kiste vorn, Kind darin
+    const [th, dr] = tritt(p, r), R = 0.34; t.laufrad(-0.95, R, R, 0.028, dr); t.laufrad(1.2, 0.25, 0.25, 0.03, dr * 1.36);
+    schutzblech(t, -0.95, R, 0.07, 20, 160, "dunkel"); schutzblech(t, 1.2, 0.25, 0.07, 30, 170, "dunkel");
+    const tr = [0, -0.4, 0.3], sa = [0, -0.58, 0.86], h = [0, -0.95, R];
+    for (const [a, b, d] of [[h, tr, 0.018], [tr, sa, 0.026], [h, [0, -0.55, 0.74], 0.014], [tr, [0, -0.02, 0.82], 0.028], [tr, [0, 0.0, 0.24], 0.03], [[0, 0, 0.24], [0, 0.88, 0.24], 0.032], [[0, 0.88, 0.24], [0, 1.02, 0.66], 0.028], [[0, 1.04, 0.62], [0, 1.2, 0.25], 0.022], [[0, 0.0, 0.24], [0, -0.03, 0.98], 0.024]]) t.rohr(a, b, d, "farbe", 8);
+    const bx = (z) => 0.25 + (z - 0.29) * 0.14;                                                                             // Kiste: vier Wände + Boden
+    for (const s of [1, -1]) t.quader([[s * bx(0.29), 0.06, 0.29], [s * (bx(0.29) + 0.02), 0.06, 0.29], [s * (bx(0.29) + 0.02), 0.82, 0.29], [s * bx(0.29), 0.82, 0.29], [s * bx(0.7), 0.02, 0.72], [s * (bx(0.7) + 0.02), 0.02, 0.72], [s * (bx(0.7) + 0.02), 0.94, 0.72], [s * bx(0.7), 0.94, 0.72]], "holz");
+    t.quader([[-0.25, 0.82, 0.29], [0.25, 0.82, 0.29], [0.25, 0.8, 0.29], [-0.25, 0.8, 0.29], [-0.31, 0.95, 0.715], [0.31, 0.95, 0.715], [0.31, 0.93, 0.715], [-0.31, 0.93, 0.715]], "holz");
+    t.quader([[-0.25, 0.08, 0.29], [0.25, 0.08, 0.29], [0.25, 0.06, 0.29], [-0.25, 0.06, 0.29], [-0.31, 0.04, 0.715], [0.31, 0.04, 0.715], [0.31, 0.02, 0.715], [-0.31, 0.02, 0.715]], "holz");
+    t.kasten(-0.26, 0.26, 0.07, 0.81, 0.275, 0.3, "dunkel"); t.quader([[-0.17, 0.955, 0.5], [0.17, 0.955, 0.5], [0.17, 0.9, 0.5], [-0.17, 0.9, 0.5], [-0.17, 0.975, 0.63], [0.17, 0.975, 0.63], [0.17, 0.92, 0.63], [-0.17, 0.92, 0.63]], "farbe2");
+    const k = new Teile(); k.mensch({ sitz: 0.5, neig: 0, beine: [1, -1].map((s) => ({ ziel: [s * 0.1, 0.6, 0.4] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.3, 0.3, 0.85] })), kleid: "farbe2", kopf: "helm", helm: "farbe" });   // Kind (0,62-fach)
+    for (let i = 0; i < k.pos.length; i += 3) { t.pos.push(k.pos[i] * 0.62, k.pos[i + 1] * 0.62 + 0.28, (k.pos[i + 2] - 0.5) * 0.62 + 0.46); t.nor.push(k.nor[i], k.nor[i + 1], k.nor[i + 2]); t.rolle.push(k.rolle[i / 3]); }
+    for (const s of [1, -1]) t.schlauch([[[0, -0.04, 1.02], 0.014], [[s * 0.2, -0.06, 1.05], 0.014], [[s * 0.3, -0.16, 1.05], 0.016]], "dunkel", 6);
+    t.kugel([0, -0.61, 0.92], [0.09, 0.14, 0.04], "dunkel", 4, 10); t.kasten(-0.08, 0.08, -1.2, -0.7, 0.735, 0.755, "dunkel"); t.kugel([0, 1.14, 0.56], [0.03, 0.03, 0.03], "licht", 4, 8);
+    t.mensch({ y: -0.62, sitz: 1.0, neig: 10, beine: kurbel(t, th, -0.4, 0.3), arme: [1, -1].map((s) => ({ ziel: [s * 0.29, -0.15, 1.08] })), kleid: "farbe", hose: "dunkel", kopf: "helm", helm: "weiss" });
+  };
+  M.rad_liege = (t, p, r = 0) => {   // Liegedreirad ~ 1,9 m: zwei Räder vorn, Netzsitz, Tretlager vor den Rädern, Wimpel
+    const [th, dr] = tritt(p, r), R = 0.25; t.laufrad(-0.62, 0.3, 0.3, 0.024, dr);
+    for (const s of [1, -1]) { gruppe(t, { x: s * 0.38 }, (w) => w.laufrad(0.28, R, R, 0.024, dr * 1.2)); t.rohr([0, 0.2, 0.27], [s * 0.36, 0.28, R], 0.02, "farbe", 8);
+      gruppe(t, { x: s * 0.38 }, (w) => schutzblech(w, 0.28, R, 0.07, 60, 175, "dunkel")); }
+    t.schlauch([[[0, 0.66, 0.46], 0.03], [[0, 0.42, 0.35], 0.034], [[0, 0.1, 0.25], 0.034], [[0, -0.3, 0.3], 0.03], [[0, -0.62, 0.3], 0.02]], "farbe", 10);
+    t.quader([[-0.17, -0.14, 0.31], [0.17, -0.14, 0.31], [0.17, 0.18, 0.36], [-0.17, 0.18, 0.36], [-0.17, -0.14, 0.34], [0.17, -0.14, 0.34], [0.17, 0.18, 0.39], [-0.17, 0.18, 0.39]], "dunkel");
+    t.quader([[-0.17, -0.16, 0.32], [0.17, -0.16, 0.32], [0.17, -0.13, 0.34], [-0.17, -0.13, 0.34], [-0.17, -0.58, 0.78], [0.17, -0.58, 0.78], [0.17, -0.55, 0.8], [-0.17, -0.55, 0.8]], "dunkel");
+    t.kugel([0, -0.6, 0.86], [0.12, 0.04, 0.06], "farbe2", 4, 8); t.rohr([0, -0.62, 0.3], [0, -0.58, 0.76], 0.014, "farbe", 6);
+    t.rohr([0.14, -0.66, 0.3], [0.14, -0.78, 1.5], 0.006, "grau", 4); t.quader([[0.135, -0.78, 1.5], [0.145, -0.78, 1.5], [0.145, -1.04, 1.4], [0.135, -1.04, 1.4], [0.135, -0.77, 1.3], [0.145, -0.77, 1.3], [0.145, -1.04, 1.39], [0.135, -1.04, 1.39]], "farbe2");
+    for (const s of [1, -1]) t.schlauch([[[s * 0.2, 0.18, 0.27], 0.012], [[s * 0.28, 0.1, 0.4], 0.013], [[s * 0.28, 0.08, 0.56], 0.017]], "dunkel", 6);
+    t.mensch({ y: -0.08, sitz: 0.45, neig: -42,
+      beine: kurbel(t, th, 0.64, 0.48).map((b) => ({ ziel: [b.ziel[0], b.ziel[1] - 0.075, b.ziel[2] - 0.12], knick: [0, 0.1, 1], hoch: true })),   // Knie nach oben, Sohle von hinten gegen das Pedal
+      arme: [1, -1].map((s) => ({ ziel: [s * 0.28, 0.08, 0.52], knick: [s * 0.8, -0.6, -0.5] })), kleid: "farbe2", hose: "dunkel", schuhe: "weiss", kopf: "helm", helm: "weiss" });
+  };
+  M.rad_tandem = (t, p, r = 0) => {   // Tandem ~ 2,5 m
+    const [th, dr] = tritt(p, r), R = 0.34; t.laufrad(0.92, R, R, 0.024, dr); t.laufrad(-0.92, R, R, 0.024, dr);
+    const hv = [0, 0.36, 0.3], hh = [0, -0.4, 0.3], st = [0, 0.76, 0.86], sv = [0, 0.2, 0.88], sh = [0, -0.56, 0.88], ha = [0, -0.92, R];
+    for (const [a, b, d] of [[hv, hh, 0.022], [hh, ha, 0.016], [hv, sv, 0.022], [hh, sh, 0.022], [[0, 0.22, 0.82], st, 0.022], [[0, -0.54, 0.82], [0, 0.22, 0.82], 0.02], [hv, st, 0.026], [ha, sh, 0.013], [hh, [0, 0.21, 0.82], 0.016], [st, [0, 0.92, R], 0.022], [[0, 0.75, 0.86], [0, 0.74, 0.98], 0.016], [[0, 0.21, 0.88], [0, 0.0, 0.98], 0.014]]) t.rohr(a, b, d, "farbe", 8);
+    for (const [y, n] of [[0.74, 0.7], [0.0, -0.04]]) { t.rohr([-0.26, y, 0.98], [0.26, y, 0.98], 0.015, "dunkel", 6); }
+    for (const [y, helm, kl] of [[0.18, "farbe2", "farbe"], [-0.58, "farbe", "farbe2"]]) { t.kugel([0, y, 0.94], [0.08, 0.14, 0.035], "dunkel", 4, 10);
+      t.mensch({ y: y - 0.02, sitz: 1.02, neig: 30, beine: kurbel(t, th, y + 0.18, 0.3), arme: [1, -1].map((s) => ({ ziel: [s * 0.24, y + 0.55, 1.0] })), kleid: kl, hose: "dunkel", kopf: "helm", helm }); }
+  };
+  M.rollstuhl_handbike = (t, p, r = 0) => {   // Handbike: liegend, drei Räder, Kurbel vor der Brust
+    const dr = -p * 2 * PI * 2, kw = mix(p * 2 * PI, PI, r);
+    for (const s of [1, -1]) gruppe(t, { x: s * 0.33, roll: -s * 9 }, (w) => w.laufrad(-0.45, 0.3, 0.3, 0.02, dr));
+    t.laufrad(0.95, 0.25, 0.25, 0.02, dr * 1.2); t.rohr([-0.3, -0.45, 0.3], [0.3, -0.45, 0.3], 0.022, "farbe", 8);
+    t.schlauch([[[0, -0.55, 0.26], 0.03], [[0, 0.1, 0.19], 0.035], [[0, 0.55, 0.3], 0.032], [[0, 0.72, 0.6], 0.03]], "farbe", 10);
+    for (const s of [1, -1]) { t.rohr([s * 0.05, 0.72, 0.6], [s * 0.05, 0.95, 0.25], 0.016, "farbe2", 6); t.rohr([0, 0.6, 0.3], [s * 0.17, 0.62, 0.22], 0.012, "farbe", 6); }
+    t.quader([[-0.19, -0.5, 0.26], [0.19, -0.5, 0.26], [0.19, 0.0, 0.23], [-0.19, 0.0, 0.23], [-0.19, -0.5, 0.3], [0.19, -0.5, 0.3], [0.19, 0.0, 0.28], [-0.19, 0.0, 0.28]], "dunkel");
+    t.quader([[-0.18, -0.34, 0.29], [0.18, -0.34, 0.29], [0.18, -0.28, 0.29], [-0.18, -0.28, 0.29], [-0.18, -0.74, 0.62], [0.18, -0.74, 0.62], [0.18, -0.7, 0.66], [-0.18, -0.7, 0.66]], "dunkel");
+    const kc = [0, -0.08, 0.86], hy = kc[1] + Math.cos(kw) * 0.12, hz = kc[2] - Math.sin(kw) * 0.12;                          // Hände kurbeln gleichzeitig
+    t.schlauch([[[0, 0.72, 0.6], 0.026], [[0, 0.5, 0.8], 0.026], [[0, 0.2, 0.9], 0.024], [kc, 0.024]], "farbe", 8); t.rohr([-0.04, kc[1], kc[2]], [0.04, kc[1], kc[2]], 0.08, "grau", 14);
+    for (const s of [1, -1]) { t.rohr([s * 0.06, kc[1], kc[2]], [s * 0.1, hy, hz], 0.013, "grau", 5); t.rohr([s * 0.1, hy, hz], [s * 0.21, hy, hz], 0.018, "dunkel", 6); }
+    t.mensch({ y: -0.22, sitz: 0.38, neig: -48, beine: [1, -1].map((s) => ({ ziel: [s * 0.16, 0.6, 0.3], knick: [0, 0.1, 1], hoch: true })), arme: [1, -1].map((s) => ({ ziel: [s * 0.17, hy, hz], knick: [s, -0.3, -0.5] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss", handschuh: "dunkel" });
+  };
+  // ── zu Fuß ──
+  const stock = (t, h, y, z = 0, x = 0.02) => { t.rohr([h[0], h[1], h[2] + 0.05], [h[0] + x, h[1] + y, z], 0.01, "grau", 5); t.rohr([h[0], h[1], h[2] - 0.05], [h[0], h[1], h[2] + 0.08], 0.018, "dunkel", 6); };
+  /** Hund (Schulter ~ 0,6 m × S): Trab, wedelnde Rute */
+  const hund = (t, p, r, x, y, S, rolle = "fell", geschirr) => {
+    const Y = (v) => y + v * S, Z = (v) => v * S, b = Math.sin(4 * PI * p) * 0.012 * (1 - r);
+    t.schlauch([[[x, Y(-0.38), Z(0.52) + b], 0.06 * S, 0.07 * S], [[x, Y(-0.3), Z(0.52) + b], 0.1 * S, 0.12 * S], [[x, Y(0), Z(0.5) + b], 0.1 * S, 0.12 * S], [[x, Y(0.24), Z(0.5) + b], 0.115 * S, 0.15 * S], [[x, Y(0.35), Z(0.57) + b], 0.09 * S, 0.12 * S], [[x, Y(0.42), Z(0.65) + b], 0.075 * S, 0.09 * S]], rolle, 12);
+    t.kugel([x, Y(0.5), Z(0.68) + b], [0.085 * S, 0.11 * S, 0.085 * S], rolle, 6, 10); t.schlauch([[[x, Y(0.55), Z(0.655) + b], 0.05 * S], [[x, Y(0.68), Z(0.64) + b], 0.035 * S]], "weiss", 8); t.kugel([x, Y(0.69), Z(0.655) + b], [0.02 * S, 0.02 * S, 0.018 * S], "dunkel", 3, 6);
+    for (const s of [1, -1]) { t.rohr([x + s * 0.05 * S, Y(0.46), Z(0.735) + b], [x + s * 0.065 * S, Y(0.43), Z(0.85) + b], 0.03 * S, rolle, 5, 0.006 * S); t.kugel([x + s * 0.045 * S, Y(0.585), Z(0.705) + b], [0.012 * S, 0.012 * S, 0.014 * S], "dunkel", 3, 5);
+      for (const [yy, off] of [[0.24, s > 0 ? 0 : 0.5], [-0.28, s > 0 ? 0.5 : 0]]) { const w = 26 * Math.cos(2 * PI * (2 * p + off)) * (1 - r), [k, f] = glied([x + s * 0.065 * S, Y(yy), Z(0.44) + b], w, 10 + 22 * Math.max(0, Math.sin(2 * PI * (2 * p + off))) * (1 - r), [0.2 * S, 0.22 * S], 0, false);
+        t.schlauch([[[x + s * 0.065 * S, Y(yy), Z(0.48) + b], 0.05 * S], [k, 0.034 * S], [[f[0], f[1], Math.max(0.025 * S, f[2])], 0.026 * S]], rolle, 6); t.kugel([f[0], f[1] + 0.02 * S, Math.max(0.022 * S, f[2])], [0.032 * S, 0.045 * S, 0.022 * S], "weiss", 3, 6); } }
+    t.schlauch([[[x, Y(-0.36), Z(0.56) + b], 0.035 * S], [[x + Math.sin(8 * PI * p) * 0.05 * S * (1 - r), Y(-0.5), Z(0.7) + b], 0.04 * S], [[x + Math.sin(8 * PI * p) * 0.1 * S * (1 - r), Y(-0.52), Z(0.86) + b], 0.018 * S]], rolle, 6);
+    if (geschirr) t.schlauch([[[x, Y(0.16), Z(0.5) + b], 0.118 * S, 0.147 * S], [[x, Y(0.22), Z(0.5) + b], 0.124 * S, 0.158 * S]], geschirr, 12);
+    return [x, Y(0.2), Z(0.65) + b];
+  };
+  M.wanderer_trekking = (t, p, r = 0) => {   // Fernwanderer: großer Rucksack mit Isomatte, zwei Stöcke, Hut
+    const L = bein(gehen(p), r), Q = bein(gehen((p + 0.5) % 1), r);
+    const m = t.mensch({ neig: mix(10, 4, r), ...schreiten(L, Q, p, r), arme: [{ h: -0.7 * (L.h - 9) + 22, e: 62 }, { h: -0.7 * (Q.h - 9) + 22, e: 62 }], kleid: "farbe", hose: "jute", schuhe: "holz", kopf: "haar" });
+    stock(t, m.haende[0], -0.02 - 0.006 * (L.h - 9)); stock(t, m.haende[1], -0.02 - 0.006 * (Q.h - 9));
+    const [x, y, z] = m.hip, k = m.kopf;
+    t.schlauch([[[x, y - 0.22, z + 0.0], 0.15, 0.09], [[x, y - 0.24, z + 0.05], 0.18, 0.12], [[x, y - 0.2, z + 0.42], 0.18, 0.13], [[x, y - 0.17, z + 0.62], 0.16, 0.11], [[x, y - 0.16, z + 0.68], 0.1, 0.07]], "farbe2", 12);
+    t.kugel([x, y - 0.17, z + 0.68], [0.17, 0.12, 0.07], "dunkel", 5, 12); t.schlauch([[[x, y - 0.35, z + 0.14], 0.1, 0.03], [[x, y - 0.34, z + 0.32], 0.1, 0.03]], "dunkel", 8);
+    t.rohr([x - 0.24, y - 0.23, z - 0.06], [x + 0.24, y - 0.23, z - 0.06], 0.07, "grau", 12); for (const s of [1, -1]) { t.rohr([x + s * 0.24, y - 0.23, z - 0.06], [x + s * 0.243, y - 0.23, z - 0.06], 0.04, "dunkel", 10); t.schlauch([[[x + s * 0.12, y - 0.08, z + 0.53], 0.022], [[x + s * 0.125, y + 0.12, z + 0.44], 0.022], [[x + s * 0.14, y + 0.09, z + 0.18], 0.018]], "dunkel", 6); }
+    t.schlauch([[[k[0], k[1] - 0.005, k[2] + 0.045], 0.2, 0.21], [[k[0], k[1] - 0.005, k[2] + 0.058], 0.2, 0.21]], "jute", 16); t.kugel([k[0], k[1] - 0.01, k[2] + 0.06], [0.112, 0.12, 0.1], "jute", 5, 12); t.schlauch([[[k[0], k[1] - 0.01, k[2] + 0.06], 0.115, 0.123], [[k[0], k[1] - 0.01, k[2] + 0.085], 0.112, 0.12]], "dunkel", 12);
+  };
+  M.wanderer_nordic = (t, p, r = 0) => {   // Nordic Walking: Stöcke schräg nach hinten, Kreuzgang
+    const L = bein(gehen(p), r), Q = bein(gehen((p + 0.5) % 1), r), a = (B) => ({ h: mix(-1.15 * (B.h - 9), 0, r) + 4, e: mix(22, 12, r) });
+    const m = t.mensch({ neig: mix(8, 2, r), ...schreiten(L, Q, p, r), arme: [a(L), a(Q)], kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "kappe", helm: "farbe2", handschuh: "dunkel" });
+    m.haende.forEach((h) => stock(t, h, mix(-0.62, 0.05, r), Math.max(0, h[2] - 0.98)));
+    t.schlauch([[[0, m.hip[1] - 0.15, m.hip[2] + 0.08], 0.09, 0.05], [[0, m.hip[1] - 0.15, m.hip[2] + 0.17], 0.09, 0.05]], "farbe2", 10);
+  };
+  M.wanderer_hund = (t, p, r = 0) => {   // Gassirunde: Spaziergänger mit Hund an der Leine
+    const L = bein(gehen(p), r), Q = bein(gehen((p + 0.5) % 1), r);
+    const m = t.mensch({ neig: mix(4, 1, r), ...schreiten(L, Q, p, r, { x: -0.28 }), arme: [{ ziel: [0.02, 0.24, 1.08] }, { h: -0.75 * (Q.h - 9) + 4, e: 22 }], kleid: "farbe", hose: "jute", kopf: "muetze", helm: "farbe2" });
+    const n = hund(t, p, r, 0.42, 0.45, 1.05, "fell", "farbe2"); t.schlauch([[m.haende[0], 0.01], [lin(m.haende[0], [n[0], n[1], n[2] - 0.12], 0.5), 0.01], [n, 0.01]], "rot", 5);
+  };
+  M.wanderer_kinderwagen = (t, p, r = 0) => {   // Spaziergang mit Kinderwagen
+    const L = bein(gehen(p), r), Q = bein(gehen((p + 0.5) % 1), r), dr = -p * 2 * PI * 1.4;
+    t.mensch({ neig: mix(8, 4, r), ...schreiten(L, Q, p, r, { y: -0.42, hub: 0.015, weite: 0.75 }), arme: [1, -1].map((s) => ({ ziel: [s * 0.2, -0.02, 1.04] })), kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "haar" });
+    for (const s of [1, -1]) { gruppe(t, { x: s * 0.27 }, (w) => { w.laufrad(0.32, 0.17, 0.17, 0.022, dr); w.laufrad(0.98, 0.14, 0.14, 0.02, dr); });
+      t.rohr([s * 0.24, 0.32, 0.17], [s * 0.21, 0.98, 0.62], 0.013, "grau", 6); t.rohr([s * 0.24, 0.98, 0.14], [s * 0.21, 0.3, 0.64], 0.013, "grau", 6); t.rohr([s * 0.21, 0.3, 0.64], [s * 0.22, -0.02, 1.02], 0.014, "grau", 6); }
+    t.rohr([-0.23, -0.02, 1.03], [0.23, -0.02, 1.03], 0.02, "dunkel", 8);
+    t.schlauch([[[0, 0.26, 0.74], 0.13, 0.08], [[0, 0.34, 0.68], 0.2, 0.13], [[0, 0.65, 0.66], 0.22, 0.15], [[0, 0.96, 0.7], 0.2, 0.12], [[0, 1.05, 0.76], 0.12, 0.07]], "farbe2", 14);
+    t.kugel([0, 0.44, 0.82], [0.215, 0.2, 0.25], "farbe2", 7, 14); t.kugel([0, 0.52, 0.8], [0.18, 0.16, 0.19], "dunkel", 5, 12); t.kugel([0, 0.86, 0.77], [0.19, 0.2, 0.06], "weiss", 4, 12);
+  };
+  M.laeufer_trail = (t, p, r = 0) => {   // Trailrunning: Laufweste, kurze Hose, Stirnband
+    const L = bein(laufen(p), r), Q = bein(laufen((p + 0.5) % 1), r), n = mix(16, 3, r);
+    const m = t.mensch({ boden: 0.02 + 0.07 * Math.max(0, Math.sin(4 * PI * p)) * (1 - r), neig: n, beine: [L, Q], arme: [L, Q].map((B) => ({ h: -0.95 * (B.h - mix(12, 1, r)), e: mix(88, 25, r) })), kleid: "farbe", hose: "haut", schuhe: "farbe2", kopf: "haar", aermel: false });
+    const w = n * PI / 180, P = (y, z) => [m.hip[0], m.hip[1] + y * Math.cos(w) + z * Math.sin(w), m.hip[2] - y * Math.sin(w) + z * Math.cos(w)], k = m.kopf;
+    t.schlauch([[P(0, -0.1), 0.18, 0.132], [P(0, 0), 0.178, 0.128], [P(0, 0.05), 0.165, 0.114]], "dunkel", 12);             // Hosenbund
+    for (const [i, B] of [[0, L], [1, Q]]) { const s = i ? -1 : 1, st = [m.hip[0] + s * 0.095, m.hip[1], m.hip[2] - 0.03], [kn] = glied(st, B.h, B.k, BEIN, 0); t.schlauch([[st, 0.106], [lin(st, kn, 0.3), 0.1], [lin(st, kn, 0.52), 0.105]], "dunkel", 10); }   // kurze Hose
+    t.schlauch([[P(-0.17, 0.16), 0.12, 0.05], [P(-0.18, 0.24), 0.14, 0.07], [P(-0.17, 0.42), 0.14, 0.06], [P(-0.15, 0.5), 0.1, 0.04]], "farbe2", 10);
+    for (const s of [1, -1]) { t.schlauch([[P(-0.1, 0.52), 0.03].map((v, i) => i ? v : [v[0] + s * 0.11, v[1], v[2]]), [P(0.11, 0.45), 0.03].map((v, i) => i ? v : [v[0] + s * 0.12, v[1], v[2]]), [P(0.12, 0.25), 0.026].map((v, i) => i ? v : [v[0] + s * 0.12, v[1], v[2]])], "farbe2", 6); }
+    t.schlauch([[[k[0], k[1] - 0.004, k[2] + 0.03], 0.108, 0.118], [[k[0], k[1] - 0.004, k[2] + 0.065], 0.107, 0.116]], "farbe2", 12);
+  };
+  // ── Winter und Rollen ──
+  /** Ski / Kufe unter einem Fuß: Lage, Richtung w (Grad, + = Spitze nach links), Länge, Breite, Dicke, Spitze hochgebogen */
+  const brett = (t, x, y, z, w, l, b, rolle, vorn = 0.55) => gruppe(t, { x, y, z, dreh: w }, (q) => { const v = l * vorn, h = v - l;
+    q.kasten(-b / 2, b / 2, h, v - 0.16, 0, 0.022, rolle); q.quader([[-b / 2, v - 0.16, 0], [b / 2, v - 0.16, 0], [b * 0.4, v - 0.05, 0.03], [-b * 0.4, v - 0.05, 0.03], [-b / 2, v - 0.16, 0.022], [b / 2, v - 0.16, 0.022], [b * 0.4, v - 0.05, 0.05], [-b * 0.4, v - 0.05, 0.05]], rolle);
+    q.quader([[-b * 0.4, v - 0.05, 0.03], [b * 0.4, v - 0.05, 0.03], [b * 0.12, v + 0.02, 0.1], [-b * 0.12, v + 0.02, 0.1], [-b * 0.4, v - 0.05, 0.05], [b * 0.4, v - 0.05, 0.05], [b * 0.12, v + 0.02, 0.115], [-b * 0.12, v + 0.02, 0.115]], rolle); });
+  /** Schlittschuhschritt (Eis, Inliner, Skating-Ski): ein Bein gleitet unter dem Körper, das andere stößt schräg nach hinten außen ab */
+  const gleitschritt = (t, p, r, o) => {
+    const w = 2 * PI * p, wieg = Math.sin(w) * (1 - r), hoehe = o.hoehe, hx = 0.09 * wieg;
+    const fuss = [1, -1].map((s) => { const u = mix((1 + s * Math.sin(w)) / 2, 0.75, r), heb = 0.11 * Math.max(0, s * Math.cos(w)) * (1 - r);
+      return { s, u, ort: [hx * 0.5 + s * mix(o.weit || 0.44, 0.1, u), mix(-0.36, 0.1, u) - 0.02, heb], w: -s * mix(o.winkel || 26, 8, u) * (1 - r) }; });
+    fuss.forEach((f) => o.schuh(t, f));
+    const arme = o.arme ? o.arme(w, r, hx) : [1, -1].map((s) => ({ h: mix(-52 * s * Math.sin(w) + 8, 4, r), e: mix(48, 14, r), seit: 14 }));
+    const m = t.mensch({ x: hx, sitz: mix(o.sitz || 0.8, 0.93, r) + hoehe, neig: mix(o.neig || 30, 6, r), beine: fuss.map((f) => ({ ziel: [f.ort[0], f.ort[1], f.ort[2] + hoehe + 0.055] })), arme, ...o.mensch });
+    return m;
+  };
+  M.ski_schlittschuh = (t, p, r = 0) => {   // Eislaufen
+    gleitschritt(t, p, r, { hoehe: 0.075, weit: 0.42, mensch: { kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "muetze", helm: "farbe2", handschuh: "farbe2" },
+      schuh: (q, f) => gruppe(q, { x: f.ort[0], y: f.ort[1], z: f.ort[2], dreh: f.w }, (k) => { k.kasten(-0.005, 0.005, -0.12, 0.2, 0, 0.035, "grau"); k.rohr([0, 0.2, 0.017], [0, 0.23, 0.04], 0.012, "grau", 5); for (const y of [-0.08, 0.13]) k.rohr([0, y, 0.03], [0, y, 0.09], 0.016, "grau", 6);
+        k.schlauch([[[0, 0.0, 0.1], 0.052, 0.07], [[0, 0.0, 0.2], 0.06, 0.062]], "weiss", 8); }) });
+  };
+  M.skates = (t, p, r = 0) => {   // Inlineskates: Helm, Knie- und Handschoner
+    const dr = -p * 2 * PI * 3, m = gleitschritt(t, p, r, { hoehe: 0.095, sitz: 0.82, neig: 26, mensch: { kleid: "farbe", hose: "dunkel", schuhe: "farbe2", kopf: "helm", helm: "farbe2", handschuh: "dunkel", aermel: false },
+      schuh: (q, f) => gruppe(q, { x: f.ort[0], y: f.ort[1], z: f.ort[2], dreh: f.w }, (k) => { k.kasten(-0.014, 0.014, -0.12, 0.19, 0.045, 0.085, "grau"); for (const y of [-0.12, -0.02, 0.09, 0.19]) { k.rohr([-0.013, y, 0.04], [0.013, y, 0.04], 0.04, "flamme", 12); k.rohr([-0.017, y, 0.04], [0.017, y, 0.04], 0.018, "dunkel", 8); }
+        k.schlauch([[[0, 0.0, 0.12], 0.054, 0.075], [[0, 0.0, 0.23], 0.064, 0.066]], "farbe2", 8); }) });
+    m.fuesse.forEach((f, i) => { const st = [m.hip[0] + (i ? -1 : 1) * 0.095, m.hip[1], m.hip[2] - 0.03], [kn] = zweiGlied(st, f, BEIN, [0, 1, 0.15]); t.kugel([kn[0], kn[1] + 0.03, kn[2]], [0.075, 0.06, 0.085], "grau", 5, 8); });
+  };
+  const doppelstock = (t, p, r) => (w, rr, hx) => [1, -1].map((s) => { const c = Math.cos(w * 2); return { ziel: [hx + s * 0.28, mix(0.08 + 0.36 * c, 0.2, rr), mix(1.02 + 0.2 * c, 1.0, rr)] }; });
+  const skating = (t, p, r, o) => { const m = gleitschritt(t, p, r, { hoehe: 0.03, weit: 0.5, winkel: 22, sitz: 0.86, neig: 24, arme: doppelstock(t, p, r), mensch: o, schuh: (q, f) => { brett(q, f.ort[0], f.ort[1], f.ort[2], f.w, 1.85, 0.046, "farbe2"); } });
+    const c = Math.cos(4 * PI * p); m.haende.forEach((h, i) => stock(t, h, mix(-0.42 + 0.3 * c, 0.05, r), Math.max(0, h[2] - mix(1.28, 1.2, r)) + 0.14 * Math.max(0, Math.sin(4 * PI * p)) * (1 - r), (i ? -1 : 1) * 0.08)); return m; };
+  M.ski_skating = (t, p, r = 0) => { brille(t, skating(t, p, r, { kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "muetze", helm: "farbe2", handschuh: "dunkel" })); };
+  M.ski_biathlon = (t, p, r = 0) => {   // Biathlon: Skating mit Gewehr auf dem Rücken und Startnummer
+    const m = skating(t, p, r, { kleid: "farbe", hose: "farbe", schuhe: "weiss", kopf: "muetze", helm: "farbe2", handschuh: "dunkel" }), a = norm(sub(m.chest, m.hip)), q = norm(kreuz([1, 0, 0], a));   // q zeigt nach vorn … oder hinten
+    const hi = q[1] > 0 ? q.map((v) => -v) : q, P = (x, h, b) => [m.hip[0] + x + a[0] * h + hi[0] * b, m.hip[1] + a[1] * h + hi[1] * b, m.hip[2] + a[2] * h + hi[2] * b];
+    t.rohr(P(-0.02, 0.3, 0.17), P(0.05, 0.98, 0.17), 0.013, "dunkel", 8); t.rohr(P(0.047, 0.9, 0.17), P(0.055, 1.0, 0.17), 0.02, "dunkel", 8);                // Lauf
+    t.schlauch([[P(-0.11, -0.12, 0.17), 0.02, 0.06], [P(-0.08, 0.02, 0.17), 0.022, 0.065], [P(-0.05, 0.18, 0.17), 0.022, 0.04], [P(-0.02, 0.42, 0.17), 0.02, 0.028]], "holz", 8); t.rohr(P(-0.03, 0.24, 0.215), P(0.0, 0.52, 0.215), 0.012, "dunkel", 6);
+    t.quader([P(-0.03, 0.12, 0.2), P(0.02, 0.12, 0.2), P(0.02, 0.2, 0.2), P(-0.03, 0.2, 0.2), P(-0.03, 0.12, 0.25), P(0.02, 0.12, 0.25), P(0.02, 0.2, 0.25), P(-0.03, 0.2, 0.25)], "dunkel");
+    for (const s of [1, -1]) t.schlauch([[P(s * 0.12, 0.5, 0.08), 0.018], [P(s * 0.13, 0.45, -0.125), 0.018], [P(s * 0.15, 0.2, -0.08), 0.016]], "dunkel", 6);
+    t.quader([P(-0.1, 0.14, -0.1), P(0.1, 0.14, -0.1), P(0.1, 0.32, -0.1), P(-0.1, 0.32, -0.1), P(-0.1, 0.14, -0.128), P(0.1, 0.14, -0.128), P(0.1, 0.32, -0.128), P(-0.1, 0.32, -0.128)], "weiss"); brille(t, m);
+  };
+  const diagonal = (t, p, r, o) => {   // Diagonalschritt: Ski parallel, Arme und Beine über Kreuz, Ferse hebt hinten ab
+    const c = Math.cos(2 * PI * p) * (1 - r), f = [1, -1].map((s) => [s * 0.1, s * c * o.weit, 0.03 + 0.05 * Math.max(0, -s * c) + 0.055]);
+    f.forEach((q, i) => brett(t, q[0], q[1], o.heb ? 0.02 * Math.max(0, Math.sin(2 * PI * p) * (i ? 1 : -1)) * (1 - r) : 0, 0, o.laenge, o.breite, "farbe2", 0.56));
+    const m = t.mensch({ sitz: mix(o.sitz, 0.95, r), neig: mix(o.neig, 4, r), beine: f.map((z) => ({ ziel: z })), arme: [1, -1].map((s) => ({ h: mix(o.arm * -s * c + 14, 10, r), e: mix(34, 20, r), seit: 10 })), ...o.mensch });
+    m.haende.forEach((h, i) => { const v = (i ? 1 : -1) * c; stock(t, h, mix(-0.3 - 0.35 * -Math.min(0, v) - 0.1 * v, 0.06, r), Math.max(0, h[2] - 1.22)); }); return m; };
+  M.ski_langlauf = (t, p, r = 0) => { diagonal(t, p, r, { weit: 0.4, laenge: 2.05, breite: 0.048, sitz: 0.86, neig: 24, arm: 58, mensch: { kleid: "farbe", hose: "dunkel", schuhe: "weiss", kopf: "muetze", helm: "farbe2", handschuh: "dunkel" } }); };
+  M.ski_tour = (t, p, r = 0) => {   // Skitour bergauf: breite Ski, Fersen frei, Rucksack mit Helm
+    const m = diagonal(t, p, r, { weit: 0.27, laenge: 1.75, breite: 0.1, sitz: 0.91, neig: 16, arm: 30, heb: true, mensch: { kleid: "farbe", hose: "dunkel", schuhe: "farbe2", kopf: "muetze", helm: "farbe2", rucksack: "dunkel", handschuh: "dunkel" } });
+    t.kugel([m.hip[0], m.hip[1] - 0.24, m.hip[2] + 0.36], [0.12, 0.1, 0.13], "weiss", 6, 12); brille(t, m); };
+  M.ski_snowboard = (t, p, r = 0) => {   // Snowboard: seitlich, tief in den Knien, von Kante zu Kante
+    const s = Math.sin(2 * PI * p) * (1 - r);
+    gruppe(t, { roll: 13 * s, dreh: -9 * s, z: 0.035 * Math.abs(s) }, (w) => {
+      const um = Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * PI, c = Math.cos(a), n = Math.sin(a); return [Math.sign(c) * Math.min(0.15, Math.abs(c) * 0.32) * (1 - 0.13 * (1 - Math.abs(n))), n * 0.62]; });
+      w.platte(um, 0.0, 0.022, "farbe2"); w.platte(um.map(([x, y]) => [x * 0.55, y * 0.8]), 0.022, 0.026, "weiss");
+      for (const q of [1, -1]) w.quader([[-0.13, q * 0.58, 0.004], [0.13, q * 0.58, 0.004], [0.08, q * 0.79, 0.08], [-0.08, q * 0.79, 0.08], [-0.13, q * 0.58, 0.024], [0.13, q * 0.58, 0.024], [0.08, q * 0.79, 0.098], [-0.08, q * 0.79, 0.098]], "farbe2");
+      gruppe(w, { dreh: 90 }, (k) => { const tief = mix(0.66, 0.86, r) + 0.05 * Math.abs(s);
+        for (const q of [1, -1]) k.kasten(q * 0.25 - 0.06, q * 0.25 + 0.06, -0.12, 0.13, 0.024, 0.05, "dunkel");
+        const m = k.mensch({ y: -0.1, sitz: tief, neig: mix(26, 6, r), kopfdreh: -78, beine: [1, -1].map((q) => ({ ziel: [q * 0.25, 0.0, 0.1] })), arme: [{ ziel: [0.62, 0.24, tief + mix(0.42, 0.2, r)], knick: [0.3, -0.5, -1] }, { ziel: [-0.58, 0.06 - 0.1 * s, tief + mix(0.5, 0.2, r)], knick: [-0.3, -0.5, -1] }], kleid: "farbe", hose: "jute", schuhe: "dunkel", kopf: "helm", helm: "weiss", handschuh: "dunkel" }); brille(k, m, -78); });
+    });
+  };
+  M.skates_board = (t, p, r = 0) => {   // Skateboard: seitlich, federt und lenkt leicht
+    const s = Math.sin(2 * PI * p) * (1 - r), dr = -p * 2 * PI * 4;
+    const um = Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 2 * PI, c = Math.cos(a), n = Math.sin(a); return [Math.sign(c) * Math.min(0.1, Math.abs(c) * 0.24), n * 0.31]; });
+    t.platte(um, 0.1, 0.118, "farbe2"); t.platte(um.map(([x, y]) => [x * 0.94, y * 0.99]), 0.118, 0.122, "dunkel");
+    for (const q of [1, -1]) { t.quader([[-0.1, q * 0.27, 0.1], [0.1, q * 0.27, 0.1], [0.06, q * 0.42, 0.155], [-0.06, q * 0.42, 0.155], [-0.1, q * 0.27, 0.118], [0.1, q * 0.27, 0.118], [0.06, q * 0.42, 0.172], [-0.06, q * 0.42, 0.172]], "farbe2");
+      t.rohr([-0.09, q * 0.22, 0.045], [0.09, q * 0.22, 0.045], 0.012, "grau", 6); t.kasten(-0.025, 0.025, q * 0.22 - 0.03, q * 0.22 + 0.03, 0.045, 0.1, "grau");
+      for (const x of [1, -1]) { t.rohr([x * 0.075, q * 0.22, 0.04], [x * 0.115, q * 0.22, 0.04], 0.04, "weiss", 12); t.rohr([x * 0.1155, q * 0.22 + Math.cos(dr) * 0.02, 0.04 + Math.sin(dr) * 0.02], [x * 0.118, q * 0.22 + Math.cos(dr) * 0.02, 0.04 + Math.sin(dr) * 0.02], 0.009, "dunkel", 5); } }
+    gruppe(t, { dreh: 90, roll: 0 }, (k) => { const h = mix(0.84, 0.98, r) + 0.03 * Math.cos(4 * PI * p) * (1 - r);
+      k.mensch({ y: -0.04 - 0.03 * s, sitz: h, neig: mix(14, 4, r) + 5 * s, kopfdreh: -76, beine: [1, -1].map((q) => ({ ziel: [q * 0.21, 0.0, 0.18] })), arme: [{ ziel: [0.56, 0.12, h + mix(0.36, 0.1, r) - 0.08 * s], knick: [0.2, -0.6, -1] }, { ziel: [-0.54, -0.02, h + mix(0.42, 0.1, r) + 0.08 * s], knick: [-0.2, -0.6, -1] }], kleid: "farbe", hose: "jute", schuhe: "weiss", kopf: "kappe", helm: "farbe2", aermel: false }); });
+  };
+  M.skates_scooter = (t, p, r = 0) => {   // E-Scooter
+    const dr = -p * 2 * PI * 2; wulstrad(t, 0.5, 0.12, 0.03, dr, { scheibe: false }); wulstrad(t, -0.5, 0.12, 0.03, dr, { scheibe: false });
+    t.kasten(-0.09, 0.09, -0.4, 0.3, 0.11, 0.17, "farbe"); t.kasten(-0.08, 0.08, -0.38, 0.26, 0.17, 0.178, "dunkel"); schutzblech(t, -0.5, 0.12, 0.09, 50, 160, "farbe"); schutzblech(t, 0.5, 0.12, 0.08, 60, 170, "farbe");
+    t.rohr([0, 0.3, 0.14], [0, 0.42, 0.3], 0.035, "farbe", 8); t.rohr([0, 0.42, 0.28], [0, 0.32, 1.1], 0.028, "farbe", 10); for (const s of [1, -1]) t.rohr([s * 0.045, 0.43, 0.3], [s * 0.045, 0.5, 0.12], 0.014, "grau", 6);
+    t.rohr([-0.24, 0.32, 1.1], [0.24, 0.32, 1.1], 0.016, "dunkel", 8); for (const s of [1, -1]) t.rohr([s * 0.14, 0.32, 1.1], [s * 0.26, 0.32, 1.1], 0.021, "dunkel", 8); t.kasten(-0.04, 0.04, 0.3, 0.36, 1.09, 1.135, "dunkel"); t.kugel([0, 0.4, 0.95], [0.03, 0.025, 0.035], "licht", 4, 8); t.kasten(-0.03, 0.03, -0.63, -0.615, 0.17, 0.2, "rot");
+    t.mensch({ y: -0.1, sitz: 1.09, neig: 5, beine: [{ ziel: [0.04, 0.12, 0.235] }, { ziel: [-0.04, -0.24, 0.235] }], arme: [1, -1].map((s) => ({ ziel: [s * 0.2, 0.31, 1.13] })), kleid: "farbe2", hose: "dunkel", schuhe: "weiss", kopf: "helm", helm: "weiss", rucksack: "dunkel" });
+  };
+  M.schlitten_hunde = (t, p, r = 0) => {   // Hundeschlitten ~ 5 m: vier Huskys, Musher steht auf den Kufen
+    for (const [x, y, o] of [[0.3, 2.3, 0], [-0.3, 2.3, 0.23], [0.3, 1.1, 0.41], [-0.3, 1.1, 0.66]]) { const n = hund(t, (p + o) % 1, r, x, y, 1, "grau", "farbe2"); t.rohr(n, [0, y - 0.55, 0.42], 0.011, "rot", 4); }
+    t.rohr([0, 1.85, 0.42], [0, -0.2, 0.36], 0.014, "rot", 5);
+    for (const s of [1, -1]) { t.kasten(s * 0.27 - 0.03, s * 0.27 + 0.03, -2.15, -0.2, 0, 0.03, "holz"); t.schlauch([[[s * 0.27, -0.24, 0.018], 0.022], [[s * 0.27, 0.0, 0.05], 0.022], [[s * 0.25, 0.12, 0.2], 0.022], [[s * 0.2, 0.06, 0.38], 0.02], [[0, 0.0, 0.42], 0.02]], "holz", 6);
+      for (const y of [-0.35, -0.95, -1.5]) t.rohr([s * 0.27, y, 0.02], [s * 0.24, y - 0.04, 0.36], 0.016, "holz", 6); t.rohr([s * 0.24, 0.02, 0.36], [s * 0.24, -1.55, 0.36], 0.018, "holz", 6); t.schlauch([[[s * 0.25, -0.5, 0.36], 0.015], [[s * 0.26, -1.2, 0.68], 0.015], [[s * 0.25, -1.6, 1.0], 0.016]], "holz", 6); t.rohr([s * 0.26, -1.55, 0.03], [s * 0.25, -1.6, 1.0], 0.016, "holz", 6); }
+    t.schlauch([[[-0.25, -1.6, 1.0], 0.018], [[-0.12, -1.62, 1.08], 0.018], [[0.12, -1.62, 1.08], 0.018], [[0.25, -1.6, 1.0], 0.018]], "holz", 6);
+    t.schlauch([[[0, 0.0, 0.46], 0.14, 0.06], [[0, -0.2, 0.52], 0.24, 0.14], [[0, -0.8, 0.56], 0.25, 0.19], [[0, -1.35, 0.58], 0.23, 0.2], [[0, -1.46, 0.56], 0.15, 0.13]], "farbe", 12); for (const y of [-0.45, -0.95]) t.schlauch([[[0, y, 0.55], 0.256, 0.19], [[0, y - 0.05, 0.555], 0.258, 0.193]], "dunkel", 12);
+    t.mensch({ y: -1.92, sitz: 0.92, neig: 12, beine: [1, -1].map((s) => ({ ziel: [s * 0.26, -1.9, 0.085] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.18, -1.61, 1.1] })), kleid: "farbe2", hose: "dunkel", kopf: "muetze", helm: "farbe", saum: "weiss", handschuh: "dunkel" });
+  };
+  M.schlitten_motor = (t, p, r = 0) => {   // Schneemobil ~ 3 m
+    for (const s of [1, -1]) { brett(t, s * 0.48, 0.95, 0, 0, 1.05, 0.13, "farbe2", 0.5); t.rohr([s * 0.48, 0.95, 0.03], [s * 0.44, 0.88, 0.3], 0.028, "dunkel", 8); for (const z of [0.26, 0.38]) t.rohr([s * 0.44, 0.88, z], [s * 0.16, 0.7, z + 0.08], 0.018, "grau", 6); t.rohr([s * 0.46, 0.92, 0.2], [s * 0.2, 0.72, 0.6], 0.03, "flamme", 8); }
+    const L = [[-1.35, 0.2], [-1.2, 0.36], [0.25, 0.36], [0.42, 0.2], [0.3, 0.04], [-1.15, 0.04]], n = L.length, UM = []; for (let i = 0; i < n; i++) UM.push(Math.hypot(L[(i + 1) % n][0] - L[i][0], L[(i + 1) % n][1] - L[i][1]));   // Raupe
+    for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; t.quader([[-0.19, a[0], a[1] - 0.012], [0.19, a[0], a[1] - 0.012], [0.19, b[0], b[1] - 0.012], [-0.19, b[0], b[1] - 0.012], [-0.19, a[0], a[1] + 0.012], [0.19, a[0], a[1] + 0.012], [0.19, b[0], b[1] + 0.012], [-0.19, b[0], b[1] + 0.012]], "reifen");
+      const k = Math.max(1, Math.round(UM[i] / 0.14)); for (let j = 0; j < k; j++) { const u = ((j + p * 2) % k) / k, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; t.rohr([-0.2, q[0], q[1]], [0.2, q[0], q[1]], 0.026, "dunkel", 5); } }
+    for (const y of [-1.12, -0.6, -0.1, 0.25]) t.rohr([-0.2, y, 0.17], [0.2, y, 0.17], 0.1, "grau", 12);
+    t.schlauch([[[0, 1.28, 0.42], 0.1, 0.06], [[0, 1.12, 0.46], 0.27, 0.15], [[0, 0.75, 0.54], 0.34, 0.23], [[0, 0.35, 0.62], 0.29, 0.22], [[0, 0.1, 0.62], 0.2, 0.15]], "farbe", 14); for (const s of [1, -1]) { t.kugel([s * 0.14, 1.12, 0.56], [0.08, 0.07, 0.035], "licht", 4, 10); t.quader([[s * 0.2, 0.3, 0.3], [s * 0.36, 0.3, 0.3], [s * 0.36, 0.95, 0.34], [s * 0.2, 0.95, 0.34], [s * 0.2, 0.3, 0.5], [s * 0.33, 0.3, 0.5], [s * 0.34, 0.9, 0.5], [s * 0.2, 0.9, 0.5]], "farbe2"); t.kasten(s * 0.2, s * 0.36, -0.95, 0.3, 0.3, 0.34, "dunkel"); }
+    t.quader([[-0.22, 0.72, 0.74], [0.22, 0.72, 0.74], [0.22, 0.69, 0.74], [-0.22, 0.69, 0.74], [-0.16, 0.44, 1.08], [0.16, 0.44, 1.08], [0.16, 0.42, 1.07], [-0.16, 0.42, 1.07]], "glas");
+    t.schlauch([[[0, 0.15, 0.66], 0.12, 0.07], [[0, -0.2, 0.67], 0.17, 0.09], [[0, -0.8, 0.7], 0.16, 0.09], [[0, -1.05, 0.74], 0.12, 0.07]], "dunkel", 12); t.quader([[-0.2, -1.3, 0.42], [0.2, -1.3, 0.42], [0.2, 0.1, 0.42], [-0.2, 0.1, 0.42], [-0.19, -1.36, 0.6], [0.19, -1.36, 0.6], [0.19, 0.1, 0.58], [-0.19, 0.1, 0.58]], "farbe"); t.kasten(-0.12, 0.12, -1.375, -1.33, 0.5, 0.56, "rot");
+    t.rohr([0, 0.38, 0.8], [0, 0.26, 0.95], 0.03, "dunkel", 8); t.rohr([-0.34, 0.22, 0.97], [0.34, 0.22, 0.97], 0.018, "dunkel", 8);
+    const m = t.mensch({ y: -0.42, sitz: 0.86, neig: 16, beine: [1, -1].map((s) => ({ ziel: [s * 0.28, 0.02, 0.4] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.3, 0.2, 0.99] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss", handschuh: "dunkel" }); visier(t, m);
+  };
+  // ── Wasser ──
+  const spiegelY = (w) => [Math.sin(w), Math.cos(w)];
+  /** Stechpaddel: Zug auf der Seite s, Phase w; Hände [oben, unten] */
+  const stechpaddel = (t, x, y, z, s, w, r) => {
+    const zug = Math.cos(w) * (1 - r), unter = Math.sin(w) > 0 && r < 0.5, o = [x + s * 0.16, y + 0.32 + 0.1 * zug, z + 0.86], b = [x + s * 0.5, y + 0.36 + 0.5 * zug, unter ? -0.1 : 0.26], d = norm(sub(b, o)), m = [o[0] + d[0] * 0.55, o[1] + d[1] * 0.55, o[2] + d[2] * 0.55];
+    t.rohr(o, b, 0.015, "holz", 6); t.blatt(b, d, 0.46, 0.18, 0.02, "holz", [1, 0, 0]); t.rohr([o[0] - 0.06, o[1], o[2]], [o[0] + 0.06, o[1], o[2]], 0.018, "holz", 6); return [o, m]; };
+  const paddler = (t, x, y, z, s, w, r, kl, helm) => { const h = stechpaddel(t, x, y, z, s, w, r), a = [h[1], h[0]];
+    t.mensch({ x, y, sitz: z + 0.16, neig: 8 + 12 * Math.max(0, Math.cos(w)) * (1 - r), beine: [1, -1].map((q) => ({ ziel: [x + q * 0.12, y + 0.55, z + 0.06] })), arme: (s > 0 ? a : a.reverse()).map((v) => ({ ziel: v })), kleid: kl, hose: "dunkel", kopf: "kappe", helm }); };
+  M.kajak_kanadier = (t, p, r = 0) => {   // Kanadier ~ 4,8 m, zwei Paddler, hochgezogene Enden
+    const R = [[2.42, 0.02, 0.05, 0.52], [2.25, 0.09, 0.22, 0.3], [1.5, 0.33, 0.19, 0.18], [0, 0.44, 0.18, 0.17], [-1.5, 0.33, 0.19, 0.18], [-2.25, 0.09, 0.22, 0.3], [-2.42, 0.02, 0.05, 0.52]];
+    t.rumpf(R.map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 14, () => "farbe", "y", "farbe");
+    t.platte([[0.17, 1.68], [0.26, 1.4], [0.36, 0.8], [0.39, 0], [0.36, -0.8], [0.26, -1.4], [0.17, -1.68], [-0.17, -1.68], [-0.26, -1.4], [-0.36, -0.8], [-0.39, 0], [-0.36, 0.8], [-0.26, 1.4], [-0.17, 1.68]], 0.385, 0.415, "holz");
+    for (const s of [1, -1]) t.schlauch([[[0, 2.36, 0.56], 0.02], [[s * 0.2, 1.9, 0.44], 0.022], [[s * 0.38, 0.9, 0.38], 0.022], [[s * 0.44, 0, 0.36], 0.022], [[s * 0.38, -0.9, 0.38], 0.022], [[s * 0.2, -1.9, 0.44], 0.022], [[0, -2.36, 0.56], 0.02]], "holz", 6);
+    t.schlauch([[[-0.16, 0, 0.42], 0.13, 0.13], [[0.16, 0, 0.42], 0.13, 0.13]], "farbe2", 10, [0, 1, 0]); const w = 2 * PI * p; paddler(t, 0, 0.95, 0.4, 1, w, r, "farbe2", "farbe"); paddler(t, 0, -1.15, 0.4, -1, w, r, "weiss", "farbe2");
+  };
+  M.kajak_rudern = (t, p, r = 0) => {   // Ruderboot ~ 4,2 m: Ruderer sitzt rückwärts, zwei Riemen
+    const w = 2 * PI * p, zug = Math.cos(w) * (1 - r), unter = Math.sin(w) > 0 && r < 0.5;
+    t.rumpf([[2.1, 0.02, 0.08, 0.42], [1.7, 0.3, 0.26, 0.28], [0.8, 0.58, 0.3, 0.24], [-0.4, 0.66, 0.3, 0.24], [-1.5, 0.54, 0.28, 0.26], [-1.95, 0.44, 0.24, 0.3]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 14, (q) => Math.sin(q) > -0.1 ? "farbe" : "weiss", "y", "farbe");
+    t.platte([[0, 1.75], [0.28, 1.35], [0.5, 0.6], [0.57, -0.4], [0.48, -1.4], [0.4, -1.85], [-0.4, -1.85], [-0.48, -1.4], [-0.57, -0.4], [-0.5, 0.6], [-0.28, 1.35]], 0.515, 0.545, "holz");
+    for (const [y, b] of [[1.0, 0.46], [-1.35, 0.52]]) t.kasten(-b, b, y - 0.12, y + 0.12, 0.58, 0.62, "holz");
+    const griff = [];
+    for (const s of [1, -1]) { t.rohr([s * 0.64, -0.35, 0.5], [s * 0.66, -0.35, 0.68], 0.018, "grau", 6); const d = norm([s * 1, -0.62 * zug, unter ? -0.2 : 0.02]), a = [s * 0.66, -0.35, 0.68], g0 = [a[0] - d[0] * 0.56, a[1] - d[1] * 0.56, a[2] - d[2] * 0.56], e = [a[0] + d[0] * 1.5, a[1] + d[1] * 1.5, a[2] + d[2] * 1.5]; griff.push(g0);
+      t.rohr(g0, e, 0.02, "holz", 6); t.blatt(e, d, 0.55, 0.17, 0.025, "farbe2", norm([0, unter ? 0.2 : 1, unter ? 1 : 0.25])); }
+    gruppe(t, { dreh: 180, y: 0.15 }, (k) => k.mensch({ y: 0, sitz: 0.72, neig: 4 + 24 * zug, beine: [1, -1].map((q) => ({ ziel: [q * 0.13, 0.62, 0.6] })), arme: [1, 0].map((i) => ({ ziel: [-griff[i][0], -(griff[i][1] - 0.15), griff[i][2] + 0.02] })), kleid: "farbe2", hose: "dunkel", kopf: "kappe", helm: "weiss" }));
+    t.kasten(-0.5, 0.5, 0.02, 0.28, 0.58, 0.63, "holz");
+  };
+  M.kajak_raft = (t, p, r = 0) => {   // Schlauchboot-Rafting ~ 4 m, vier Paddler im Takt
+    const w = 2 * PI * p, U = Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 2 * PI, c = Math.cos(a), n = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.55) * 0.82, Math.sign(n) * Math.pow(Math.abs(n), 0.75) * 1.85, 0.3 + 0.22 * Math.pow(Math.abs(n), 4)]; });
+    for (let i = 0; i < 22; i++) t.rohr(U[i], U[(i + 1) % 22], 0.24, i % 11 === 5 || i % 11 === 6 ? "farbe2" : "farbe", 10);
+    t.platte(U.map(([x, y]) => [x * 0.9, y * 0.9]), 0.12, 0.18, "dunkel"); for (const y of [0.75, -0.6]) t.schlauch([[[-0.62, y, 0.36], 0.17], [[0.62, y, 0.36], 0.17]], "farbe2", 10);
+    for (const [y, kl] of [[0.35, "farbe2"], [-0.95, "weiss"]]) for (const s of [1, -1]) { const z = 0.44, h = stechpaddel(t, s * 0.72, y, z, s, w, r), a = [h[1], h[0]];
+      t.mensch({ x: s * 0.72, y, sitz: z + 0.17, neig: 8 + 16 * Math.max(0, Math.cos(w)) * (1 - r), beine: [{ ziel: [s * 0.5 + 0.09, y + 0.42, 0.26] }, { ziel: [s * 0.5 - 0.09, y + 0.42, 0.26] }], arme: (s > 0 ? a : a.reverse()).map((v) => ({ ziel: v })), kleid: kl, hose: "dunkel", kopf: "helm", helm: "rot" }); }
+  };
+  M.sup_wind = (t, p, r = 0) => {   // Windsurfen: Segel mit Gabelbaum, Surfer hängt im Trapez
+    const s = Math.sin(2 * PI * p) * (1 - r) * 0.6, um = Array.from({ length: 20 }, (_, i) => { const a = i / 20 * 2 * PI; return [Math.cos(a) * 0.36 * (Math.sin(a) > 0 ? 1 - 0.4 * Math.sin(a) ** 6 : 1), Math.sin(a) * 1.3]; });
+    t.platte(um, 0, 0.12, "farbe"); t.platte(um.map(([x, y]) => [x * 0.7, y * 0.45 - 0.45]), 0.12, 0.13, "dunkel"); t.kasten(-0.012, 0.012, -1.25, -1.0, -0.2, 0.02, "dunkel");
+    gruppe(t, { roll: -14 - 3 * s, y: 0.3, z: 0.13, nick: -6 }, (k) => {
+      k.schlauch([[[0, 0, 0], 0.026], [[0, 0.02, 1.8], 0.022], [[0, -0.1, 4.0], 0.012]], "dunkel", 8);
+      const L = [[0.0, 0.05, 0.35], [1.0, 0.2, 0.75], [1.75, 0.27, 1.15], [1.5, 0.2, 1.75], [1.15, 0.16, 2.5], [0.75, 0.1, 3.3], [0.3, 0.04, 3.95]], V = (z) => [0, 0.02 - Math.max(0, z - 1.8) * 0.055, z];
+      for (let i = 0; i + 1 < L.length; i++) { const [a, ba, za] = L[i], [b, bb, zb] = L[i + 1], va = V(i ? za : 0.3), vb = V(zb), ha = [ba * 0.5, va[1] - a, za], hb = [bb * 0.5, vb[1] - b, zb], ma = [ba, va[1] - a * 0.45, (va[2] + za) / 2], mb = [bb, vb[1] - b * 0.45, (vb[2] + zb) / 2], rl = i === 2 || i === 5 ? "farbe2" : "segel", c = [-5, -0.5, 2];
+        for (const mt of [c, [5, -0.5, 2]]) { const d = mt[0] < 0 ? 0.012 : 0, q = (v) => [v[0] + d, v[1], v[2]]; k.viereck(q(va), q(vb), q(mb), q(ma), rl, mt); k.viereck(q(ma), q(mb), q(hb), q(ha), rl, mt); } }
+      for (const q of [0.02, 0.32]) k.schlauch([[[0, 0.06, 1.42], 0.016], [[q + (q < 0.1 ? -0.16 : 0), -0.6, 1.4], 0.018], [[q < 0.1 ? 0.0 : 0.2, -1.62, 1.35], 0.016]], "dunkel", 6); });
+    const m = gruppe(t, { dreh: 90, x: 0.0, y: -0.42 }, (k) => k.mensch({ y: -0.42, sitz: 0.84 - 0.03 * s, neig: -20, kopfdreh: -62, beine: [{ ziel: [0.24, -0.04, 0.2] }, { ziel: [-0.3, -0.02, 0.2] }], arme: [{ ziel: [0.26, -0.13, 1.42] }, { ziel: [-0.2, -0.12, 1.4] }], kleid: "farbe2", hose: "dunkel", schuhe: "haut", kopf: "haar", guertel: "dunkel" }));
+  };
+  /** Gebogene Segelfläche (Kite, Wing): Mitte, d = Richtung vom Surfer weg, c = zur Vorderkante; Bogenradius R, halber Bogen in Grad,
+   *  Tiefe. Aufgeblasene Vorderkante und Querstreben. → P(u −1…1 quer, q −0,5…0,5 längs) */
+  const segelbogen = (t, mitte, d, c, R, grad, tiefe) => {
+    d = norm(d); const s = norm(kreuz(d, c)); c = norm(kreuz(s, d)); const n = 10, add = (...V) => [0, 1, 2].map((i) => V.reduce((a, [v, k]) => a + v[i] * k, 0));
+    const P = (u, q, o = 0) => { const a = u * grad * PI / 180, T = tiefe * (1 - 0.6 * Math.abs(u) ** 2.4), bauch = 0.09 * tiefe * (1 - u * u) * (1 - (2 * q - 0.3) ** 2 / 1.7);
+      return add([mitte, 1], [s, R * Math.sin(a)], [d, R * Math.cos(a) - R + bauch + o], [c, q * T - 0.22 * (tiefe - T)]); };
+    const innen = add([mitte, 1], [d, -6]), aussen = add([mitte, 1], [d, 6]), Q = [0.5, 0.18, -0.16, -0.5];
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const u0 = i / n * 2 - 1, u1 = (i + 1) / n * 2 - 1, rl = i < 2 || i >= n - 2 ? "farbe2" : j === 1 ? "weiss" : "farbe";
+      for (const [m, o] of [[innen, 0.02], [aussen, 0]]) t.viereck(P(u0, Q[j], o), P(u1, Q[j], o), P(u1, Q[j + 1], o), P(u0, Q[j + 1], o), rl, m); }
+    t.schlauch(Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return [P(u, 0.5), 0.022 + 0.035 * (1 - u * u)]; }), "dunkel", 8);
+    return P;
+  };
+  /** Surfer quer auf dem Brett, Blick nach links (−x); Ziele der Hände in Weltkoordinaten */
+  const quersurfer = (t, y0, o) => gruppe(t, { dreh: 90, y: y0 }, (k) => { const nach = (v) => [v[1] - y0, -v[0], v[2]];
+    return k.mensch({ hose: "dunkel", schuhe: "haut", ...o, beine: o.fuesse.map((v) => ({ ziel: nach(v) })), arme: o.haende.map((v) => ({ ziel: nach(v) })) }); });
+  const brettform = (l, b, y) => Array.from({ length: 20 }, (_, i) => { const a = i / 20 * 2 * PI, c = Math.cos(a), n = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** 0.6 * b, y + Math.sign(n) * Math.abs(n) ** 0.8 * l]; });
+  M.sup_kite = (t, p, r = 0) => {   // Kitesurfen: kurzes Brett, Surfer hängt in den Leinen, Kite schräg voraus
+    const w = Math.sin(2 * PI * p) * (1 - r), y0 = -0.35, bar = [0.02, y0 + 0.04, 1.36 + 0.02 * w];
+    gruppe(t, { roll: -9, y: y0 }, (k) => { k.platte(brettform(0.74, 0.22, 0), 0.06, 0.12, "farbe"); for (const y of [0.24, -0.24]) k.kasten(-0.1, 0.1, y - 0.07, y + 0.07, 0.12, 0.17, "dunkel"); });
+    const K = [-2.0, 1.25 + 0.16 * w, 3.15 + 0.09 * w], d = norm(sub(K, bar)), P = segelbogen(t, K, d, [0.25, 0.75, 0.6], 1.3, 66, 0.95);
+    for (const s of [1, -1]) { t.rohr([bar[0], bar[1] + s * 0.24, bar[2]], P(s * 0.98, -0.2), 0.009, "weiss", 4); t.rohr([bar[0], bar[1] + s * 0.03, bar[2]], P(s * 0.45, 0.5), 0.009, "weiss", 4); }
+    t.rohr([bar[0], bar[1] - 0.26, bar[2]], [bar[0], bar[1] + 0.26, bar[2]], 0.02, "dunkel", 8);
+    quersurfer(t, y0, { y: -0.4, sitz: 0.86 - 0.03 * w, neig: -24, kopfdreh: -55, fuesse: [[0.04, y0 + 0.24, 0.22], [0.04, y0 - 0.24, 0.22]], haende: [[bar[0] + 0.03, bar[1] + 0.17, bar[2]], [bar[0] + 0.03, bar[1] - 0.17, bar[2]]], kleid: "farbe2", kopf: "haar", guertel: "dunkel" });
+    for (let i = 0; i < 4; i++) { const u = ((i / 4 + p) % 1); t.kugel([0.2 + 0.25 * u, y0 - 0.6 - 0.65 * u, 0.08 + 0.32 * u * (1 - u) * 2], [0.1 - 0.05 * u, 0.13 - 0.05 * u, 0.08 - 0.04 * u], "weiss", 4, 8); }   // Gischt
+  };
+  M.sup_wing = (t, p, r = 0) => {   // Wingsurfen: Brett auf dem Foil über dem Wasser, Flügel frei in den Händen
+    const w = Math.sin(2 * PI * p) * (1 - r), y0 = -0.1, h = 0.5 + 0.03 * w;
+    t.platte(brettform(0.82, 0.32, 0), h, h + 0.12, "farbe"); t.platte(brettform(0.5, 0.24, -0.1), h + 0.12, h + 0.13, "dunkel");
+    t.quader([[-0.012, -0.42, 0.06], [0.012, -0.42, 0.06], [0.012, -0.3, 0.06], [-0.012, -0.3, 0.06], [-0.012, -0.42, h], [0.012, -0.42, h], [0.012, -0.3, h], [-0.012, -0.3, h]], "dunkel");
+    t.rohr([0, -0.75, 0.05], [0, -0.1, 0.05], 0.022, "dunkel", 6); for (const s of [1, -1]) { t.fluegel(0, -0.08, -0.26, 0.05, 0.025, s * 0.42, -0.2, -0.3, 0.03, 0.01, "farbe2"); t.fluegel(0, -0.68, -0.78, 0.05, 0.02, s * 0.2, -0.73, -0.79, 0.05, 0.01, "farbe2"); }
+    const F = [-0.42, 0.12, 2.0 + 0.04 * w], d = norm([-0.75, 0, 0.62 + 0.05 * w]), c = [0, 1, 0.12], P = segelbogen(t, F, d, c, 1.75, 44, 1.15);
+    t.rohr(P(0, 0.5, -0.03), P(0, -0.42, -0.04), 0.04, "dunkel", 8, 0.025);                                                       // Mittelstrebe mit Griffen
+    const griff = [0.24, -0.1].map((q) => P(0, q, -0.2)); for (const [i, q] of [0.24, -0.1].entries()) { t.rohr(P(0, q + 0.07, -0.05), griff[i], 0.013, "dunkel", 5); t.rohr(P(0, q - 0.07, -0.05), griff[i], 0.013, "dunkel", 5); }
+    quersurfer(t, y0, { y: -0.12, sitz: h + 0.9 - 0.02 * w, neig: -8, kopfdreh: -60, fuesse: [[0, y0 + 0.27, h + 0.2], [0, y0 - 0.25, h + 0.2]], haende: griff, kleid: "farbe2", kopf: "helm", helm: "weiss", guertel: "dunkel" });
+  };
+  M.boot_jetski = (t, p, r = 0) => {   // Jetski ~ 3,1 m
+    t.rumpf([[1.6, 0.05, 0.05, 0.5], [1.3, 0.28, 0.18, 0.4], [0.6, 0.5, 0.26, 0.32], [-0.6, 0.56, 0.26, 0.3], [-1.4, 0.52, 0.24, 0.3]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 16, (q) => Math.sin(q) > 0.15 ? "farbe" : "weiss", "y", "dunkel");
+    t.schlauch([[[0, 1.35, 0.56], 0.12, 0.05], [[0, 1.0, 0.68], 0.26, 0.15], [[0, 0.55, 0.82], 0.24, 0.2], [[0, 0.25, 0.8], 0.14, 0.16]], "farbe", 14); t.schlauch([[[0, 1.28, 0.62], 0.05, 0.03], [[0, 0.95, 0.83], 0.1, 0.04], [[0, 0.62, 1.0], 0.1, 0.04]], "farbe2", 10);
+    t.schlauch([[[0, 0.28, 0.72], 0.14, 0.12], [[0, -0.2, 0.74], 0.19, 0.16], [[0, -0.55, 0.8], 0.18, 0.18], [[0, -0.95, 0.74], 0.16, 0.14], [[0, -1.15, 0.62], 0.1, 0.08]], "dunkel", 14); for (const s of [1, -1]) { t.kasten(s * 0.3, s * 0.5, -1.2, 0.35, 0.44, 0.47, "dunkel"); t.kasten(s * 0.44, s * 0.545, -1.2, 0.4, 0.44, 0.58, "farbe"); t.rohr([0, 0.5, 1.0], [s * 0.36, 0.38, 1.06], 0.018, "dunkel", 8); t.kugel([s * 0.3, 0.72, 0.98], [0.06, 0.03, 0.04], "glas", 4, 8); }
+    t.quader([[-0.14, 0.72, 0.98], [0.14, 0.72, 0.98], [0.14, 0.7, 0.98], [-0.14, 0.7, 0.98], [-0.1, 0.58, 1.18], [0.1, 0.58, 1.18], [0.1, 0.56, 1.18], [-0.1, 0.56, 1.18]], "glas");
+    t.mensch({ y: -0.32, sitz: 1.02, neig: 16, beine: [1, -1].map((s) => ({ ziel: [s * 0.36, -0.02, 0.52] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.32, 0.36, 1.08] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss", aermel: false });
+  };
+  M.boot_haus = (t) => {   // Hausboot ~ 11 m: Kajüte mit Fensterband, Dachterrasse, Reling
+    t.rumpf([[5.4, 0.9, 0.35, 0.5], [4.9, 1.6, 0.55, 0.4], [3, 1.85, 0.6, 0.35], [-4.6, 1.85, 0.6, 0.35], [-5.3, 1.7, 0.5, 0.42]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 16, (q) => Math.sin(q) > 0.25 ? "weiss" : "farbe", "y", "farbe");
+    t.platte([[-1.75, -5.1], [1.75, -5.1], [1.78, 3.4], [1.3, 4.9], [-1.3, 4.9], [-1.78, 3.4]], 0.86, 0.98, "holz"); t.kasten(-1.45, 1.45, -3.9, 2.7, 0.98, 1.55, "weiss"); t.kasten(-1.44, 1.44, -3.88, 2.68, 1.55, 2.4, "glas"); for (const y of [-3.9, -2.4, -0.9, 0.6, 2.05]) t.kasten(-1.46, 1.46, y, y + 0.28, 1.55, 2.4, "weiss"); t.kasten(-1.65, 1.65, -4.3, 3.2, 2.4, 2.55, "farbe");
+    t.quader([[-1.4, 2.7, 0.98], [1.4, 2.7, 0.98], [1.4, 3.1, 0.98], [-1.4, 3.1, 0.98], [-1.4, 2.7, 2.4], [1.4, 2.7, 2.4], [1.4, 2.78, 2.4], [-1.4, 2.78, 2.4]], "glas");
+    for (const s of [1, -1]) { for (let y = -4.2; y <= 2.4; y += 1.1) t.rohr([s * 1.55, y, 2.55], [s * 1.55, y, 3.3], 0.025, "grau", 5); t.rohr([s * 1.55, -4.2, 3.3], [s * 1.55, 2.4, 3.3], 0.03, "grau", 6); t.rohr([s * 1.55, -4.2, 2.95], [s * 1.55, 2.4, 2.95], 0.018, "grau", 5); for (const y of [-3, -0.5, 2]) t.schlauch([[[s * 1.93, y, 0.85], 0.06], [[s * 1.95, y, 0.7], 0.12], [[s * 1.95, y, 0.35], 0.12], [[s * 1.93, y, 0.2], 0.06]], "dunkel", 8);
+      t.rohr([s * 1.6, 3.5, 0.98], [s * 1.6, 3.5, 1.75], 0.025, "grau", 5); t.rohr([s * 1.15, 4.75, 0.98], [s * 1.15, 4.75, 1.75], 0.025, "grau", 5); t.rohr([s * 1.6, 3.5, 1.75], [s * 1.15, 4.75, 1.75], 0.025, "grau", 5); }
+    for (const y of [-4.2, 2.4]) t.rohr([-1.55, y, 3.3], [1.55, y, 3.3], 0.03, "grau", 6); t.rohr([-1.15, 4.75, 1.75], [1.15, 4.75, 1.75], 0.025, "grau", 5);
+    t.rohr([0.5, -2.2, 2.55], [0.5, -2.2, 4.7], 0.035, "grau", 6); for (let i = 0; i < 8; i++) { const [a, b] = spiegelY(i / 8 * 2 * PI), [c, d] = spiegelY((i + 1) / 8 * 2 * PI); t.dreieck([0.5, -2.2, 4.75], [0.5 + a * 1.25, -2.2 + b * 1.25, 4.35], [0.5 + c * 1.25, -2.2 + d * 1.25, 4.35], i % 2 ? "weiss" : "farbe2", [0.5, -2.2, 3.5]); t.dreieck([0.5, -2.2, 4.7], [0.5 + a * 1.25, -2.2 + b * 1.25, 4.34], [0.5 + c * 1.25, -2.2 + d * 1.25, 4.34], i % 2 ? "weiss" : "farbe2", [0.5, -2.2, 6]); }   // Sonnenschirm
+    for (const x of [-0.6, -1.15]) { t.kasten(x - 0.22, x + 0.22, -3.2, -1.8, 2.7, 2.78, "farbe2"); t.quader([[x - 0.22, -3.25, 2.75], [x + 0.22, -3.25, 2.75], [x + 0.22, -3.17, 2.75], [x - 0.22, -3.17, 2.75], [x - 0.22, -3.6, 3.15], [x + 0.22, -3.6, 3.15], [x + 0.22, -3.52, 3.17], [x - 0.22, -3.52, 3.17]], "farbe2"); }
+    t.kasten(0.2, 1.2, 0.8, 2.0, 2.55, 3.15, "weiss"); t.rohr([0.7, 0.75, 3.3], [0.7, 0.8, 3.3], 0.28, "holz", 14); t.kasten(0.2, 1.2, 1.94, 1.98, 3.15, 3.55, "glas");
+  };
+  M.segelboot_kat = (t, p, r = 0) => {   // Katamaran ~ 11 m
+    for (const s of [1, -1]) gruppe(t, { x: s * 2.4 }, (k) => k.rumpf([[5.6, 0.03, 0.5, 0.75], [4.8, 0.3, 0.7, 0.6], [2, 0.6, 0.78, 0.52], [-3, 0.62, 0.75, 0.55], [-5.0, 0.5, 0.5, 0.45], [-5.5, 0.42, 0.25, 0.3]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 14, (q) => Math.sin(q) > -0.25 ? "weiss" : "farbe", "y", "weiss"));
+    t.platte([[-2.5, -4.2], [2.5, -4.2], [2.5, 1.8], [-2.5, 1.8]], 0.95, 1.2, "weiss"); t.schlauch([[[0, 2.3, 1.25], 1.4, 0.1], [[0, 1.6, 1.55], 1.9, 0.5], [[0, -0.8, 1.7], 2.0, 0.72], [[0, -2.0, 1.7], 1.9, 0.7]], "weiss", 18); t.schlauch([[[0, 1.95, 1.62], 1.5, 0.12], [[0, 1.5, 1.78], 1.8, 0.24], [[0, -0.8, 1.86], 2.04, 0.3], [[0, -1.7, 1.86], 1.95, 0.28]], "glas", 18); t.kasten(-1.8, 1.8, -4.0, -0.9, 2.55, 2.65, "farbe"); for (const s of [1, -1]) t.rohr([s * 1.7, -3.9, 1.2], [s * 1.7, -3.9, 2.55], 0.04, "grau", 6);
+    t.kasten(-2.4, 2.4, 4.3, 4.42, 0.95, 1.05, "grau"); for (let i = -4; i <= 4; i++) t.rohr([i * 0.5, 1.8, 1.02], [i * 0.5, 4.3, 1.02], 0.018, "dunkel", 4); for (let y = 2.2; y < 4.3; y += 0.4) t.rohr([-2.1, y, 1.02], [2.1, y, 1.02], 0.018, "dunkel", 4);
+    t.rohr([0, 1.0, 2.2], [0, 0.8, 15.5], 0.09, "grau", 8, 0.05); t.rohr([0, 0.9, 3.4], [0.35, -4.0, 3.3], 0.07, "grau", 8); t.rohr([0, 4.36, 1.05], [0, 0.85, 14.2], 0.012, "grau", 4); for (const s of [1, -1]) t.rohr([s * 2.4, -0.6, 1.2], [0, 0.85, 13.5], 0.012, "grau", 4);
+    const segel = (V, H, b, rl) => { const n = 7, c = (i) => { const u = i / n; return [V(u), H(u)]; }; for (let i = 0; i < n; i++) { const [a, b0] = c(i), [d, e] = c(i + 1), mm = (x, y, u) => { const q = lin(x, y, 0.45); return [q[0] + b * Math.sin(PI * Math.min(1, u * 0.85 + 0.12)), q[1], q[2]]; }, m0 = mm(a, b0, i / n), m1 = mm(d, e, (i + 1) / n);
+      for (const [sg, o] of [[-20, 0], [20, 0.02]]) { const q = (v) => [v[0] + o, v[1], v[2]], mt = [sg * -1, 0, 6]; t.viereck(q(a), q(d), q(m1), q(m0), rl(i), mt); t.viereck(q(m0), q(m1), q(e), q(b0), rl(i), mt); } } };
+    segel((u) => [0.02, 0.88 - 0.1 * u, 3.6 + 11.6 * u], (u) => [0.33 * (1 - u), -3.9 + 4.0 * Math.pow(u, 1.6) + 0.2 * u, 3.6 + 11.4 * u], 0.55, (i) => i === 5 ? "farbe2" : "segel"); segel((u) => [0.02, 4.2 - 3.25 * u, 1.5 + 12.2 * u], (u) => [0.7 * (1 - u), 0.6 + 0.36 * u, 2.4 + 11.3 * u], 0.45, (i) => i === 0 ? "farbe" : "segel");
+  };
+  M.faehre_kreuzfahrt = (t) => {   // Kreuzfahrtschiff ~ 290 m (Maße in 10 m)
+    t.rumpf([[14.5, 0.05, 0.9, 1.1], [13, 0.8, 1.15, 0.85], [10, 1.65, 1.2, 0.8], [-12, 1.8, 1.2, 0.8], [-14.2, 1.5, 0.9, 1.05]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 18, (q) => Math.sin(q) > -0.15 ? "weiss" : "farbe", "y", "weiss");
+    const D = [[-13.6, 10.2, 1.72], [-13.4, 9.6, 1.72], [-13.1, 9.1, 1.7], [-12.8, 8.6, 1.68], [-12.4, 8.1, 1.66], [-11.9, 7.5, 1.6]];
+    D.forEach(([h, v, b], i) => { const z = 1.85 + i * 0.36, bug = [[-b, h], [b, h], [b, v - 1.2], [b * 0.6, v], [-b * 0.6, v], [-b, v - 1.2]]; t.platte(bug, z, z + 0.13, "weiss"); t.platte(bug.map(([x, y]) => [x * 0.96, y > 0 ? y - 0.1 : y + 0.1]), z + 0.13, z + 0.36, "glas"); for (let y = h + 0.5; y < v - 1.4; y += 0.75) for (const s of [1, -1]) t.kasten(s * b * 0.955, s * b * 0.985, y, y + 0.1, z + 0.12, z + 0.37, "weiss"); });
+    t.platte([[-1.6, -11.8], [1.6, -11.8], [1.6, 6.2], [0.9, 7.3], [-0.9, 7.3], [-1.6, 6.2]], 4.01, 4.13, "weiss"); t.platte([[-0.8, 0.5], [0.8, 0.5], [0.8, 3.2], [-0.8, 3.2]], 4.13, 4.17, "farbe"); t.kasten(-1.75, 1.75, 6.0, 6.9, 3.35, 3.7, "glas"); t.kasten(-1.2, 1.2, -3.6, -0.6, 4.13, 4.6, "weiss");
+    t.quader([[-0.6, -8.8, 4.13], [0.6, -8.8, 4.13], [0.6, -6.4, 4.13], [-0.6, -6.4, 4.13], [-0.45, -9.4, 5.9], [0.45, -9.4, 5.9], [0.45, -7.6, 5.9], [-0.45, -7.6, 5.9]], "farbe"); t.quader([[-0.51, -9.12, 5.0], [0.51, -9.12, 5.0], [0.51, -7.05, 5.0], [-0.51, -7.05, 5.0], [-0.47, -9.28, 5.5], [0.47, -9.28, 5.5], [0.47, -7.32, 5.5], [-0.47, -7.32, 5.5]].map(([x, y, z]) => [x * 1.06, y + (y < -8.5 ? -0.03 : 0.03), z]), "farbe2");
+    t.schlauch([[[0.9, -4.6, 4.2], 0.12], [[1.2, -5.4, 5.0], 0.12], [[0.2, -5.9, 5.3], 0.12], [[-1.0, -5.3, 4.9], 0.12], [[-0.9, -4.3, 4.3], 0.12]], "farbe2", 8); for (const s of [1, -1]) for (let y = -9; y < 6; y += 1.9) t.schlauch([[[s * 1.86, y, 1.95], 0.1], [[s * 1.88, y + 0.2, 1.95], 0.17], [[s * 1.88, y + 0.9, 1.95], 0.17], [[s * 1.86, y + 1.1, 1.95], 0.1]], "flamme", 8); t.rohr([0, 5, 4.13], [0, 4.8, 5.6], 0.06, "weiss", 6);
+  };
+  M.faehre_fracht = (t) => {   // Containerschiff ~ 200 m (Maße in 10 m)
+    t.rumpf([[10.5, 0.05, 0.9, 1.0], [9.2, 0.75, 1.1, 0.75], [7, 1.4, 1.15, 0.65], [-8.5, 1.5, 1.15, 0.65], [-10, 1.3, 0.9, 0.85]].map(([a, rx, rz, cz]) => ({ a, rx, rz, cz })), 18, (q) => Math.sin(q) > -0.2 ? "farbe" : "rot", "y", "farbe");
+    const F = ["farbe2", "farbe", "weiss", "rot", "jute", "farbe2", "grau", "flamme", "weiss"]; let k = 0;
+    for (let y = -4.6; y < 7.4; y += 1.32) { const lagen = y > 6 ? 2 : 3 + (Math.round(y * 3) & 1), br = y > 6 ? 2 : 4; for (let l = 0; l < lagen; l++) for (let i = 0; i < br; i++) { const x = (i - br / 2) * 0.64 + 0.02; t.kasten(x, x + 0.6, y, y + 1.2, 1.72 + l * 0.6, 2.28 + l * 0.6, F[(k = (k * 5 + 3) % 97) % F.length]); } }
+    t.kasten(-1.35, 1.35, -7.4, -5.6, 1.7, 4.4, "weiss"); for (const z of [2.3, 2.9, 3.5]) t.kasten(-1.2, 1.2, -7.42, -5.58, z, z + 0.22, "glas"); t.kasten(-1.5, 1.5, -7.2, -5.5, 4.4, 4.5, "weiss"); t.kasten(-1.3, 1.3, -7.1, -5.6, 4.5, 4.95, "glas"); t.kasten(-1.4, 1.4, -7.2, -5.5, 4.95, 5.05, "weiss"); t.kasten(-0.55, 0.55, -8.9, -7.8, 1.7, 4.6, "farbe"); t.kasten(-0.57, 0.57, -8.92, -7.78, 3.7, 4.2, "farbe2"); t.rohr([0, -6.3, 5.05], [0, -6.3, 6.1], 0.06, "weiss", 6); t.rohr([0, 9.0, 1.6], [0, 9.0, 2.9], 0.05, "weiss", 6);
+  };
+  // ── Luft ──
+  const propeller = (t, x, y, z, R, w, n = 2) => { t.schlauch([[[x, y + 0.16, z], 0.02], [[x, y + 0.08, z], 0.1], [[x, y - 0.06, z], 0.15]], "farbe2", 10); for (let i = 0; i < n; i++) { const a = w + i / n * 2 * PI, d = [Math.cos(a), 0, Math.sin(a)]; t.blatt([x + d[0] * R / 2, y, z + d[2] * R / 2], d, R, 0.13, 0.05, "dunkel", norm(kreuz(d, [0, 1, 0]))); } };
+  M.flugzeug_klein = (t, p) => {   // Sportflugzeug (Hochdecker) ~ 8,3 m
+    t.schlauch([[[0, 2.75, 1.35], 0.3, 0.3], [[0, 2.4, 1.36], 0.48, 0.42], [[0, 1.5, 1.42], 0.56, 0.5], [[0, 0.6, 1.5], 0.58, 0.62], [[0, -0.6, 1.5], 0.55, 0.6], [[0, -1.8, 1.55], 0.36, 0.4], [[0, -4.6, 1.75], 0.12, 0.16]], "weiss", 16);
+    t.schlauch([[[0, 1.62, 1.62], 0.42, 0.24], [[0, 1.02, 1.86], 0.56, 0.32], [[0, -0.5, 1.88], 0.55, 0.3], [[0, -1.3, 1.78], 0.4, 0.22]], "glas", 16); for (const s of [1, -1]) { t.fluegel(s * 0.4, 1.15, -0.45, 2.2, 0.24, s * 3.4, 1.12, -0.42, 2.3, 0.2, "weiss"); t.fluegel(s * 3.4, 1.12, -0.42, 2.3, 0.2, s * 5.4, 0.92, -0.2, 2.38, 0.12, "farbe"); t.rohr([s * 0.5, 0.45, 1.08], [s * 2.6, 0.4, 2.2], 0.045, "weiss", 6); t.fluegel(0, -3.95, -4.75, 1.78, 0.1, s * 1.65, -4.1, -4.75, 1.78, 0.07, "farbe");
+      t.rohr([s * 0.35, 0.1, 1.05], [s * 1.15, 0.05, 0.3], 0.05, "weiss", 6); t.rad(s * 1.2, 0.05, 0.24, 0.24, 0.16); t.schlauch([[[s * 0.45, 2.2, 1.3], 0.05, 0.05], [[s * 0.57, 1.2, 1.32], 0.05, 0.07], [[s * 0.57, -0.4, 1.4], 0.05, 0.07], [[s * 0.35, -2.0, 1.55], 0.05, 0.06]], "farbe", 8); t.kugel([s * 5.42, 0.4, 2.38], [0.05, 0.12, 0.05], s > 0 ? "licht" : "rot", 3, 6); }
+    t.kasten(-0.45, 0.45, -0.4, 1.12, 2.13, 2.32, "weiss"); t.flosse(1.8, -3.5, -4.75, 0.14, 3.15, -4.35, -4.95, 0.08, "farbe"); t.rohr([0, 2.2, 1.0], [0, 2.25, 0.25], 0.045, "grau", 6); t.rad(0, 2.25, 0.2, 0.2, 0.14); t.kasten(-0.2, 0.2, 2.72, 2.765, 1.12, 1.28, "dunkel"); propeller(t, 0, 2.86, 1.36, 0.95, p * 2 * PI);
+  };
+  M.flugzeug_doppel = (t, p) => {   // Doppeldecker ~ 7 m, offenes Cockpit, Sternmotor
+    t.schlauch([[[0, 2.2, 1.3], 0.5, 0.5], [[0, 1.9, 1.3], 0.52, 0.52], [[0, 1.2, 1.32], 0.5, 0.52], [[0, 0, 1.34], 0.45, 0.5], [[0, -1.6, 1.4], 0.3, 0.34], [[0, -3.7, 1.55], 0.08, 0.14]], "farbe", 16); t.rohr([0, 2.2, 1.3], [0, 2.26, 1.3], 0.42, "dunkel", 16); for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * PI; t.rohr([Math.cos(a) * 0.12, 2.28, 1.3 + Math.sin(a) * 0.12], [Math.cos(a) * 0.4, 2.28, 1.3 + Math.sin(a) * 0.4], 0.06, "grau", 6); }
+    for (const s of [1, -1]) { t.fluegel(0, 1.55, 0.35, 2.75, 0.14, s * 4.2, 1.35, 0.2, 2.8, 0.1, "farbe2"); t.fluegel(s * 0.3, 1.05, -0.1, 1.0, 0.14, s * 3.9, 0.9, -0.2, 1.12, 0.1, "farbe2"); for (const y of [1.2, 0.4]) { t.rohr([s * 3.0, y - 0.45, 1.12], [s * 3.1, y, 2.73], 0.035, "holz", 6); t.rohr([s * 0.35, y, 1.75], [s * 0.6, y, 2.7], 0.03, "holz", 6); } t.rohr([s * 0.6, 0.9, 2.68], [s * 3.0, 0.4, 1.15], 0.009, "grau", 3); t.rohr([s * 3.1, 0.9, 2.72], [s * 0.45, 0.4, 1.08], 0.009, "grau", 3);
+      t.fluegel(0, -2.95, -3.75, 1.56, 0.08, s * 1.35, -3.15, -3.75, 1.56, 0.06, "farbe2"); t.rohr([s * 0.3, 1.2, 0.9], [s * 0.75, 1.3, 0.32], 0.04, "farbe", 6); t.rad(s * 0.8, 1.3, 0.3, 0.3, 0.13); }
+    t.flosse(1.55, -2.9, -3.75, 0.1, 2.5, -3.35, -3.95, 0.07, "farbe2"); t.rohr([-0.8, 1.3, 0.3], [0.8, 1.3, 0.3], 0.03, "dunkel", 6); t.kugel([0, -0.55, 1.8], [0.28, 0.4, 0.08], "dunkel", 4, 12); t.quader([[-0.2, -0.12, 1.82], [0.2, -0.12, 1.82], [0.2, -0.15, 1.82], [-0.2, -0.15, 1.82], [-0.15, -0.28, 2.05], [0.15, -0.28, 2.05], [0.15, -0.31, 2.05], [-0.15, -0.31, 2.05]], "glas");
+    const m = t.mensch({ y: -0.6, sitz: 1.2, neig: 2, beine: [1, -1].map((s) => ({ ziel: [s * 0.1, -0.05, 1.25] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.1, -0.25, 1.5] })), kleid: "holz", kopf: "helm", helm: "holz" }); brille(t, m); t.schlauch([[[0, m.kopf[1] - 0.05, m.kopf[2] - 0.13], 0.07], [[0.08, m.kopf[1] - 0.4, m.kopf[2] - 0.08], 0.06, 0.03], [[-0.03, m.kopf[1] - 0.85, m.kopf[2] - 0.14], 0.05, 0.02]], "weiss", 8); propeller(t, 0, 2.42, 1.3, 1.05, p * 2 * PI);
+  };
+  M.flugzeug_segel = (t) => {   // Segelflugzeug: 15 m Spannweite, T-Leitwerk
+    t.schlauch([[[0, 2.3, 0.9], 0.05, 0.05], [[0, 1.9, 0.92], 0.22, 0.24], [[0, 1.0, 0.98], 0.33, 0.4], [[0, 0, 1.0], 0.3, 0.38], [[0, -1.0, 1.02], 0.16, 0.2], [[0, -4.2, 1.1], 0.08, 0.1]], "weiss", 16); t.schlauch([[[0, 1.85, 1.0], 0.12, 0.12], [[0, 1.3, 1.16], 0.26, 0.24], [[0, 0.5, 1.22], 0.28, 0.26], [[0, 0.1, 1.2], 0.18, 0.17]], "glas", 14);
+    for (const s of [1, -1]) { t.fluegel(0, 0.25, -0.6, 1.3, 0.13, s * 4.6, 0.12, -0.5, 1.42, 0.09, "weiss"); t.fluegel(s * 4.6, 0.12, -0.5, 1.42, 0.09, s * 7.2, -0.1, -0.42, 1.6, 0.05, "farbe"); t.quader([[s * 7.2, -0.1, 1.58], [s * 7.2, -0.42, 1.58], [s * 7.23, -0.42, 1.62], [s * 7.23, -0.1, 1.62], [s * 7.3, -0.3, 1.95], [s * 7.3, -0.48, 1.95], [s * 7.33, -0.48, 1.95], [s * 7.33, -0.3, 1.95]], "farbe2"); t.fluegel(0, -4.0, -4.5, 2.25, 0.07, s * 1.35, -4.12, -4.45, 2.28, 0.05, "farbe"); }
+    t.flosse(1.1, -3.7, -4.45, 0.1, 2.25, -4.0, -4.55, 0.07, "weiss"); t.rohr([-0.05, 0.25, 0.62], [0.05, 0.25, 0.62], 0.16, "reifen", 12);
+  };
+  M.gleitschirm_drachen = (t, p, r = 0) => {   // Hängegleiter ~ 10 m Spannweite, Pilot liegt
+    const N = [0, 1.55, 2.5], K = [0, -1.55, 2.42], sw = Math.sin(2 * PI * p) * 0.05 * (1 - r);
+    for (const s of [1, -1]) { const S = [s * 4.9, -0.75, 2.62], n = 8; let v0 = N, h0 = K;
+      for (let i = 1; i <= n; i++) { const u = i / n, v1 = lin(N, S, u), h1 = [s * 4.9 * u, lin(K, S, u)[1] - 0.05 - 0.25 * Math.sin(PI * u), lin(K, S, u)[2] + (i % 2 ? 0.05 : 0)], m0 = lin(v0, h0, 0.4), m1 = lin(v1, h1, 0.4); m0[2] += 0.17 * (1 - (i - 1) / n); m1[2] += 0.17 * (1 - u);
+        for (const [mz, d] of [[-9, 0], [14, -0.025]]) { const q = (a) => [a[0], a[1], a[2] + d]; const rl = i > 6 ? "farbe2" : "farbe"; t.viereck(q(v0), q(v1), q(m1), q(m0), rl, [0, 0, mz]); t.viereck(q(m0), q(m1), q(h1), q(h0), i > 6 ? "farbe2" : i < 3 ? "weiss" : "farbe", [0, 0, mz]); } v0 = v1; h0 = h1; }
+      t.rohr(N, S, 0.035, "dunkel", 6); t.rohr([0, 0.15, 2.4], [s * 0.72, 0.42, 0.95], 0.022, "grau", 6); t.rohr([s * 0.72, 0.42, 0.95], [s * 2.6, 0.15, 2.5], 0.008, "grau", 3); t.rohr([s * 0.72, 0.42, 0.95], [0, 1.45, 2.45], 0.008, "grau", 3); t.rohr([s * 0.72, 0.42, 0.95], [0, -1.5, 2.4], 0.008, "grau", 3); }
+    t.rohr(N, K, 0.032, "grau", 6); t.rohr([-2.6, 0.15, 2.48], [2.6, 0.15, 2.48], 0.026, "grau", 6); t.rohr([-0.72, 0.42, 0.95], [0.72, 0.42, 0.95], 0.022, "dunkel", 8);
+    const m = gruppe(t, { x: sw }, (k) => k.mensch({ y: -0.72, sitz: 1.2, neig: 80, beine: [1, -1].map((s) => ({ ziel: [s * 0.07, -1.6, 1.22] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.27, 0.4, 0.97] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss" })); t.schlauch([[[sw, -0.45, 1.2], 0.2, 0.14], [[sw, -1.0, 1.21], 0.19, 0.15], [[sw, -1.65, 1.23], 0.12, 0.12], [[sw, -1.78, 1.24], 0.06, 0.07]], "dunkel", 12); t.rohr([sw, -0.45, 1.3], [0, 0.1, 2.42], 0.014, "dunkel", 4); t.rohr([sw, -0.95, 1.32], [0, 0.05, 2.42], 0.01, "dunkel", 4);
+  };
+  // ── Schiene ──
+  M.zug_dampf = (t, p) => {   // Dampflok mit Tender ~ 15 m, Treibstange läuft um, Dampf
+    const w = -p * 2 * PI; for (const s of [1, -1]) { const zap = [];
+      for (const [y, R] of [[5.6, 0.42], [2.9, 0.75], [1.2, 0.75], [-0.5, 0.75], [-4.4, 0.45], [-5.6, 0.45], [-7.0, 0.45]]) { const g0 = R > 0.7; t.rohr([s * 0.68, y, R], [s * 0.8, y, R], R, "dunkel", 20); t.rohr([s * 0.8, y, R], [s * 0.815, y, R], R * 0.86, "rot", 20); for (let k = 0; k < 6; k++) { const a = w * 0.75 / R + k / 6 * 2 * PI; t.rohr([s * 0.825, y, R], [s * 0.825, y + Math.cos(g0 ? w + k / 6 * 2 * PI : a) * R * 0.8, R + Math.sin(g0 ? w + k / 6 * 2 * PI : a) * R * 0.8], 0.04, "dunkel", 4); } if (g0) { const z = [s * 0.93, y + Math.cos(w + (s > 0 ? 0 : PI / 2)) * 0.34, R + Math.sin(w + (s > 0 ? 0 : PI / 2)) * 0.34]; t.rohr([s * 0.82, z[1], z[2]], [s * 0.96, z[1], z[2]], 0.07, "grau", 8); zap.push(z); } }
+      t.rohr(zap[0], zap[2], 0.055, "grau", 6); t.rohr([s * 1.0, zap[1][1], zap[1][2]], [s * 1.0, 4.4, 0.8], 0.055, "grau", 6); t.rohr([s * 1.0, 4.4, 0.8], [s * 1.0, 5.2, 0.8], 0.035, "grau", 6); t.rohr([s * 1.0, 5.0, 0.82], [s * 1.0, 6.0, 0.82], 0.3, "dunkel", 14); t.kasten(s * 0.62, s * 1.15, -1.6, 4.9, 1.6, 1.68, "rot"); for (const y of [6.72, -8.05]) t.rohr([s * 0.75, y - 0.2, 0.95], [s * 0.75, y + 0.2, 0.95], 0.16, "dunkel", 10); t.kugel([s * 0.75, 6.55, 1.35], [0.13, 0.1, 0.13], "licht", 5, 10); }
+    t.kasten(-0.62, 0.62, -2.9, 6.3, 0.95, 1.25, "rot"); t.kasten(-1.2, 1.2, 6.3, 6.5, 0.75, 1.15, "rot"); t.rohr([0, -1.4, 2.35], [0, 6.0, 2.35], 0.78, "farbe", 20); t.rohr([0, 6.0, 2.35], [0, 6.12, 2.35], 0.7, "dunkel", 20); t.kugel([0, 6.12, 2.35], [0.6, 0.1, 0.6], "dunkel", 5, 16); for (const y of [0.1, 1.8, 3.5, 4.9]) t.rohr([0, y, 2.35], [0, y + 0.08, 2.35], 0.8, "gold", 20);
+    t.rohr([0, 5.4, 3.0], [0, 5.4, 3.95], 0.24, "dunkel", 12, 0.3); t.rohr([0, 5.4, 3.95], [0, 5.4, 4.02], 0.35, "dunkel", 12); for (const [y, r] of [[3.9, 0.36], [2.3, 0.4]]) { t.rohr([0, y, 3.0], [0, y, 3.35], r, "farbe", 14); t.kugel([0, y, 3.35], [r, r, 0.22], "gold", 5, 14); } t.kugel([0, 6.3, 3.3], [0.17, 0.12, 0.17], "licht", 5, 10);
+    t.kasten(-1.2, 1.2, -3.1, -1.4, 1.25, 2.6, "farbe"); for (const s of [1, -1]) { t.kasten(s * 1.1, s * 1.2, -1.6, -1.4, 2.6, 3.5, "farbe"); t.kasten(s * 1.1, s * 1.2, -3.1, -2.9, 2.6, 3.5, "farbe"); t.kasten(s * 0.35, s * 0.95, -1.43, -1.385, 2.75, 3.3, "glas"); } t.kasten(-1.2, 1.2, -1.42, -1.4, 2.6, 3.5, "farbe"); t.schlauch([[[0, -3.5, 3.45], 1.32, 0.3], [[0, -1.1, 3.45], 1.32, 0.3]], "dunkel", 16);
+    t.kasten(-0.62, 0.62, -8.0, -3.6, 0.85, 1.1, "rot"); t.kasten(-1.2, 1.2, -7.9, -3.7, 1.1, 2.7, "farbe"); t.kasten(-1.215, 1.215, -7.6, -4.0, 1.4, 1.5, "gold"); for (let i = 0; i < 9; i++) t.kugel([((i * 37) % 9 - 4) * 0.2, -7.2 + i * 0.38, 2.72 + ((i * 5) % 3) * 0.08], [0.42, 0.42, 0.28], "dunkel", 3, 6);
+    for (let i = 0; i < 5; i++) { const u = ((i + p) % 5) / 5; t.kugel([Math.sin(i * 2.1) * 0.25 * u, 5.3 - u * 5.2, 4.25 + u * 1.35], [0.24 + u * 0.55, 0.3 + u * 0.7, 0.22 + u * 0.42], "weiss", 5, 10); }
+  };
+  M.zug_tram = (t, p) => {   // Straßenbahn ~ 18 m, drei Glieder, Stromabnehmer
+    for (const [a, b, kopf] of [[3.1, 8.7, 1], [-2.7, 2.7, 0], [-8.7, -3.1, -1]]) { const v = kopf > 0 ? b - 1.1 : b, h = kopf < 0 ? a + 1.1 : a;
+      t.kasten(-1.15, 1.15, h, v, 0.3, 1.25, "farbe"); t.kasten(-1.13, 1.13, h, v, 1.25, 2.45, "glas"); t.kasten(-1.15, 1.15, h, v, 2.45, 3.05, "weiss"); t.kasten(-0.85, 0.85, h + 0.4, v - 0.4, 3.05, 3.3, "grau"); for (let y = h; y < v - 0.1; y += 1.15) t.kasten(-1.15, 1.15, y, y + 0.14, 1.25, 2.45, "weiss"); t.kasten(-1.165, 1.165, h, v, 1.06, 1.2, "farbe2"); for (const s of [1, -1]) t.kasten(s * 1.13, s * 1.175, (h + v) / 2 - 0.65, (h + v) / 2 + 0.65, 0.42, 2.45, "dunkel"); for (const s of [1, -1]) t.kasten(s * 1.13, s * 1.185, (h + v) / 2 - 0.02, (h + v) / 2 + 0.02, 0.42, 2.45, "grau");
+      if (kopf) { const y0 = kopf > 0 ? v : h, k = kopf; t.quader([[-1.15, y0, 0.3], [1.15, y0, 0.3], [0.9, y0 + k * 1.1, 0.35], [-0.9, y0 + k * 1.1, 0.35], [-1.15, y0, 1.25], [1.15, y0, 1.25], [0.88, y0 + k * 1.05, 1.2], [-0.88, y0 + k * 1.05, 1.2]], "farbe"); t.quader([[-1.13, y0, 1.25], [1.13, y0, 1.25], [0.86, y0 + k * 1.03, 1.2], [-0.86, y0 + k * 1.03, 1.2], [-1.1, y0, 2.55], [1.1, y0, 2.55], [0.8, y0 + k * 0.45, 2.55], [-0.8, y0 + k * 0.45, 2.55]], "glas"); t.quader([[-1.15, y0, 2.55], [1.15, y0, 2.55], [0.84, y0 + k * 0.5, 2.55], [-0.84, y0 + k * 0.5, 2.55], [-1.1, y0, 3.05], [1.1, y0, 3.05], [0.8, y0 + k * 0.25, 3.0], [-0.8, y0 + k * 0.25, 3.0]], "weiss"); for (const s of [1, -1]) t.kugel([s * 0.62, y0 + k * 1.08, 0.75], [0.16, 0.05, 0.1], k > 0 ? "licht" : "rot", 4, 10); t.kasten(-0.5, 0.5, y0 + k * 0.42, y0 + k * 0.5, 2.62, 2.85, "flamme"); }
+      for (const y of kopf ? [(a + b) / 2 - 0.55, (a + b) / 2 + 0.55].map((q) => q - kopf * 0.9) : [-0.6, 0.6]) for (const s of [1, -1]) t.rad(s * 0.82, y, 0.3, 0.3, 0.12, "grau", -p * 2 * PI); }
+    for (const y of [2.9, -2.9]) for (let i = 0; i < 3; i++) t.kasten(-1.05 + (i % 2) * 0.06, 1.05 - (i % 2) * 0.06, y - 0.22 + i * 0.15, y - 0.09 + i * 0.15, 0.4, 2.95, "dunkel");
+    for (const s of [1, -1]) { t.rohr([s * 0.45, -0.5, 3.3], [s * 0.4, 0.45, 3.85], 0.03, "rot", 6); t.rohr([s * 0.4, 0.45, 3.85], [s * 0.45, -0.35, 4.4], 0.025, "rot", 6); } t.rohr([-0.75, -0.35, 4.42], [0.75, -0.35, 4.42], 0.035, "dunkel", 6);
+  };
+  // ── Straße ──
+  M.bus_doppel = (t, p) => {   // Doppeldeckerbus ~ 11 m
+    for (const s of [1, -1]) for (const y of [3.3, -3.2]) { t.rad(s * 1.1, y, 0.5, 0.5, 0.3, "grau", -p * 2 * PI); radkasten(t, s, 1.25, y, 0.5, 0.35); }
+    t.kasten(-1.25, 1.25, -5.4, 5.2, 0.35, 1.2, "farbe"); t.kasten(-1.24, 1.24, -5.38, 5.18, 1.2, 2.1, "glas"); t.kasten(-1.25, 1.25, -5.4, 5.2, 2.1, 2.75, "farbe"); t.kasten(-1.24, 1.24, -5.38, 5.18, 2.75, 3.6, "glas"); t.kasten(-1.25, 1.25, -5.4, 5.2, 3.6, 3.95, "farbe"); t.schlauch([[[0, -5.35, 3.92], 1.18, 0.2], [[0, 5.15, 3.92], 1.18, 0.2]], "weiss", 14); t.kasten(-1.265, 1.265, -5.42, 5.22, 2.36, 2.46, "gold");
+    for (let y = -5.4; y < 5.2; y += 1.5) { t.kasten(-1.25, 1.25, y, y + 0.13, 1.2, 2.1, "farbe"); t.kasten(-1.25, 1.25, y, y + 0.13, 2.75, 3.6, "farbe"); }
+    for (const s of [1, -1]) for (const z of [1.2, 2.75]) t.kasten(s * 1.08, s * 1.255, 5.05, 5.21, z, z + 0.9, "farbe"); t.kasten(-1.1, 1.1, 5.19, 5.24, 1.2, 2.1, "glas"); t.kasten(-1.1, 1.1, 5.19, 5.24, 2.75, 3.6, "glas"); t.kasten(-0.75, 0.75, 5.2, 5.25, 2.2, 2.6, "dunkel"); t.kasten(-0.6, 0.6, 5.24, 5.262, 2.3, 2.5, "flamme"); t.kasten(-0.9, 0.9, 5.19, 5.24, 0.6, 0.95, "dunkel"); t.kasten(-1.27, 1.27, 5.1, 5.32, 0.35, 0.55, "dunkel"); t.kasten(-1.0, 1.0, -5.43, -5.39, 2.8, 3.5, "glas"); t.kasten(-0.9, 0.9, -5.43, -5.39, 0.6, 1.1, "dunkel");
+    for (const s of [1, -1]) { t.kugel([s * 1.03, 5.22, 0.78], [0.14, 0.06, 0.12], "licht", 5, 10); t.kasten(s * 1.0, s * 1.2, -5.44, -5.38, 1.0, 1.5, "rot"); t.rohr([s * 1.25, 5.0, 2.0], [s * 1.5, 5.35, 1.95], 0.03, "dunkel", 5); t.kasten(s * 1.44, s * 1.56, 5.3, 5.38, 1.6, 2.0, "dunkel"); } t.kasten(-1.285, -1.24, -5.1, -4.1, 0.4, 2.1, "dunkel"); t.kasten(-1.285, -1.24, 3.95, 4.95, 0.4, 2.1, "dunkel");
+  };
+  M.auto_lkw = (t, p) => {   // Sattelzug ~ 14 m
+    const dr = -p * 2 * PI; for (const s of [1, -1]) { for (const y of [5.4, 2.0, -4.0, -5.15, -6.3]) t.rad(s * 1.05, y, 0.5, 0.5, 0.32, "grau", dr); radkasten(t, s, 1.23, 5.4, 0.5, 0.5); t.kasten(s * 0.8, s * 1.22, 2.75, 4.5, 0.5, 1.05, "grau"); t.kasten(s * 1.18, s * 1.24, -3.1, 1.0, 0.55, 1.1, "grau"); }
+    t.kasten(-0.5, 0.5, -7.0, 6.2, 0.62, 0.95, "dunkel"); t.kasten(-1.27, 1.27, -7.2, 3.5, 1.15, 3.9, "weiss"); t.kasten(-1.285, 1.285, -7.0, 3.3, 1.75, 2.15, "farbe2"); t.kasten(-1.285, 1.285, -7.0, 3.3, 2.3, 3.2, "farbe"); t.kasten(-1.29, 1.29, -7.21, 3.51, 1.15, 1.25, "dunkel"); for (const x of [-0.62, 0.62]) t.rohr([x, -7.23, 1.3], [x, -7.23, 3.8], 0.03, "grau", 5); t.kasten(-0.015, 0.015, -7.215, -7.19, 1.25, 3.9, "dunkel");
+    t.quader([[-1.23, 4.0, 0.95], [1.23, 4.0, 0.95], [1.23, 6.35, 0.95], [-1.23, 6.35, 0.95], [-1.23, 4.0, 2.0], [1.23, 4.0, 2.0], [1.23, 6.33, 2.0], [-1.23, 6.33, 2.0]], "farbe"); t.quader([[-1.2, 4.75, 2.0], [1.2, 4.75, 2.0], [1.2, 6.32, 2.0], [-1.2, 6.32, 2.0], [-1.18, 4.75, 2.95], [1.18, 4.75, 2.95], [1.18, 6.12, 2.95], [-1.18, 6.12, 2.95]], "glas"); t.kasten(-1.23, 1.23, 4.0, 4.76, 2.0, 2.95, "farbe"); for (const s of [1, -1]) t.quader([[s * 1.14, 6.26, 2.0], [s * 1.235, 6.26, 2.0], [s * 1.235, 6.345, 2.0], [s * 1.14, 6.345, 2.0], [s * 1.12, 6.06, 2.96], [s * 1.215, 6.06, 2.96], [s * 1.215, 6.14, 2.96], [s * 1.12, 6.14, 2.96]], "farbe");
+    t.quader([[-1.23, 4.0, 2.95], [1.23, 4.0, 2.95], [1.23, 6.2, 2.95], [-1.23, 6.2, 2.95], [-1.15, 4.0, 3.85], [1.15, 4.0, 3.85], [1.1, 5.0, 3.85], [-1.1, 5.0, 3.85]], "farbe"); t.kasten(-1.25, 1.25, 6.15, 6.48, 0.42, 0.98, "dunkel"); for (let z = 1.15; z < 1.9; z += 0.2) t.kasten(-0.85, 0.85, 6.33, 6.375, z, z + 0.1, "dunkel"); t.kasten(-0.27, 0.27, 6.47, 6.5, 0.5, 0.62, "weiss");
+    for (const s of [1, -1]) { t.kasten(s * 0.75, s * 1.15, 6.42, 6.5, 0.7, 0.88, "licht"); t.kasten(s * 1.3, s * 1.45, 6.1, 6.25, 1.95, 2.75, "dunkel"); t.rohr([s * 1.2, 6.15, 2.8], [s * 1.4, 6.18, 2.8], 0.03, "dunkel", 5); t.kasten(s * 0.7, s * 1.15, -7.23, -7.18, 0.95, 1.12, "rot"); t.rohr([s * 1.05, 3.8, 1.0], [s * 1.05, 3.8, 3.5], 0.08, "grau", 8); } t.kasten(-1.15, 1.15, 6.0, 6.35, 2.98, 3.06, "dunkel");
+  };
+  M.auto_traktor = (t, p) => {   // Traktor ~ 4,4 m
+    const dr = -p * 2 * PI; for (const s of [1, -1]) { for (const [y, R, b, x] of [[-0.95, 0.88, 0.48, 0.9], [1.5, 0.55, 0.34, 0.85]]) { t.rad(s * x, y, R, R, b, "gold", dr); for (let k = 0; k < 18; k++) { const a = dr + k / 18 * 2 * PI, c = Math.cos(a), n = Math.sin(a), q = k % 2 ? 1 : -1; t.rohr([s * x - b * 0.45 * q, y + c * (R + 0.01), R + n * (R + 0.01)], [s * x, y + Math.cos(a + 0.1) * (R + 0.01), R + Math.sin(a + 0.1) * (R + 0.01)], 0.045, "reifen", 4); } }
+      gruppe(t, { x: s * 0.9 }, (k) => { const n = 7, R1 = 0.98, R2 = 1.03; for (let i = 0; i < n; i++) { const a = (35 + i * 18) * PI / 180, b = (35 + (i + 1) * 18) * PI / 180, q = (x, w, R) => [x, -0.95 + Math.cos(w) * R, 0.88 + Math.sin(w) * R]; k.quader([q(-0.27, a, R1), q(0.27, a, R1), q(0.27, b, R1), q(-0.27, b, R1), q(-0.27, a, R2), q(0.27, a, R2), q(0.27, b, R2), q(-0.27, b, R2)], "farbe"); } });
+      t.kasten(s * 0.33, s * 0.375, 0.7, 2.0, 1.08, 1.4, "dunkel"); t.kugel([s * 0.2, 2.18, 1.3], [0.09, 0.05, 0.09], "licht", 5, 10); t.rohr([s * 0.3, 0.15, 0.8], [s * 0.68, 0.12, 0.45], 0.03, "dunkel", 5); }
+    t.kasten(-0.25, 0.25, -1.4, 2.0, 0.6, 1.0, "dunkel"); t.schlauch([[[0, 0.45, 1.25], 0.36, 0.34], [[0, 1.6, 1.25], 0.35, 0.33], [[0, 2.05, 1.2], 0.32, 0.29], [[0, 2.16, 1.17], 0.26, 0.23]], "farbe", 14); t.kasten(-0.2, 0.2, 2.14, 2.19, 0.98, 1.32, "dunkel"); t.rohr([0.25, 1.4, 1.5], [0.25, 1.4, 2.25], 0.045, "dunkel", 8); t.rohr([0.25, 1.4, 1.75], [0.25, 1.4, 2.1], 0.075, "dunkel", 8); t.kasten(-0.5, 0.5, -1.2, 0.5, 0.95, 1.05, "dunkel");
+    t.quader([[-0.58, -1.35, 1.6], [0.58, -1.35, 1.6], [0.6, 0.45, 1.6], [-0.6, 0.45, 1.6], [-0.56, -1.2, 2.55], [0.56, -1.2, 2.55], [0.56, 0.25, 2.55], [-0.56, 0.25, 2.55]], "glas"); t.quader([[-0.6, -1.35, 1.0], [0.6, -1.35, 1.0], [0.6, 0.45, 1.0], [-0.6, 0.45, 1.0], [-0.6, -1.37, 1.6], [0.6, -1.37, 1.6], [0.61, 0.47, 1.6], [-0.61, 0.47, 1.6]], "farbe"); for (const s of [1, -1]) { t.rohr([s * 0.59, 0.46, 1.6], [s * 0.56, 0.26, 2.55], 0.04, "dunkel", 6); t.rohr([s * 0.59, -1.36, 1.6], [s * 0.56, -1.21, 2.55], 0.04, "dunkel", 6); t.kugel([s * 0.45, 0.35, 2.62], [0.07, 0.05, 0.05], "licht", 4, 8); } t.kasten(-0.68, 0.68, -1.35, 0.4, 2.55, 2.66, "farbe2"); t.rohr([-0.45, -1.0, 2.66], [-0.45, -1.0, 2.82], 0.06, "flamme", 8); t.kasten(-0.35, 0.35, -1.75, -1.35, 0.55, 0.62, "dunkel");
+  };
+  M.auto_quad = (t, p) => {   // Quad ~ 2,1 m mit Fahrer
+    const dr = -p * 2 * PI; for (const s of [1, -1]) for (const y of [0.68, -0.62]) { t.rad(s * 0.48, y, 0.31, 0.31, 0.26, "grau", dr); for (let k = 0; k < 14; k++) { const a = dr + k / 14 * 2 * PI; t.rohr([s * 0.48 - 0.12, y + Math.cos(a) * 0.31, 0.31 + Math.sin(a) * 0.31], [s * 0.48 + 0.12, y + Math.cos(a) * 0.31, 0.31 + Math.sin(a) * 0.31], 0.024, "reifen", 4); } t.rohr([s * 0.12, y * 0.9, 0.42], [s * 0.38, y, 0.32], 0.025, "grau", 6); t.rohr([s * 0.32, y, 0.38], [s * 0.14, y * 0.92, 0.72], 0.032, "flamme", 8); gruppe(t, { x: s * 0.45 }, (k) => schutzblech(k, y, 0.34, 0.34, y > 0 ? 20 : 40, y > 0 ? 140 : 165, "farbe")); }
+    t.kasten(-0.16, 0.16, -0.6, 0.65, 0.3, 0.6, "dunkel"); t.schlauch([[[0, 1.02, 0.62], 0.12, 0.08], [[0, 0.8, 0.76], 0.2, 0.13], [[0, 0.4, 0.82], 0.18, 0.13], [[0, 0.1, 0.8], 0.15, 0.09]], "farbe", 12); t.schlauch([[[0, 0.15, 0.83], 0.11, 0.05], [[0, -0.3, 0.84], 0.17, 0.07], [[0, -0.7, 0.86], 0.14, 0.05]], "dunkel", 12); for (const s of [1, -1]) { t.kugel([s * 0.13, 1.0, 0.72], [0.07, 0.04, 0.05], "licht", 4, 10); t.schlauch([[[0, 0.42, 1.0], 0.016], [[s * 0.2, 0.42, 1.05], 0.016], [[s * 0.4, 0.3, 1.04], 0.02]], "dunkel", 6); t.kasten(s * 0.2, s * 0.42, -0.28, 0.32, 0.3, 0.34, "dunkel"); }
+    for (const [a, b] of [[0.72, 1.12], [-1.08, -0.66]]) { for (let i = 0; i < 4; i++) t.rohr([-0.32, a + (b - a) * i / 3, 0.97], [0.32, a + (b - a) * i / 3, 0.97], 0.011, "dunkel", 5); for (const s of [1, -1]) { t.rohr([s * 0.32, a, 0.97], [s * 0.32, b, 0.97], 0.012, "dunkel", 5); t.rohr([s * 0.2, (a + b) / 2, 0.7], [s * 0.24, (a + b) / 2, 0.97], 0.012, "dunkel", 5); } } t.kasten(-0.26, 0.26, -1.04, -0.7, 0.985, 1.2, "farbe2"); t.rohr([0, 1.18, 0.45], [0, 1.18, 0.46], 0.01, "dunkel", 4);
+    const m = t.mensch({ y: -0.22, sitz: 0.98, neig: 14, beine: [1, -1].map((s) => ({ ziel: [s * 0.3, 0.1, 0.4] })), arme: [1, -1].map((s) => ({ ziel: [s * 0.36, 0.3, 1.07] })), kleid: "farbe2", hose: "dunkel", kopf: "helm", helm: "weiss", handschuh: "dunkel" }); visier(t, m);
+  };
+  M.auto_oldtimer = (t, p) => {   // Oldtimer ~ 4,2 m: freie Kotflügel, Trittbretter, stehender Kühler, Weißwandreifen
+    const dr = -p * 2 * PI; for (const s of [1, -1]) { for (const y of [1.45, -1.25]) { t.rad(s * 0.72, y, 0.37, 0.37, 0.16, "grau", dr); t.rohr([s * 0.803, y, 0.37], [s * 0.806, y, 0.37], 0.3, "weiss", 18); t.rohr([s * 0.808, y, 0.37], [s * 0.813, y, 0.37], 0.2, "farbe2", 16); t.kugel([s * 0.815, y, 0.37], [0.03, 0.07, 0.07], "grau", 4, 8); }
+      t.schlauch([[[s * 0.72, 2.02, 0.42], 0.1, 0.03], [[s * 0.72, 1.9, 0.68], 0.15, 0.05], [[s * 0.72, 1.5, 0.84], 0.17, 0.05], [[s * 0.72, 1.05, 0.74], 0.16, 0.05], [[s * 0.72, 0.65, 0.42], 0.15, 0.04], [[s * 0.72, 0.35, 0.33], 0.15, 0.03]], "dunkel", 10); t.schlauch([[[s * 0.72, -0.55, 0.34], 0.15, 0.03], [[s * 0.72, -0.78, 0.6], 0.16, 0.05], [[s * 0.72, -1.2, 0.84], 0.17, 0.05], [[s * 0.72, -1.65, 0.7], 0.16, 0.05], [[s * 0.72, -1.85, 0.42], 0.12, 0.03]], "dunkel", 10); t.kasten(s * 0.58, s * 0.88, -0.6, 0.42, 0.3, 0.345, "dunkel");
+      t.rohr([s * 0.48, 1.72, 0.95], [s * 0.48, 1.88, 0.95], 0.15, "grau", 14); t.rohr([s * 0.48, 1.88, 0.95], [s * 0.48, 1.9, 0.95], 0.13, "licht", 14); t.kugel([s * 0.62, -1.88, 0.7], [0.05, 0.03, 0.05], "rot", 4, 8); t.kasten(s * 0.655, s * 0.672, -0.35, 0.5, 0.65, 0.67, "grau"); }
+    t.quader([[-0.3, 0.7, 0.45], [0.3, 0.7, 0.45], [0.24, 1.8, 0.45], [-0.24, 1.8, 0.45], [-0.42, 0.7, 1.12], [0.42, 0.7, 1.12], [0.27, 1.8, 1.08], [-0.27, 1.8, 1.08]], "farbe"); t.schlauch([[[0, 0.68, 1.1], 0.4, 0.07], [[0, 1.8, 1.06], 0.26, 0.06]], "farbe", 10); t.kasten(-0.27, 0.27, 1.78, 1.88, 0.45, 1.12, "grau"); t.kasten(-0.22, 0.22, 1.86, 1.89, 0.5, 1.03, "dunkel"); for (let i = -3; i <= 3; i++) t.kasten(i * 0.06 - 0.008, i * 0.06 + 0.008, 1.88, 1.9, 0.5, 1.03, "grau"); t.rohr([0, 1.83, 1.12], [0, 1.83, 1.24], 0.02, "grau", 6);
+    t.quader([[-0.64, -1.55, 0.42], [0.64, -1.55, 0.42], [0.6, 0.72, 0.42], [-0.6, 0.72, 0.42], [-0.66, -1.6, 1.15], [0.66, -1.6, 1.15], [0.62, 0.72, 1.15], [-0.62, 0.72, 1.15]], "farbe"); t.quader([[-0.63, -1.48, 1.15], [0.63, -1.48, 1.15], [0.6, 0.66, 1.15], [-0.6, 0.66, 1.15], [-0.58, -1.35, 1.62], [0.58, -1.35, 1.62], [0.56, 0.5, 1.62], [-0.56, 0.5, 1.62]], "glas"); for (const s of [1, -1]) for (const [y, y2] of [[0.6, 0.45], [-0.32, -0.32], [-1.4, -1.27]]) t.quader([[s * 0.58, y - 0.06, 1.15], [s * 0.65, y - 0.06, 1.15], [s * 0.65, y + 0.06, 1.15], [s * 0.58, y + 0.06, 1.15], [s * 0.53, y2 - 0.06, 1.63], [s * 0.6, y2 - 0.06, 1.63], [s * 0.6, y2 + 0.06, 1.63], [s * 0.53, y2 + 0.06, 1.63]], "farbe");
+    t.schlauch([[[0, 0.6, 1.63], 0.5, 0.03], [[0, 0.4, 1.68], 0.61, 0.07], [[0, -1.25, 1.68], 0.62, 0.08], [[0, -1.45, 1.6], 0.5, 0.05]], "farbe2", 14); t.kasten(-0.7, 0.7, 2.06, 2.12, 0.42, 0.5, "grau"); t.kasten(-0.68, 0.68, -1.96, -1.9, 0.42, 0.5, "grau"); t.rohr([0, -1.62, 0.85], [0, -1.78, 0.82], 0.33, "reifen", 18); t.rohr([0, -1.78, 0.82], [0, -1.79, 0.82], 0.2, "farbe2", 14);
+  };
+  // ── Ende Bauformen ──
   function bauen(art, p, r) { const t = new Teile(); (M[art] || M.auto)(t, p || 0, r || 0); return t; }
   /** Netz eines Modells in Phase p (0…1 des Bewegungszyklus, ZYKLUS[art] Sekunden). Bewegte Arten: 48 Stufen je Zyklus zwischengespeichert. */
   /** `ruhe` 0…1 (08.11.2026): 0 = in Bewegung, 1 = Ruhepose; in 8 Stufen zwischengespeichert. */
@@ -1368,20 +1995,54 @@
     if (rolle === "farbe2") return rgb(p && p.farbe2, "#FF896B");
     return FEST[rolle] || [0.8, 0.8, 0.8];
   }
-  const ARTEN = ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende",
-                 "motorrad", "wohnmobil", "wohnmobil_kasten", "wohnmobil_t3", "expeditionsmobil", "bus", "rad", "mountainbike", "wanderer", "wanderer_weihnachtsmann", "laeufer", "rollstuhl", "reiter", "ski", "schlitten",
-                 "zug", "boot", "segelboot", "faehre", "kajak", "sup", "flugzeug", "hubschrauber", "drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi", "gleitschirm", "heissluftballon"];
-  const NAMEN = { auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV",
-                  auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", motorrad: "Motorrad", wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil", bus: "Bus", rad: "Rad", mountainbike: "Mountainbike", wanderer: "zu Fuß · Wanderer", wanderer_weihnachtsmann: "zu Fuß · Weihnachtsmann",
-                  laeufer: "Laufen", expeditionsmobil: "Expeditionsmobil", rollstuhl: "Rollstuhl", reiter: "Reiten", ski: "Ski", schlitten: "Rentierschlitten", zug: "Zug", boot: "Boot", segelboot: "Segelboot", faehre: "Fähre", kajak: "Kajak",
-                  sup: "SUP", flugzeug: "Flugzeug", hubschrauber: "Hubschrauber", drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen",
-                  drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°", drohne_profi: "Drohne · Profi-Kamera", gleitschirm: "Gleitschirm", heissluftballon: "Heißluftballon" };
+  /** Bauformen je Laufpunkt-Form (synchron zu MODELL_FORMEN im Animator) */
+  const VARIANTEN = {
+    auto: ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende", "auto_oldtimer", "auto_quad", "auto_traktor", "auto_lkw"],
+    wohnmobil: ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"],
+    bus: ["bus", "bus_doppel"],
+    zug: ["zug", "zug_dampf", "zug_tram"],
+    motorrad: ["motorrad", "motorrad_sport", "motorrad_enduro", "motorrad_cross", "motorrad_chopper", "motorrad_roller", "motorrad_gespann"],
+    rad: ["rad", "rad_renn", "rad_ebike", "rad_reise", "rad_lasten", "rad_liege", "rad_tandem", "mountainbike"],
+    wanderer: ["wanderer", "wanderer_ohne", "wanderer_trekking", "wanderer_nordic", "wanderer_hund", "wanderer_kinderwagen", "wanderer_weihnachtsmann"],
+    laeufer: ["laeufer", "laeufer_trail"],
+    skates: ["skates", "skates_board", "skates_scooter"],
+    rollstuhl: ["rollstuhl", "rollstuhl_handbike"],
+    ski: ["ski", "ski_snowboard", "ski_langlauf", "ski_skating", "ski_biathlon", "ski_tour", "ski_schlittschuh"],
+    schlitten: ["schlitten", "schlitten_hunde", "schlitten_motor"],
+    boot: ["boot", "boot_jetski", "boot_haus"],
+    segelboot: ["segelboot", "segelboot_kat"],
+    faehre: ["faehre", "faehre_kreuzfahrt", "faehre_fracht"],
+    kajak: ["kajak", "kajak_kanadier", "kajak_rudern", "kajak_raft"],
+    sup: ["sup", "sup_wind", "sup_kite", "sup_wing"],
+    flugzeug: ["flugzeug", "flugzeug_klein", "flugzeug_doppel", "flugzeug_segel"],
+    drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"],
+    gleitschirm: ["gleitschirm", "gleitschirm_drachen"],
+  };
+  const ARTEN = [...Object.values(VARIANTEN).flat(), "expeditionsmobil", "reiter", "hubschrauber", "heissluftballon"];
+  const NAMEN = {
+    auto: "Auto · Kombi", auto_klein: "Auto · Kleinwagen", auto_limousine: "Auto · Limousine", auto_suv: "Auto · SUV", auto_sport: "Auto · Sportwagen", auto_cabrio: "Auto · Cabrio", auto_pickup: "Auto · Pick-up", auto_van: "Auto · Kleinbus", auto_gelaende: "Auto · Geländewagen", auto_oldtimer: "Auto · Oldtimer", auto_quad: "Auto · Quad", auto_traktor: "Auto · Traktor", auto_lkw: "Auto · Lkw",
+    wohnmobil: "Wohnmobil · Alkoven", wohnmobil_kasten: "Wohnmobil · Kastenwagen", wohnmobil_t3: "Wohnmobil · Bus im T3-Stil",
+    bus: "Bus · Reisebus", bus_doppel: "Bus · Doppeldecker",
+    zug: "Zug · Schnellzug", zug_dampf: "Zug · Dampflok", zug_tram: "Zug · Straßenbahn",
+    motorrad: "Motorrad · Tourer", motorrad_sport: "Motorrad · Sportler", motorrad_enduro: "Motorrad · Reise-Enduro", motorrad_cross: "Motorrad · Cross", motorrad_chopper: "Motorrad · Chopper", motorrad_roller: "Motorrad · Motorroller", motorrad_gespann: "Motorrad · Gespann",
+    rad: "Rad · Tourenrad", rad_renn: "Rad · Rennrad", rad_ebike: "Rad · E-Bike", rad_reise: "Rad · Reiserad", rad_lasten: "Rad · Lastenrad", rad_liege: "Rad · Liegerad", rad_tandem: "Rad · Tandem", mountainbike: "Rad · Mountainbike",
+    wanderer: "zu Fuß · Mit Stock", wanderer_ohne: "zu Fuß · Ohne Stock", wanderer_trekking: "zu Fuß · Trekking", wanderer_nordic: "zu Fuß · Nordic Walking", wanderer_hund: "zu Fuß · Mit Hund", wanderer_kinderwagen: "zu Fuß · Mit Kinderwagen", wanderer_weihnachtsmann: "zu Fuß · Weihnachtsmann",
+    laeufer: "Laufen · Läufer", laeufer_trail: "Laufen · Trailläufer",
+    skates: "Rollen · Inlineskates", skates_board: "Rollen · Skateboard", skates_scooter: "Rollen · E-Scooter",
+    rollstuhl: "Rollstuhl", rollstuhl_handbike: "Rollstuhl · Handbike",
+    ski: "Winter · Ski alpin", ski_snowboard: "Winter · Snowboard", ski_langlauf: "Winter · Langlauf klassisch", ski_skating: "Winter · Langlauf Skating", ski_biathlon: "Winter · Biathlon", ski_tour: "Winter · Skitour", ski_schlittschuh: "Winter · Schlittschuh",
+    schlitten: "Schlitten · Rentierschlitten", schlitten_hunde: "Schlitten · Hundeschlitten", schlitten_motor: "Schlitten · Motorschlitten",
+    boot: "Boot · Motorboot", boot_jetski: "Boot · Jetski", boot_haus: "Boot · Hausboot",
+    segelboot: "Segeln · Segelyacht", segelboot_kat: "Segeln · Katamaran",
+    faehre: "Schiff · Fähre", faehre_kreuzfahrt: "Schiff · Kreuzfahrtschiff", faehre_fracht: "Schiff · Containerschiff",
+    kajak: "Paddeln · Kajak", kajak_kanadier: "Paddeln · Kanadier", kajak_rudern: "Paddeln · Ruderboot", kajak_raft: "Paddeln · Rafting",
+    sup: "Board · SUP", sup_wind: "Board · Windsurfen", sup_kite: "Board · Kitesurfen", sup_wing: "Board · Wingsurfen",
+    flugzeug: "Flugzeug · Linienflugzeug", flugzeug_klein: "Flugzeug · Sportflugzeug", flugzeug_doppel: "Flugzeug · Doppeldecker", flugzeug_segel: "Flugzeug · Segelflugzeug",
+    drohne: "Drohne · Faltdrohne", drohne_mini: "Drohne · Mini mit Schutzkäfig", drohne_fpv: "Drohne · FPV mit Ringen", drohne_race: "Drohne · FPV-Racer", drohne_360: "Drohne · 360°-Drohne", drohne_profi: "Drohne · Profi-Kameradrohne",
+    gleitschirm: "Schirm · Gleitschirm", gleitschirm_drachen: "Schirm · Drachenflieger",
+    expeditionsmobil: "Expeditionsmobil", reiter: "Reiten", hubschrauber: "Hubschrauber", heissluftballon: "Heißluftballon",
+  };
   const LICHT = (() => { const l = [-0.45, 0.55, 0.75], n = Math.hypot(...l); return l.map((x) => x / n); })();   // Ost, Nord, oben
-  /** Varianten je Verkehrsart (für eine spätere Auswahl im Studio: Art „auto“ → eine dieser Formen) */
-  const VARIANTEN = { auto: ["auto", "auto_klein", "auto_limousine", "auto_suv", "auto_sport", "auto_cabrio", "auto_pickup", "auto_van", "auto_gelaende"],
-                      drohne: ["drohne", "drohne_mini", "drohne_fpv", "drohne_race", "drohne_360", "drohne_profi"],
-                      wohnmobil: ["wohnmobil", "wohnmobil_kasten", "wohnmobil_t3"],     // 02.12.2026, T3 09.12.2026
-                      wanderer: ["wanderer", "wanderer_weihnachtsmann"] };   // 20.12.2026
   /** Vorschau als Bild (Auswahlkacheln): Ansicht schräg von vorn rechts oben, Maler-Verfahren (hinten zuerst), Licht wie
    *  im Studio. `p` = { farbe, farbe2, phase, ruhe }. Ergebnis: Canvas `px` × `px`, durchsichtiger Grund. */
   const _vorschauCache = new Map();
@@ -1432,9 +2093,11 @@
     const c = document.createElement("canvas"); c.width = c.height = px;
     const g2 = c.getContext("2d"); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = "high";
     g2.drawImage(gross, 0, 0, px, px);
-    if (_vorschauCache.size > 120) _vorschauCache.clear();
+    if (_vorschauCache.size > 200) _vorschauCache.clear();
     _vorschauCache.set(key, c);
     return c;
   }
-  window.rzModelle = { mesh, hang, standflaeche, farbe, vorschau, ARTEN, NAMEN, LUFT, LICHT, ZYKLUS, VARIANTEN };
+  /** Zwischengespeicherte Haltungen einer Art freigeben (rz-modellbuehne.js beim Blättern durch viele Modelle) */
+  function vergessen(art) { for (const k in _cache) if (k.split(":")[0] === art) delete _cache[k]; }
+  window.rzModelle = { WASSER, vergessen, mesh, hang, standflaeche, farbe, vorschau, ARTEN, NAMEN, LUFT, LICHT, ZYKLUS, VARIANTEN };
 })();

@@ -1056,6 +1056,7 @@ function mountGeotagger(body, headerActions) {
   // v0.9.67: Undo-Listener auf #gt-panel
   _wireGeotaggerUndoListeners();
 
+  let _gtOrtSuche = null;
   whenApiReady().then(async () => {
     // 03.09.2026 — gemeinsame Stilliste (Einstellung je Modul).
     const made = createMap({
@@ -1075,6 +1076,8 @@ function mountGeotagger(body, headerActions) {
         });
       }
     } catch (_) {}
+    try { _gtOrtSuche = attachOrtSuche(document.querySelector("#gt-mapdrop .rz-style-ctrl") || document.getElementById("gt-mapdrop"), { getMap: () => map, getLib: () => made.lib }); }   // 28.12.2026 — Ort suchen
+    catch (e) { applog("warn", "[geotagger] Ortssuche: " + e); }
     // v0.8.4: onMapReady ist robust gegen Race-Conditions — falls Mapbox
     // den Style schon geladen hat BEVOR der Listener registriert wird.
     onMapReady(map, () => {
@@ -4701,6 +4704,7 @@ function mountGeotagger(body, headerActions) {
     // (debouncted updateMatches, in-flight pollThumbs, sessionActivate-Promises)
     // sauber abbrechen bevor sie auf map zugreifen.
     isUnmounted = true;
+    try { if (_gtOrtSuche) _gtOrtSuche.weg(); } catch (_) {}
     // 14.09.2026 — Projekt-Haken dieser Instanz wieder abgeben (siehe Undo-Block oben)
     try { if (window._geotaggerOnProjectChanged === _gtgProjChanged) window._geotaggerOnProjectChanged = _origGtgProjChanged; } catch (_) {}
     // v0.9.389 — GPX-Listener abmelden (sonst tote Callbacks bei jedem GPX-Laden).

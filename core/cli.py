@@ -60,7 +60,8 @@ STILE = {"wanderlust": "fernweh", "plain": "klartext", "margin-note": "randnotiz
          "travel-poster": "reiseplakat", "light-glass": "lichtglas", "classic": "klassisch"}
 #: 14.10.2026 — Flugstile der Kamerafahrt (englischer Name → interner, ui/js/schnellvideo.js FLUGSTILE)
 KAMERAS = {"companion": "begleiter", "skimmer": "tiefflieger", "swallow": "schwalbe", "crane": "kranschwenk", "thermal": "thermik",
-           "cruise": "reiseflughoehe", "dandelion": "pusteblume", "falcon": "falke", "orbit": "orbit", "carousel": "karussell"}
+           "cruise": "reiseflughoehe", "dandelion": "pusteblume", "falcon": "falke", "orbit": "orbit", "carousel": "karussell",
+           "albatross": "albatros", "chaser": "verfolger"}
 FORMATE = ("16:9", "9:16", "1:1")
 LAENGEN = {20: "kurz", 40: "normal", 60: "lang"}
 
@@ -1136,7 +1137,10 @@ def main(argv: list, app) -> int:
                 raise CliFehler("--length must be between 15 and 600 seconds", code=2)
             if a.template_file and a.template != "landscape":
                 raise CliFehler("--template and --template-file exclude each other", code=2)
-            gpx = api._ensure_gpx(_tour_aufloesen(app, api, a.tour))
+            quelle = _tour_aufloesen(app, api, a.tour)
+            gpx = api._ensure_gpx(quelle)
+            if str(quelle).lower().endswith(".igc") and Path(quelle).is_file():
+                gpx = str(quelle)   # 30.12.2026 — als GPX erkennt die App den Flug nicht mehr („Flug in der Luft“); wandelt selbst
             erg = asyncio.run(_render(app, api, gpx, a))
             ausgabe(dict(erg, warning=hinweis) if hinweis else erg)
         elif a.command == "map-image":

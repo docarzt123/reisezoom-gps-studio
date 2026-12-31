@@ -109,7 +109,7 @@
       }
       if (!ctrl || !window.__rzSchnellKamerafahrt || !bbox) { feld("anim-camera-follow", true); return; }
       const animS = +a.duration_s || 20;
-      const neu = Object.assign({}, a, { keyframes_enabled: true, camera_follow_track: true, kamera_vorgabe: "fahrt",
+      const neu = Object.assign({}, a, { keyframes_enabled: true, camera_follow_track: true, camera_follow_ruhe: 0, kamera_vorgabe: "fahrt",
         timeline_events: window.__rzSchnellKamerafahrt(bbox, animS, null, { hold_s: isFinite(+a.hold_s) ? +a.hold_s : undefined }) });
       ctrl.applyState(neu, T("einfach.kamera_undo", "Kamerafahrt"));
       setTimeout(() => { try { if (window.__rzSchnellKamera) window.__rzSchnellKamera(); } catch (_) {} }, 600);
@@ -133,9 +133,14 @@
         const linie = window.__rzTrackLinie ? window.__rzTrackLinie() : null;
         if (!window.__rzSchnellKamerafahrt || !bbox || !linie) return keinTrack();
         flug = (opt && window.__rzFlugstile && window.__rzFlugstile.stil(opt.flug)) ? opt.flug : "begleiter";
+        const ruheWahl = window.__rzFlugstile ? window.__rzFlugstile.ruhe(flug, opt && opt.ruhe) : 0;   // 28.12.2026 — Albatros
         const lebendig = (opt && isFinite(+opt.lebendig)) ? +opt.lebendig : 0.5;
-        kamera = window.__rzSchnellKamerafahrt(bbox, +a.duration_s || 20, null, { flug, lebendig, hold_s: isFinite(+a.hold_s) ? +a.hold_s : undefined }, linie);
-        felder = { camera_follow_track: true, kamera_vorgabe: "fahrt" };
+        kamera = window.__rzSchnellKamerafahrt(bbox, +a.duration_s || 20, null, { flug, ruhe: ruheWahl, nah: opt && opt.nah, lebendig, hold_s: isFinite(+a.hold_s) ? +a.hold_s : undefined }, linie);
+        felder = { camera_follow_track: true, camera_follow_ruhe: Math.round(ruheWahl * 100), kamera_vorgabe: "fahrt" };
+        // 30.12.2026 — „Dicht hinterher“: Punkt tiefer im Bild, Bahn stärker geglättet; die übrigen Flugstile lassen beides, wie es ist,
+        // außer der Punkt stand noch von „Dicht hinterher“ tiefer
+        const nah = window.__rzFlugstile && window.__rzFlugstile.nah ? window.__rzFlugstile.nah(flug, opt && opt.nah) : null;
+        felder.camera_punkt_y = nah ? nah.punkt : 50;
       } else if (art === "startziel") {
         const sz = window.__rzStartZiel ? window.__rzStartZiel() : null;
         if (!sz) return keinTrack();
@@ -154,7 +159,7 @@
       if (art === "fahrt" && window.__rzSchnellKamera) {
         // Blickrichtung aus der geglätteten Spur — gehört zum selben Undo-Schritt (wie im Video-Assistenten)
         await new Promise((res) => setTimeout(res, 600));
-        try { window.__rzUndoApplying = true; window.__rzSchnellKamera(window.__rzFlugstile.kurs(flug)); }
+        try { window.__rzUndoApplying = true; window.__rzSchnellKamera(window.__rzFlugstile.kurs(flug, opt && opt.ruhe, opt && opt.nah)); }
         finally { setTimeout(() => { window.__rzUndoApplying = false; }, 0); }
       }
       return true;
@@ -162,7 +167,7 @@
   }
 
   // zuletzt erzeugte Auswahl des Popups — beim nächsten Öffnen vorbelegt (nur bis zum Neuladen der Seite)
-  let _fnLetzte = { art: "fahrt", flug: "begleiter", lebendig: 0.5 };
+  let _fnLetzte = { art: "fahrt", flug: "begleiter", lebendig: 0.5, ruhe: 0.7 };
   /** 18.10.2026 (Fahrt neu erzeugen) — Popup „Kamerafahrt neu erzeugen“: Art, Flugstil, Lebendigkeit wählen, dann
    *  fahrtNeu(). opts.onAbbruch wird beim Schließen ohne Erzeugen gerufen (Abbrechen, Esc, ✕, Klick daneben) — genau einmal. */
   function fahrtNeuDialog(opts) {
@@ -182,9 +187,17 @@
       <div id="fn-fahrt-block"${cur.art === "fahrt" ? "" : " hidden"}>
         <div class="va-feld-kopf"><span>${esc(T("va.k_flug", "Flugstil"))}</span></div>
         <div class="va-karten va-karten-3 va-flugstile" id="fn-flug">${flugKarten}</div>
+        <div id="fn-ruhe-block"${fs && fs.ruhe(cur.flug) > 0 ? "" : " hidden"}>
+          <div class="va-feld-kopf"><span>${esc(T("va.ruhe", "Wie ruhig?"))}</span></div>
+          <input type="range" class="va-regler" id="fn-ruhe" min="0.1" max="1" step="0.05" value="${cur.ruhe}">
+          <div class="va-regler-enden"><span>${esc(T("va.ruhe_nah", "Nah dran"))}</span><span>${esc(T("va.ruhe_ganz", "Ganz ruhig"))}</span></div>
+        </div>
+        ${fs && fs.nahFeld ? fs.nahFeld(cur.flug, cur.nah) : ""}
+        <div id="fn-leb-block"${fs && fs.nah && fs.nah(cur.flug) ? " hidden" : ""}>
         <div class="va-feld-kopf"><span>${esc(T("va.k_leb", "Wie lebendig?"))}</span></div>
         <input type="range" class="va-regler" id="fn-leb" min="0" max="1" step="0.05" value="${cur.lebendig}">
         <div class="va-regler-enden"><span>${esc(T("va.k_ruhig_g", "Ruhig & weit"))}</span><span>${esc(T("va.k_lebendig_g", "Lebendig & nah"))}</span></div>
+        </div>
       </div>
       ${nKamera > 0 ? `<p class="muted va-klein" id="fn-hinweis">${esc(T("animator.kf.fahrt_neu_hinweis", "Ersetzt die {n} Keyframes der aktuellen Fahrt – ⌘Z holt sie zurück.").replace("{n}", nKamera))}</p>` : ""}
     </div>`;
@@ -216,14 +229,18 @@
         return;
       }
       const f = e.target.closest("[data-fn-flug]");
-      if (f) { cur.flug = f.dataset.fnFlug; wurzel.querySelectorAll("[data-fn-flug]").forEach((b) => b.classList.toggle("is-on", b === f)); }
+      if (f) { cur.flug = f.dataset.fnFlug; wurzel.querySelector("#fn-ruhe-block").hidden = !(fs.ruhe(cur.flug) > 0);
+        const istNah = !!(fs.nah && fs.nah(cur.flug)); wurzel.querySelector("[data-nah-feld]").hidden = !istNah; wurzel.querySelector("#fn-leb-block").hidden = istNah;
+        wurzel.querySelectorAll("[data-fn-flug]").forEach((b) => b.classList.toggle("is-on", b === f)); }
     });
+    wurzel.querySelector("#fn-ruhe").addEventListener("input", (e) => { cur.ruhe = +e.target.value; });
+    wurzel.querySelectorAll("[data-nah]").forEach((r) => r.addEventListener("input", () => fs.nahSetzen(cur, r)));   // 30.12.2026
     wurzel.querySelector("#fn-leb").addEventListener("input", (e) => { cur.lebendig = +e.target.value; });
     document.getElementById("fn-abbrechen").addEventListener("click", () => m.close());
     document.getElementById("fn-ok").addEventListener("click", () => {
       erzeugt = true; _fnLetzte = Object.assign({}, cur);
       m.close();
-      fahrtNeu(cur.art, { flug: cur.flug, lebendig: cur.lebendig });
+      fahrtNeu(cur.art, { flug: cur.flug, lebendig: cur.lebendig, ruhe: cur.ruhe, nah: cur.nah });
     });
   }
 

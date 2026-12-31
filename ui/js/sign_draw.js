@@ -1002,11 +1002,13 @@
     // die sichtbare Menge auf dem Hauptfaden bestimmt und der Filter nur
     // gesetzt, wenn sie sich ändert (ein paar Mal je Lauf statt 60× je Sekunde).
     var vis = [];
+    // 30.12.2026 — Schilder an der Fluglinie zeichnet rz-schild3d (Symbole sitzen immer auf dem Gelände): hier auslassen
+    var inLuft = typeof map.__rzSignInLuft === "function" ? map.__rzSignInLuft : null;
     if (Array.isArray(metas) && !viele) {
       for (var q = 0; q < metas.length; q++) {
         var mq = metas[q] || {};
         var aS = (mq.a_show == null) ? -1 : mq.a_show, aH = (mq.a_hide == null) ? 2 : mq.a_hide;
-        if (M >= aS && M <= aH) vis.push(q);
+        if (M >= aS && M <= aH && !(inLuft && inLuft(q))) vis.push(q);
       }
     }
     var visKey = vis.join(",");
@@ -1057,8 +1059,8 @@
     if (anyPop && fc && fc.features) {
       if (!map.__rzSignPopLast) map.__rzSignPopLast = [];
       for (var k = 0; k < metas.length; k++) {
-        var mk = metas[k] || {};
-        var ps = 1;
+        var mk = metas[k] || {}, luftK = !!(inLuft && inLuft(k));   // in der Luft: Werte nur merken, kein setData nötig
+        var ps = 1, lief = popRunning;
         // 05.10.2026 — Ausgang „mini": großes Bild schrumpft weich, auf halbem Weg Wechsel aufs runde Mini-Bild
         // (gleiche Breite im Wechsel-Moment), danach bleibt das Mini stehen. Aus dem Anker berechnet → Video = Vorschau.
         var bild = null;
@@ -1072,7 +1074,7 @@
           else { bild = mk.miniId; ps = sF / t; if (mp < 1) popRunning = true; }
           var fk = rzSignFeat(fc, k);   // 18.10.2026 — über die id (siehe rzSignFeat)
           if (bild && fk && fk.properties && fk.properties.imgId !== bild) {
-            fk.properties.imgId = bild; popDirty = true;
+            fk.properties.imgId = bild; if (!luftK) popDirty = true;
           }
         }
         // Nur INNERHALB des Aufpopp-Fensters skalieren. Davor (Schild noch
@@ -1090,9 +1092,10 @@
           // im Aufpoppen zurückgeschaltet wird (sichtbarer Sprung).
           popRunning = true;
         }
+        if (luftK) popRunning = lief;
         var prev = map.__rzSignPopLast[k];
         if (prev == null || Math.abs(prev - ps) > 0.004) {
-          popDirty = true;
+          if (!luftK) popDirty = true;
           map.__rzSignPopLast[k] = ps;
           var fp = rzSignFeat(fc, k);   // 18.10.2026 — über die id (siehe rzSignFeat)
           if (fp && fp.properties) fp.properties.popScale = ps;
@@ -1131,6 +1134,7 @@
       }
       // Fade (Ein-/Ausblenden) über icon-opacity = PAINT-Property → feature-state erlaubt.
       if (op > 0) op = Math.max(0, Math.min(1, rzSignDeckkraft(m, M)));
+      if (inLuft && inLuft(i)) op = 0;
       // 25.10.2026 — hinter einem Berg (Sichtstrahl zum Anker) ausblenden, s. rzSignSicht. Höchstens 60 Schilder je Bild
       // (Projekte mit Tausenden Foto-Schildern: sonst Tausende Strahlen je Bild) — darüber bleibt es wie bisher.
       if (op > 0 && ++sichtN <= 60) {

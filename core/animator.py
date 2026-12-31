@@ -1259,7 +1259,7 @@ async def _install_tile_cache(page, cfg) -> Optional[dict]:
         _terr = _tileproxy.is_terrarium_url(url)
         # 04.09.2026 — WMS-Kacheln mit `scale_z` (PNOA) vergrößert anfordern, dann auf 512 px verkleinern (s. tileproxy)
         url, _over = _tileproxy.wms_oversample_url(url)
-        h = hashlib.sha1((url + (_tileproxy.CLAMP_KEY_SUFFIX if _terr else "")).encode("utf-8")).hexdigest()
+        h = hashlib.sha1((url + (_tileproxy.AWS_KEY_SUFFIX if _terr else "")).encode("utf-8")).hexdigest()
         f = (d / h[:2] / (h + ".bin")) if d is not None else None
         # 17.10.2026 — Gelände-Kacheln (DEM) nie sperren: die Szene lädt fehlerhafte Kacheln vor dem Greifen
         # gezielt neu (s. szene._DEM_NACHLADEN_JS) und begrenzt die Versuche selbst
@@ -1317,7 +1317,7 @@ async def _install_tile_cache(page, cfg) -> Optional[dict]:
             ct = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
             body = await resp.body()
             if _terr and resp.status == 200:
-                body = _tileproxy.clamp_terrarium(body)   # Meerestiefen → 0 m (s. tileproxy)
+                body = await asyncio.to_thread(_tileproxy.aws_gelaende_fertig, body, *_tileproxy.aws_zxy(url), d)   # Gräben füllen, Meerestiefen → 0 m (s. tileproxy)
             elif _over > 1 and resp.status == 200 and ct.startswith("image/"):
                 body, ct = _tileproxy.downscale_tile(body, ct)
             if (f is not None and resp.status == 200 and len(body) < 8_000_000
