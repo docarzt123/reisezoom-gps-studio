@@ -101,6 +101,27 @@ ZEITLIMIT_S = int(os.environ.get("RZ_TEST_ZEITLIMIT_S", "1800"))   # je Testdate
 HAENGER_S = int(os.environ.get("RZ_TEST_HAENGER_S", "720"))   # ab dann Diagnose schreiben (der längste Test braucht ~6 min)
 
 
+def haenger_browser(ps: str, name: str, hoechstens: int = 12) -> list[str]:
+    """Browser-Zeilen aus `ps` (pid,ppid,pcpu,rss,etime,command) in der Reihenfolge, in der sie zum hängenden Test gehören:
+    erst seine eigenen Kindprozesse, dann die WebKit-Helfer (hängen an launchd, ppid 1), älteste zuerst, dann der Rest.
+    31.12.2026: vorher die sechs größten — der hängende WebKit-Prozess war klein und fehlte."""
+    def alter(t: str) -> int:
+        tage, _, rest = t.rpartition("-")
+        sek = 0
+        for teil in rest.split(":"):
+            sek = sek * 60 + int(teil)
+        return sek + int(tage or 0) * 86400
+    zeilen = [z for z in ps.splitlines()[1:] if len(z.split(None, 5)) == 6]
+    teile = {z.split()[0]: z.split(None, 5) for z in zeilen}
+    eigene = {pid for pid, t in teile.items() if name in t[5]}
+    while neu := {pid for pid, t in teile.items() if t[1] in eigene} - eigene:
+        eigene |= neu
+    def rang(z: str) -> tuple:
+        t = z.split(None, 5)
+        return (0 if t[0] in eigene else 1 if t[1] == "1" else 2, -alter(t[4]))
+    return sorted((z for z in zeilen if "ms-playwright" in z), key=rang)[:hoechstens]
+
+
 def haenger_diagnose(name: str) -> None:
     """31.12.2026 — ein Test hängt: festhalten, woran (Speicher, größte Prozesse, Stapel der Test-Browser), solange er
     noch hängt. Nur lesen, nichts beenden; Datei im Temp-Ordner, der Pfad steht im Protokoll. Nur macOS."""
@@ -114,8 +135,10 @@ def haenger_diagnose(name: str) -> None:
     ziel = Path(tempfile.gettempdir()) / f"haenger-{Path(name).stem}-{time.strftime('%Y%m%d-%H%M%S')}.txt"
     ps = lies("ps", "-Ao", "pid,ppid,pcpu,rss,etime,command", "-m")
     teile = [name, lies("uptime"), lies("sysctl", "vm.swapusage"), lies("vm_stat"), "\n".join(z[:180] for z in ps.splitlines()[:25])]
-    for z in [z for z in ps.splitlines() if "ms-playwright" in z][:6]:
-        teile.append("== " + z[:200] + "\n" + lies("sample", z.split()[0], "2", "-mayDie"))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for z, stapel in [(z, pool.submit(lies, "sample", z.split()[0], "2", "-mayDie")) for z in haenger_browser(ps, name)]:
+            teile.append("== " + z[:200] + "\n" + stapel.result())
     try:
         ziel.write_text("\n\n".join(teile), encoding="utf-8")
         print(f"  ⏱ {name} hängt seit {HAENGER_S // 60} min — Diagnose: {ziel}", flush=True)

@@ -11385,6 +11385,9 @@ function mountAnimator(body, headerActions, opts) {
     const zoomEvs = evs.filter(e => e && e.kind === "zoom");
     const alte = zoomEvs.filter(e => e.value_absolute === undefined || e.value_absolute === null);
     if (!alte.length) return;
+    // 31.12.2026 — die Kamerafahrt des Video-Assistenten rechnet Überblick und Schluss bewusst gegenüber der Gesamtsicht
+    // (`value_offset`): kein altes Projekt, kein Hinweis
+    try { const p_ = getActiveProject(); if (p_ && (p_.va_wahl || p_.herkunft === "schnellvideo" || p_[_MODKEY]?.kamera_auto_sig)) return; } catch (_) {}
     let id = "";
     try { id = (typeof getActiveProject === "function" && getActiveProject()?.id) || ""; } catch (_) {}
     const schluessel = `${id}|${zoomEvs.length}|${alte.length}`;
@@ -23376,12 +23379,16 @@ function mountAnimator(body, headerActions, opts) {
     return idx.map(i => ({ anchor: Math.round(_fortschrittAusStrecke(i / (N - 1)) * 1e6) / 1e6, value: Math.round(g[i] * 100) / 100 }));
   }
   /** 30.12.2026 — Flugstil „Dicht hinterher“: Kameraabstand in Metern. Ohne Vorgabe der Weg, den der Punkt in ~2,2 s Video
-   *  zurücklegt, mindestens 600 m (gemessen am Vorbild: näher rast der Boden vorbei), mal Regler (1 = so). */
+   *  zurücklegt, mindestens 600 m (gemessen am Vorbild: näher rast der Boden vorbei), mal Regler (1 = so).
+   *  31.12.2026 (Marc: „die kamera fliegt bei mir ziemlich weit weg“ — 38 km in 8 s Fahrt = 10,5 km Abstand) — über 1,5 km
+   *  wächst der Abstand nur noch gedämpft (^0,3): 3 km → 1,8 km, 10,5 km → 2,7 km. Etwas schneller vorbeiziehender Boden ist
+   *  besser als ein Punkt am Horizont. */
   function _abstandMeter(faktor) {
     const co = currentCoords; if (!co || co.length < 2) return 0;
     let m = 0; for (let i = 1; i < co.length; i++) m += kursMeter(co[i - 1], co[i]);
     const animS = Math.max(2, +(_activeProject?.[_MODKEY] || {}).duration_s || animSekunden() || 20);
-    return Math.max(600, Math.min(12000, 2.2 * m / animS)) * (+faktor > 0 ? +faktor : 1);
+    const weg = 2.2 * m / animS, d = weg > 1500 ? 1500 * Math.pow(weg / 1500, 0.3) : weg;
+    return Math.max(600, Math.min(12000, d)) * (+faktor > 0 ? +faktor : 1);
   }
   /** Gespeicherter Zoomwert (Bezugsbreite, s. _rzZoomShift), bei dem die Kamera `m` Meter vom Punkt entfernt steht. */
   function _abstandZoom(m) {

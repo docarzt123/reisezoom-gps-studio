@@ -219,13 +219,27 @@
       <div class="va-regler-enden"><span>${esc(l)}</span><span>${esc(re)}</span></div>`;
     return `<div class="va-ruhe va-nah" data-nah-feld${flugstil(w).nah ? "" : " hidden"}>`
       + r("abstand", T("va.nah_abstand", "Abstand der Kamera"), Math.log2(NAH_GRENZEN.abstand[0]), 1.6, 0.05, Math.log2(n.abstand).toFixed(2), T("va.nah_dicht", "Dicht dran"), T("va.nah_weit", "Weiter weg"))
+      + `<div class="muted va-nah-meter" data-nah-meter hidden></div>`
       + r("blick", T("va.nah_blick", "Blickwinkel"), 5, 45, 1, n.blick, T("va.nah_flach", "Flach, viel Himmel"), T("va.nah_steil", "Steil von oben"))
       + r("punkt", T("va.nah_punkt", "Höhe des Punkts im Bild"), 50, 75, 1, n.punkt, T("va.nah_mitte", "Bildmitte"), T("va.nah_unten", "Weiter unten"))
       + `</div>`;
   };
+  /** 31.12.2026 — unter dem Abstand steht, wie weit das ist; der Abstand hängt am Tempo (Tourlänge je Sekunde Fahrt). */
+  const nahMeter = (box, w) => {
+    const f = box && box.querySelector("[data-nah-meter]"), n = nahVon({ flug: w.flug, nah: w.nah }); if (!f) return;
+    let m = 0; try { m = (n && window.__rzAbstand && window.getActiveMod && window.getActiveMod() === "animator") ? window.__rzAbstand.meter(1) : 0; } catch (_) {}
+    f.hidden = !(m > 0); if (!(m > 0)) return;
+    let eh = "km"; try { eh = (((typeof getActiveProject === "function" ? getActiveProject() : null) || {}).animator || {}).einheit_strecke || "km"; } catch (_) {}
+    const d = m * n.abstand;
+    const zahl = (x, k) => x.toLocaleString((window.rzSprachCode && window.rzSprachCode()) || "de", { maximumFractionDigits: k });
+    const text = eh === "mi" ? zahl(d / 1609.344, 1) + " mi" : eh === "sm" ? zahl(d / 1852, 1) + " " + T("einheit.sm", "sm") : d >= 1000 ? zahl(d / 1000, 1) + " km" : zahl(Math.round(d / 10) * 10, 0) + " m";
+    f.textContent = m > 1500 ? T("va.nah_meter_lang", "Etwa {d} hinter dem Punkt. Mit einem längeren Video fliegt die Kamera näher.", { d: text })
+      : T("va.nah_meter", "Etwa {d} hinter dem Punkt.", { d: text });
+  };
   const nahZeigen = (box, w) => { const f = box && box.querySelector("[data-nah-feld]"); if (!f) return;
     const n = nahVon({ flug: w.flug, nah: w.nah }); f.hidden = !n; if (!n) return;
-    f.querySelectorAll("[data-nah]").forEach(r => { r.value = r.dataset.nah === "abstand" ? Math.log2(n.abstand) : n[r.dataset.nah]; }); };
+    f.querySelectorAll("[data-nah]").forEach(r => { r.value = r.dataset.nah === "abstand" ? Math.log2(n.abstand) : n[r.dataset.nah]; });
+    nahMeter(box, w); };
   /** Reglerwert → Einstellung (Abstand: logarithmisch). */
   const nahSetzen = (w, r) => { w.nah = Object.assign({}, w.nah || {}, { [r.dataset.nah]: r.dataset.nah === "abstand" ? Math.round(Math.pow(2, +r.value) * 100) / 100 : +r.value }); };
   const FOTO_ARTEN = ["gross", "sofortbild", "pip"];
@@ -712,6 +726,9 @@
     const look = w.look || (VORLAGEN[w.vorlage] || VORLAGEN.weite).look;   // 08.10.2026 — Assistent: frei gewählter Look
     if (!window.rzLooks) return roh;
     const o = window.rzLooks.anwenden(look, roh);
+    // 31.12.2026 — der Kartenstil färbt die Einblendungen um. Der gemerkte Stand (`va.orig`) muss DIESE Farben tragen: sonst
+    // galt die dunkle Schrift von „Topo“ beim nächsten Klick als „von Hand geändert“ und blieb auf dem Satellitenbild stehen
+    (o.container || []).forEach(c => { if (c && c.va) c.va = { key: c.va.key, orig: vaRein(c) }; });
     o.map_style = w.stil;
     return o;
   }
@@ -1460,6 +1477,7 @@
     if (!v || !v.ok) { _svStartet = false; toast((v && v.error) || T("common.error", "Fehler"), "error", 6000); return; }
     // 03.11.2026 — Kommandozeile `--template-file x.rzstyle`: die gelesene Vorlage kommt als weitere eigene dazu (nicht gespeichert)
     vaEigeneVideovorlagen((Array.isArray(v.videovorlagen_eigen) ? v.videovorlagen_eigen : []).concat(opts && opts.videovorlageEigen ? [opts.videovorlageEigen] : []));
+    if (ASS) document.getElementById("va-bericht")?.remove();   // 31.12.2026 — der Bericht vom letzten Mal stimmt nicht mehr, sobald wieder etwas gewählt wird
     // 14.11.2026 (Nutzer-Meldung: „nach Speichern geht alles wieder zurück auf die Anfangseinstellungen“) — ein bestehendes
     // Projekt merkt sich die Wahl des Assistenten (`va_wahl`, Projekt-Wurzel, geschrieben bei „Ins Projekt übernehmen“ /
     // „Video erstellen“). Beim erneuten Öffnen beginnt der Assistent damit statt mit den Vorgaben — vorher zeigte er Titel,
@@ -1708,7 +1726,11 @@
     // Web-Version: Route · Kamera · Karte · Linie · Titel · Fotos · Infos · Video. Jeder Reiter ist jederzeit anklickbar,
     // alles ist vorbelegt; hinter dem „?“ stehen kurze Erklärclips (ui/media/hilfe, aus der Web-Version). Was es nur in der
     // App gibt (Momente aus dem Logbuch, Halte, Textmenge, Musik, eigene Vorlagen), sitzt im passenden Reiter.
-    const vaLookLinie = () => { const L_ = window.rzLooks && window.rzLooks.LOOKS[w.look || (VORLAGEN[w.vorlage] || VORLAGEN.weite).look]; return (L_ && L_.linie) || { line_color: "#48d6c4", line_width: 3.5, kontur_breite: 1.5, glow_strength: 0 }; };
+    const vaLookLinie = () => { const L_ = window.rzLooks && window.rzLooks.LOOKS[w.look || (VORLAGEN[w.vorlage] || VORLAGEN.weite).look]; 
+      // 31.12.2026 — eine Stil-Vorlage bringt ihre eigene Linie mit (vaPatch legt sie über den Kartenstil): die gilt auch in der Anzeige
+      const V_ = w.stilAnimator || {}, eigen = {};
+      ["line_color", "line_width", "kontur_breite", "glow_strength"].forEach(k => { if (V_[k] != null) eigen[k] = V_[k]; });
+      return Object.assign({}, (L_ && L_.linie) || { line_color: "#48d6c4", line_width: 3.5, kontur_breite: 1.5, glow_strength: 0 }, eigen); };
     const vaRumpf = () => `<div class="sv-dialog va-rumpf">
       <div class="sv-vorschau" id="sv-vorschau" hidden><div class="sv-vk" id="sv-vk"><div class="sv-vk-karte" id="sv-vk-karte"></div><div class="sv-vk-titel" id="sv-vk-titel"></div><div class="sv-vk-zahlen" id="sv-vk-zahlen" hidden></div><div class="sv-vk-profil" id="sv-vk-profil" hidden></div></div></div>
       <div class="va-kopf" id="va-kopf"></div>
@@ -1837,6 +1859,7 @@ ${mehrAuf(1)}
           ${feldKopf("mountain", T("va.w.hoehe", "Höhe"), "", "hoehe")}
           ${wahl('id="va-hoehe"', "data-va-hoehe", [["nah", "", T("va.w.h_nah", "Nah")], ["mittel", "", T("va.w.h_mittel", "Mittel")], ["hoch", "", T("va.w.h_hoch", "Hoch")]], w.hoehe)}
         </div>
+        <div id="va-k-rahmen"${w.kamera === "fahrt" ? "" : " hidden"}><!-- 31.12.2026: Anfang und Schluss gibt es nur bei „Mitfliegen“ -->
         ${feldKopf("plane-takeoff", T("va.intro_flug", "Anfang"), q(T("va.intro_flug_tip", "Wie das Video beginnt, bevor die Fahrt losgeht. Braucht ein Intro (Reiter Format).")))}
         <div class="va-karten va-karten-3" id="va-intro-flug">${VA_INTRO_FLUG.map(k => karte(`data-va-intro-flug="${k}"`, kamClip("anfang_" + k, "va-clip-hover"),
           T("va.if_" + k, { ueberblick: "Überblick", erdkugel: "Von der Erdkugel", seite: "Von der Seite" }[k]),
@@ -1847,6 +1870,7 @@ ${mehrAuf(1)}
           T("va.sf_" + k, { gesamtsicht: "Zurück in die Gesamtsicht", hoch: "Abflug nach oben", kreisen: "Einmal ums Ziel kreisen", stehen: "Am Ziel stehen bleiben" }[k]),
           T("va.sf_" + k + "_k", { gesamtsicht: "Die Kamera zieht sich zurück, die ganze Tour im Bild", hoch: "Steigt senkrecht auf bis zur Draufsicht auf die Tour", kreisen: "Eine ruhige Runde um den Zielpunkt", stehen: "Die Kamera bleibt beim Ziel, nur etwas weiter weg" }[k]),
           (w.schlussFlug || "gesamtsicht") === k)).join("")}</div>
+        </div>
         ${mehrZu}
         ${P.keyframes > 0 ? `<p class="va-klein va-info">${I("info", 14)} <span>${esc(T("schnell.kf_warnung", "Das Projekt hat schon {n} Keyframes — sie werden durch die Kamerafahrt ersetzt (⌘Z holt sie zurück).").replace("{n}", P.keyframes))}</span></p>` : ""}
       </section>
@@ -2056,7 +2080,7 @@ ${mehrAuf(1)}
     const box = (m && m.body) || document.getElementById("modal-body");
     const vorschau = svVorschau(box, v, w);
     // 28.12.2026 — „Wie ruhig?“ (Flugstil Albatros): Assistent zeigt es sofort auf der Karte
-    box.addEventListener("change", (e) => { const r = e.target.closest("[data-nah]"); if (!r) return; nahSetzen(w, r); if (ASS) { kamOptSetzen(); vaLive(); } });
+    box.addEventListener("change", (e) => { const r = e.target.closest("[data-nah]"); if (!r) return; nahSetzen(w, r); nahMeter(box, w); if (ASS) { kamOptSetzen(); vaLive(); } });
     box.addEventListener("change", (e) => { const r = e.target.closest("[data-ruhe]"); if (!r) return; w.ruhe = +r.value; if (ASS) { kamOptSetzen(); vaLive(); } });
     box.querySelector('[data-sv-gruppe="flug"]')?.addEventListener("click", () => setTimeout(() => { ruheZeigen(box, w); nahZeigen(box, w); }, 0));
     box.querySelectorAll("[data-sv-gruppe]").forEach(r => r.addEventListener("click", (e) => {
@@ -2094,16 +2118,21 @@ ${mehrAuf(1)}
       laengeFotosZeigen(0);
       const z = box.querySelector("#sv-fotos-info"); if (!z) return;
       const an = w.fotos.filter((_, i) => !w.fotosAus.has(i));
+      const mt = box.querySelector("#va-f-mengen")?.closest(".sv-zutat-teil"); if (mt) mt.hidden = !w.fotos.length;   // 31.12.2026 — ohne Fotos nichts zu zählen
       if (!w.fotos.length) { z.textContent = ""; return; }
       // 26.10.2026 (Klicktest) — Fotos ausgeschaltet: kein „0 Fotostopps … passen nicht alle“
       const fan = box.querySelector("#sv-fotos-an"); if (fan && !fan.checked) { z.textContent = ""; return; }
       let n;
       if (fotoArtJetzt() === "gross") {
         n = stoppsJetzt().filter(x => !x.clip).length;
-        z.textContent = T("schnell.fotos_info", "{n} Fotostopps · je {s} s, von der Länge abgezogen").replace("{n}", n).replace("{s}", STOPP_KOSTEN);
+        // 31.12.2026 — die gewählte Haltedauer nennen (stand immer „3 s“ da), und ohne Halt keine „Fotostopps“
+        z.textContent = ASS && !halteAn() ? T("schnell.fotos_info_ohne", "{n} Fotos · ohne Halt, die Fahrt läuft weiter").replace("{n}", n)
+          : T("schnell.fotos_info", "{n} Fotostopps · je {s} s, von der Länge abgezogen").replace("{n}", n)
+            .replace("{s}", (Math.round(STOPP_KOSTEN * ((ASS && HALT_FAKTOR[w.halteDauer]) || 1) * 10) / 10).toLocaleString(window.rzSprachCode ? window.rzSprachCode() : "de"));
       } else {
         n = ohneHaltJetzt().length;
-        z.textContent = T("schnell.fotos_info_ohne", "{n} Fotos · ohne Halt, die Fahrt läuft weiter").replace("{n}", n);
+        z.textContent = ASS && fotoArtJetzt() === "sofortbild" && halteAn() ? T("va.fotos_info_halt", "{n} Sofortbilder · die Fahrt hält jedes Mal kurz an").replace("{n}", n)
+          : T("schnell.fotos_info_ohne", "{n} Fotos · ohne Halt, die Fahrt läuft weiter").replace("{n}", n);
       }
       // 03.12.2026 — selbst gewählte kommen alle rein; sagen, um wie viel das Video dafür länger wird
       const nP = an.filter(f => istPflicht(f)).length, lz = laengerS();
@@ -2666,6 +2695,17 @@ ${mehrAuf(1)}
       const gm = box.querySelector("#va-glut-mehr"); if (gm) gm.hidden = !(glutSek > 0);
     }
     /** 06.11.2026 — was für Röhre/Nachglühen gilt: die eigene Wahl im Assistenten (w.ls) oder sonst der Wert im Projekt. */
+    // 31.12.2026 — Grundwerte für „Wie die Karte“: was beim Öffnen im Projekt stand; was der Assistent dort schon früher selbst
+    // gewählt hatte, wie in einem neuen Projekt (core/sessions.py)
+    const LS_GRUND = (() => {
+      const a = (() => { try { const pj = getActiveProject(); return (pj && pj.id === P.id && pj.animator) || {}; } catch (_) { return {}; } })();
+      const alt = (VW && VW.stil && VW.stil.linie) || {};
+      const w0 = (key, projekt, neu) => (alt[key] == null && projekt != null) ? projekt : neu;
+      const l3 = w0("roehre", a.linie_3d, "roehre"), sek = +w0("glut", alt.glutSek == null ? a.nachgluehen_sek : null, 1.5) || 0;
+      return { strich: w0("strich", a.line_style, "solid"), schatten: +w0("schatten", a.shadow_strength ?? document.getElementById("anim-shadow-strength")?.value, 0) > 0, roehre: l3 === "roehre", spur: l3 === "spur",
+               kopf: w0("kopf", a.kopf_3d, "kometpfeil"), glanz: +w0("glanz", a.roehre_glanz, 0.35), glut: sek > 0, glutSek: sek > 0 ? sek : 1.5,
+               glutLook: w0("glutLook", a.glut_look, "linie") };
+    })();
     function r3Stand() {
       const ls = w.ls || {}, wert = (id, std) => { const e = document.getElementById(id); return e ? e.value : std; };
       const pSek = parseFloat(wert("anim-nachgluehen", "0")) || 0;
@@ -2686,6 +2726,7 @@ ${mehrAuf(1)}
       // 12.10.2026 — zwei Bildkarten (Clip) statt Häkchen; Dauer und Heranfahren nur beim Anhalten
       box.querySelectorAll("[data-va-h-art]").forEach(b => { b.classList.toggle("is-on", (b.dataset.vaHArt === "an") === (!pip && halteAn())); b.disabled = pip; });
       const teil = box.querySelector("#va-h-an-teil"); if (teil) teil.hidden = pip || !halteAn();
+      const kr = box.querySelector("#va-h-kreisen")?.closest("label"); if (kr) kr.hidden = w.fotoPause === "stehen";   // 31.12.2026 — ohne Heranfahren steht die Kamera
       const lead = box.querySelector("#va-h-lead");
       if (lead) {
         let n = 0; try { n = stoppsJetzt().filter(x => x.imageSrc && !x.clip).length + (fotoArtJetzt() !== "gross" ? ohneHaltJetzt().length : 0); } catch (_) {}
@@ -2694,19 +2735,19 @@ ${mehrAuf(1)}
       }
       if (box.__vaHalteGebunden) return;
       box.__vaHalteGebunden = true;
-      box.querySelector("#va-h-alle")?.addEventListener("change", (e) => { w.halteAlle = !!e.target.checked; vaHalte(); vaLive(); });
+      box.querySelector("#va-h-alle")?.addEventListener("change", (e) => { w.halteAlle = !!e.target.checked; vaHalte(); try { fotosInfo(); } catch (_) {} vaLive(); });
       box.querySelector("#va-h-art")?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-va-h-art]"); if (!b || b.disabled) return;
         const cb = box.querySelector("#va-h-alle"), an_ = b.dataset.vaHArt === "an";
         if (cb && cb.checked !== an_) { cb.checked = an_; cb.dispatchEvent(new Event("change", { bubbles: true })); }
       });
-      box.querySelector("#va-h-heran")?.addEventListener("change", (e) => { w.fotoPause = e.target.checked ? "heran" : "stehen"; vaLive(); });
+      box.querySelector("#va-h-heran")?.addEventListener("change", (e) => { w.fotoPause = e.target.checked ? "heran" : "stehen"; vaHalte(); vaLive(); });
       box.querySelector("#va-h-kreisen")?.addEventListener("change", (e) => { w.fotoKreisen = e.target.checked; vaLive(); });
       box.querySelector("#va-h-dauer")?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-va-h-dauer]"); if (!b) return;
         w.halteDauer = b.dataset.vaHDauer;
         box.querySelectorAll("[data-va-h-dauer]").forEach(x => x.classList.toggle("is-on", x === b));
-        try { mehrfachZeigen(); } catch (_) {}   // 15.11.2026 — Zusatzlänge der weiteren Fotos
+        try { fotosInfo(); mehrfachZeigen(); } catch (_) {}   // 15.11.2026 — Zusatzlänge der weiteren Fotos
         vaLive();
       });
     }
@@ -2732,6 +2773,7 @@ ${mehrAuf(1)}
     }
     function vaKamera() {
       const fahrt = box.querySelector("#va-k-fahrt"); if (fahrt) fahrt.hidden = w.kamera !== "fahrt";
+      const kr = box.querySelector("#va-k-rahmen"); if (kr) kr.hidden = w.kamera !== "fahrt";
       const hf = box.querySelector("#va-hoehe-feld"); if (hf) hf.hidden = w.kamera === "fest" || (w.kamera === "fahrt" && !!(FLUGSTILE[w.flug] || {}).nah);
       const liste = box.querySelector("#va-k-momente");
       if (liste) {
@@ -2956,10 +2998,22 @@ ${mehrAuf(1)}
     function laengerS() {
       try {
         const st = stoppsJetzt();
-        let z = (st.ueberS || 0) * ((ASS && HALT_FAKTOR[w.halteDauer]) || 1);
-        if (fotoArtJetzt() !== "gross") z += ohneHaltJetzt().ueberS || 0;
+        const hf = (ASS && HALT_FAKTOR[w.halteDauer]) || 1;
+        let z = (st.ueberS || 0) * hf;
+        // 31.12.2026 — „Lang“: die Mehrzeit je Halt kommt obendrauf statt der Fahrt zu fehlen (5 Halte ließen ihr 4,5 s)
+        if (hf > 1 && halteAn()) z += Math.max(0, st.filter(x => !x.clip).length * STOPP.sek - (st.ueberS || 0)) * (hf - 1);
+        if (fotoArtJetzt() !== "gross") {
+          const o = ohneHaltJetzt(), ueber = o.ueberS || 0;
+          z += ueber + sofortHaltS(o.length, animSJetzt() + ueber);
+        }
         return Math.round(z);
       } catch (_) { return 0; }
+    }
+    /** 31.12.2026 — Sofortbilder, die anhalten: Die Halte gehen von der Fahrt ab (8 Fotos = 29 s von 33 s, die Strecke raste in
+     *  4 s vorbei). Wie bei großen Fotos bleibt der Fahrt mindestens die halbe Zeit, darüber hinaus wird das Video länger. */
+    function sofortHaltS(n, animS) {
+      if (!ASS || !n || fotoArtJetzt() !== "sofortbild" || !halteAn()) return 0;
+      return Math.max(0, n * (STOPP.sek * (HALT_FAKTOR[w.halteDauer] || 1) + 0.6) - animS * 0.5);   // 0,6 s = sanftes Anhalten und Losfahren
     }
     window.__rzSvLaenger = laengerS;   // Prüfstand (nur solange der Dialog offen ist)
     /** 03.12.2026 — alle Pfade, die ins Video kommen, auch die weiteren Fotos an einem Halt (und in der Collage); sonst
@@ -3032,7 +3086,6 @@ ${mehrAuf(1)}
     const schilderJetzt = () => {
       const st = stoppsJetzt().concat(fotoArtJetzt() === "sofortbild" ? ohneHaltJetzt().map(k => sofortbildSchild(k, w.sofortGroesse, !!w.collage)) : [])
         .sort((a, b) => a.__bei - b.__bei);
-      if (w.fotoPause === "stehen") st.forEach(x => { if (x.stopp && !x.clip) x.stopp_kamera = false; });   // F-5: Pause ohne Heranfahren
       // 14.10.2026 — „Einmal ums Foto kreisen“: an jedem Fotostopp mit Kamera (nicht bei Clips)
       // 11.10.2026 — Assistent, Stufe „Halte“: an allen Foto-Schildern oder an keinem; Dauer kurz/normal/lang
       if (ASS) {
@@ -3052,6 +3105,8 @@ ${mehrAuf(1)}
           if (Array.isArray(x.weitere) && x.weitere.length && f !== 1) x.stopp_weitere_s = Math.max(1, Math.round(WEITERES_S * f * 10) / 10);   // 15.11.2026
         });
       }
+      // F-5: Pause ohne Heranfahren — 31.12.2026 erst hier: Sofortbilder bekommen ihren Halt gerade eben
+      if (w.fotoPause === "stehen") st.forEach(x => { if (x.stopp && !x.clip) x.stopp_kamera = false; });
       if (w.fotoKreisen) st.forEach(x => { if (x.stopp && !x.clip && x.stopp_kamera !== false) x.stopp_kreisen = true; });
       letztesFotoLaenger(st, animSJetzt());
       const lbListe = w.lbWahl ? w.lb.filter((x, i) => w.lbWahl.has(i)) : w.lb;
@@ -3215,7 +3270,7 @@ ${mehrAuf(1)}
         if (ASS && Array.isArray(st.hl_arten)) w.hlArten = new Set(st.hl_arten.filter(a => HL_ARTEN.includes(a)));
         if (ASS) {
           if (["nah", "mittel", "hoch"].includes(st.hoehe)) { w.hoehe = st.hoehe; box.querySelectorAll("[data-va-hoehe]").forEach(b => b.classList.toggle("is-on", b.dataset.vaHoehe === w.hoehe)); }
-          if (typeof st.laufpunkt === "string" && st.laufpunkt) { if (["arrow", "dot", "aus"].includes(st.laufpunkt)) w.lp = st.laufpunkt; else { w.lp = "fahrzeug"; w.lpFz = st.laufpunkt; } }
+          if (typeof st.laufpunkt === "string" && st.laufpunkt) { if (["arrow", "dot", "leucht", "aus"].includes(st.laufpunkt)) w.lp = st.laufpunkt; else { w.lp = "fahrzeug"; w.lpFz = st.laufpunkt; } }
           vaDrohneHalten(w);   // 10.11.2026 — Drohnenflug behält die Drohne
           if (st.linie && typeof st.linie === "object") w.ls = Object.assign({}, st.linie);
           if (st.beschriftung && typeof st.beschriftung === "object") w.beschr = Object.assign({}, st.beschriftung);
@@ -3359,14 +3414,23 @@ ${mehrAuf(1)}
     };
     /** Folgen (genordet): die App setzt je Tour eine Höhe (anim-zoom) — Nah/Hoch darauf. Die Basis nur neu lesen, wenn dort
      *  nicht mehr unser Wert steht (sonst wanderte „Hoch“ bei jedem Schreiben weiter nach oben; Klicktest Web 25.10.2026). */
-    let fzBasis = null, fzGesetzt = null;
+    // 31.12.2026 — beim erneuten Öffnen steht dort schon unser Wert samt Zuschlag vom letzten Mal: den zuerst abziehen,
+    // sonst rückte die Kamera mit jedem Öffnen eine Stufe näher (15,5 → 16,7 → 17,9)
+    let fzBasis = null, fzGesetzt = null, fzVor = null;
+    let fzAlt = (VW && VW.letzte.kamera === "folgen") ? (VA_FOLGEN_HOEHE[VW.letzte.hoehe] || 0) : 0;
+    /** Höhe für „Folgen“: Basis + Nah/Mittel/Hoch. `fzVor` = der Wert vor dem letzten Setzen: steht er noch (oder kurz wieder)
+     *  im Regler, war das keine Änderung von Hand. */
+    const vaFolgenSoll = () => {
+      const z = document.getElementById("anim-zoom"); if (!z || w.kamera !== "folgen") return null;
+      const jetzt = +z.value || 12, ist = (x) => x != null && Math.abs(jetzt - x) <= 0.01;
+      if (fzBasis == null || !(ist(fzGesetzt) || ist(fzVor))) { fzBasis = jetzt - fzAlt; fzAlt = 0; }
+      const soll = Math.round(Math.max(+z.min || 0, Math.min(+z.max || 18, fzBasis + (VA_FOLGEN_HOEHE[w.hoehe] || 0))) * 1000) / 1000;
+      if (fzGesetzt == null || Math.abs(soll - fzGesetzt) > 0.001) { fzVor = jetzt; fzGesetzt = soll; }
+      return soll;
+    };
     const vaFolgenHoehe = () => {
-      if (w.kamera !== "folgen") return;
-      const z = document.getElementById("anim-zoom"); if (!z) return;
-      if (fzBasis == null || fzGesetzt == null || Math.abs(+z.value - fzGesetzt) > 0.01) fzBasis = +z.value || 12;
-      const soll = Math.max(+z.min || 0, Math.min(+z.max || 18, fzBasis + (VA_FOLGEN_HOEHE[w.hoehe] || 0)));
-      fzGesetzt = soll;
-      if (Math.abs(+z.value - soll) > 0.01) { z.value = String(soll); z.dispatchEvent(new Event("input", { bubbles: true })); z.dispatchEvent(new Event("change", { bubbles: true })); }
+      const z = document.getElementById("anim-zoom"), soll = vaFolgenSoll();
+      if (soll != null && Math.abs(+z.value - soll) > 0.01) { z.value = String(soll); z.dispatchEvent(new Event("input", { bubbles: true })); z.dispatchEvent(new Event("change", { bubbles: true })); }
     };
     /** In das offene Projekt schreiben: ein ⌘Z-Schritt („Schnell-Video übernommen"), vorher ein Arbeitsstand.
      *  11.10.2026 — Video-Assistent: `modus = "live"` schreibt nach jeder Stufe OHNE ⌘Z-Schritt (das Fenster bleibt
@@ -3391,6 +3455,9 @@ ${mehrAuf(1)}
       // rechnete die Tempo-Kurve mit ihr weiter und schrieb die alte Dauer zurück ins Feld (12,8 statt 33 s)
       voll.tempo_rate = null; voll.tempo_basis = null;
       if (ASS) vaPatch(voll);
+      // Folgen: die Höhe gleich mitschreiben — sonst stellte das nächste Schreiben den alten Wert aus dem Projekt zurück.
+      // Beim ersten Wechsel zu „Folgen“ steht im Regler noch die Höhe der Tour, das ist die Basis
+      if (ASS && (typeof window.getActiveMod !== "function" || window.getActiveMod() === "animator")) { const fz = vaFolgenSoll(); if (fz != null) voll.static_zoom = fz; }
       // 16.11.2026 — von Hand Geändertes in den Einblendungen behalten (vaContainerMischen)
       if (Array.isArray(voll.container)) {
         try {
@@ -3461,6 +3528,7 @@ ${mehrAuf(1)}
       try { window.__rzUndoApplying = true; if (ASS) vaFolgenHoehe(); const n = (window.__rzSchnellKamera && !(ASS && w.kamera && w.kamera !== "fahrt")) ? window.__rzSchnellKamera(kursOpts(w)) : 0; applog("info", `[schnell] ${live ? "live" : "übernommen"} in ${P.id} · Look ${look ? "behalten" : "neu"} · Blickrichtung ${n} Keyframes`); }
       catch (e) { try { applog("warn", "[schnell] Blickrichtung: " + e); } catch (_) {} }
       finally { setTimeout(() => { window.__rzUndoApplying = false; }, 0); }
+      if (ASS) nahMeter(box, w);   // neue Länge = anderer Abstand
       // Highlight-Schilder abgleichen — bis der Track mit den neuen Einstellungen steht (max. ~6 s)
       // (ohne Highlights einmal abgleichen: entfernt vorhandene automatische Highlight-Schilder)
       if (!patch.highlights_enabled) { try { if (window.__rzHlAbgleichen) window.__rzHlAbgleichen(); } catch (_) {} }
@@ -3566,7 +3634,10 @@ ${mehrAuf(1)}
       box.addEventListener("change", (e) => { if (inStufe(e.target)) vaLive(); });
       // 17.11.2026 (Klicktest) — ein Klick in ein Textfeld (auch über sein <label>) ändert nichts: geschrieben wird erst bei „change“
       const textfeld = (el) => !!(el && el.matches && el.matches("input:not([type]), input[type=text], input[type=number], textarea"));
-      box.addEventListener("click", (e) => { const b = e.target.closest("button, label, [data-sv-foto], [data-va-look]"); if (!b || !inStufe(b)) return;
+      // 31.12.2026 — über den Weg des Klicks statt `closest`: zeichnet der erste Handler die Liste neu (Fotokacheln), hängt das
+      // angeklickte Element nicht mehr im Fenster, und ein abgewähltes Foto blieb im Video
+      box.addEventListener("click", (e) => { const weg = e.composedPath().filter(x => x.matches), b = weg.find(x => x.matches("button, label, [data-sv-foto], [data-va-look]"));
+        if (!b || !weg.some(x => x.matches("[data-va]")) || weg.some(x => x.matches("#va-vorlage-name, #va-vorlage-speichern"))) return;
         if (textfeld(e.target) || (b.matches("label") && textfeld(b.querySelector("input, textarea")))) return;
         vaLive(); });
     }
@@ -3925,6 +3996,10 @@ ${mehrAuf(1)}
         const v = b.dataset.vaLp;
         if (v.startsWith("k:")) { w.ls = Object.assign({}, w.ls, { kopf: v.slice(2) }); vaLinie(); vaLive(); return; }   // Kopf der Röhre
         w.lp = v;
+        if (v === "fahrzeug") {   // 31.12.2026 — ohne gültiges Fahrzeug blieb der alte Laufpunkt stehen und die Auswahl war leer
+          const da = [...(box.querySelector("#va-lp-fz")?.options || [])].map(o => o.value);
+          if (da.length && !da.includes(w.lpFz)) w.lpFz = da.includes("wanderer") ? "wanderer" : da[0];
+        }
         if (r3Stand().roehre) w.ls = Object.assign({}, w.ls, { kopf: "punkt" });   // der gewählte Laufpunkt fährt auf der Röhre
         vaLinie(); vaLive();
       });
@@ -3947,7 +4022,15 @@ ${mehrAuf(1)}
       box.querySelector("#va-r3-glanz")?.addEventListener("change", (e) => lsSetz({ glanz: +e.target.value }));
       box.querySelector("#va-glut-sek")?.addEventListener("input", (e) => { const v_ = box.querySelector("#va-glut-sek-v"); if (v_) v_.textContent = (+e.target.value).toLocaleString(window.rzSprachCode ? window.rzSprachCode() : undefined) + " s"; });
       box.querySelector("#va-glut-sek")?.addEventListener("change", (e) => lsSetz({ glut: true, glutSek: +e.target.value }));
-      box.querySelector("#va-ls-zurueck")?.addEventListener("click", () => { w.ls = {}; w.ghost = null; vaLinie(); vaLive(); });
+      box.querySelector("#va-ls-zurueck")?.addEventListener("click", () => {
+        // 31.12.2026 — Farbe, Breite, Kontur und Leuchten bringt der Kartenstil mit; Strichart, Schatten, Röhre/Spur und
+        // Nachglühen kennt er nicht: die ausdrücklich auf den Stand vor der eigenen Wahl zurück, sonst blieben sie stehen
+        const war = w.ls || {}, neu = {};
+        Object.keys(LS_GRUND).forEach(k => { if (war[k] != null) neu[k] = LS_GRUND[k]; });
+        if (neu.glutSek != null) neu.glut = LS_GRUND.glut;
+        if (neu.roehre != null) neu.spur = LS_GRUND.spur;
+        w.ls = neu; w.ghost = null; vaLinie(); vaLive();
+      });
       // 15.11.2026 — mehrere Fotos einer Stelle als Collage (ohne Halt)
       box.querySelector("#va-collage")?.addEventListener("change", (e) => {
         w.collage = !!e.target.checked;

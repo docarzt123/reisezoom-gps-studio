@@ -29,11 +29,35 @@ Wer das vergisst, baut denselben Fehler zum vierten Mal.
 from __future__ import annotations
 
 import os
+import socket
 import ssl
 
-__all__ = ["ssl_context", "install_default_ca"]
+__all__ = ["ssl_context", "install_default_ca", "ipv4_zuerst"]
 
 _CTX: ssl.SSLContext | None = None
+
+# 31.12.2026 (Luftbild Hamburg) — ein Dienst mit IPv6-Adresse, die nicht antwortet: Python probiert die Adressen der
+# Reihe nach und hing je Kachel bis zum Zeitlimit (30 s) an IPv6, über IPv4 kommt sie in 0,1 s. Für solche Hosts steht
+# IPv4 vorn; IPv6 bleibt als zweiter Versuch. Alle anderen Hosts behalten die Reihenfolge des Systems.
+_IPV4_ZUERST: set[str] = set()
+_getaddrinfo_system = None
+
+
+def ipv4_zuerst(host: str) -> None:
+    """`host` künftig zuerst über IPv4 ansprechen (gilt für alle Verbindungen dieses Prozesses)."""
+    global _getaddrinfo_system
+    _IPV4_ZUERST.add(host.lower())
+    if _getaddrinfo_system is not None:
+        return
+    _getaddrinfo_system = socket.getaddrinfo
+
+    def getaddrinfo(host, *args, **kwargs):
+        treffer = _getaddrinfo_system(host, *args, **kwargs)
+        if isinstance(host, str) and host.lower() in _IPV4_ZUERST:
+            treffer = sorted(treffer, key=lambda a: a[0] != socket.AF_INET)
+        return treffer
+
+    socket.getaddrinfo = getaddrinfo
 
 
 def _ca_datei() -> str | None:

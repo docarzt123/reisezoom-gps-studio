@@ -133,7 +133,28 @@ def _takt(region: Optional[dict]) -> float:
 
 
 def _cache_suffix(region: Optional[dict], z: int) -> str:
-    return SEA_MASK_VERSION if (region is not None and region.get("sea_mask") and z <= SEA_MASK_MAX_Z) else ""
+    s = SEA_MASK_VERSION if (region is not None and region.get("sea_mask") and z <= SEA_MASK_MAX_Z) else ""
+    return s + (f"#t{region['tiefen']}" if region is not None and region.get("tiefen") else "")
+
+
+def tiefen_aufhellen(body: bytes, ct: str, staerke: float) -> tuple[bytes, str]:
+    """31.12.2026 — dunkle Stellen eines Luftbilds anheben (`tiefen` der Region, höchster Zuschlag in Helligkeitsstufen).
+    Hamburg liefert die Alster fast schwarz-braun; mit unserer Sättigung und dem Kontrast wurde sie im Video pechschwarz.
+    Der Zuschlag fällt mit der 4. Potenz ab: 20 → 20 + 0,72 · staerke, ab ~120 praktisch unverändert. Alpha bleibt."""
+    try:
+        from io import BytesIO
+        from PIL import Image
+        im = Image.open(BytesIO(body))
+        im = im.convert("RGBA" if "png" in ct else "RGB")
+        kurve = [min(255, round(v + staerke * (1 - v / 255) ** 4)) for v in range(256)]
+        im = im.point(kurve * 3 + (list(range(256)) if im.mode == "RGBA" else []))
+        out = BytesIO()
+        if "png" in ct:
+            im.save(out, format="PNG", compress_level=3); return out.getvalue(), "image/png"
+        im.save(out, format="JPEG", quality=90); return out.getvalue(), "image/jpeg"
+    except Exception as e:      # noqa: BLE001 — lieber das Original als keine Kachel
+        _log.debug("tiefen_aufhellen: %s", e)
+        return body, ct
 
 
 def _eltern_ersatz(region_id: str, z: int, x: int, y: int, transparent: bool, cache_dir) -> Optional[bytes]:
@@ -287,12 +308,15 @@ TILE_OUT_PX = 512           # überabgetastete Kacheln auf diese Kantenlänge ve
 def oversample_factor(region: dict, z: int) -> int:
     """Wie viel größer (Faktor) eine WMS-Kachel angefordert wird, damit der
     Dienst das Mosaik der `scale_z`-Skala rendert (PNOA: sonst Farbkante)."""
+    if not region.get("wms"):
+        return 1
+    fein = 2 if z <= int(region.get("fein_bis") or -1) and z >= 10 else 1   # 31.12.2026 (Hamburg): Dienst lässt Pixel aus → 512 px
     sz = region.get("scale_z")
-    if not sz or not region.get("wms") or z >= sz:
-        return 1
+    if not sz or z >= sz:
+        return fein
     if z < int(sz) - 2:            # z ≤ 11: selbst 4× reicht nicht mehr (gemessen), nur teuer — lassen
-        return 1
-    return int(min(OVERSAMPLE_MAX, 2 ** (int(sz) - z)))
+        return fein
+    return int(max(fein, min(OVERSAMPLE_MAX, 2 ** (int(sz) - z))))
 
 
 def upstream_url(region: dict, z: int, x: int, y: int, transparent: bool = False) -> str:
@@ -314,7 +338,7 @@ def wms_oversample_url(url: str):
     if "SERVICE=WMS" not in url or "WIDTH=256&HEIGHT=256" not in url:
         return url, 1
     region = next((r for r in ms.ORTHO_REGIONS if r.get("wms") and url.startswith(r["wms"]["base"])), None)
-    if region is None or not region.get("scale_z"):
+    if region is None or not (region.get("scale_z") or region.get("fein_bis")):
         return url, 1
     m = re.search(r"BBOX=([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)", url)
     if not m:
@@ -814,7 +838,7 @@ def _fetch_tile_roh(region_id: str, z: int, x: int, y: int, transparent: bool,
     if terrain:
         _suffix = (CLAMP_KEY_SUFFIX if mh else AWS_KEY_SUFFIX) if klemmen else ""   # geklemmt und roh liegen unter verschiedenen Schlüsseln
     else:
-        _suffix = SEA_MASK_VERSION if (region is not None and region.get("sea_mask") and z <= SEA_MASK_MAX_Z) else ""
+        _suffix = _cache_suffix(region, z)
     cp = cache_path(Path(cache_dir), url + _suffix) if cache_dir else None   # eigener Schlüssel je Nachbearbeitung
     if cp is not None and cache_fresh(cp):
         try:
@@ -891,6 +915,8 @@ def _fetch_tile_roh(region_id: str, z: int, x: int, y: int, transparent: bool,
     elif region is not None and not keine_abdeckung:
         if oversample_factor(region, z) > 1:
             body, ct = downscale_tile(body, ct)
+        if region.get("tiefen"):
+            body, ct = tiefen_aufhellen(body, ct, region["tiefen"])
         if region.get("sea_mask") and z <= SEA_MASK_MAX_Z:
             body, ct = apply_sea_mask(body, ct, z, x, y, cache_dir)
     if cp is not None and len(body) < 8_000_000:

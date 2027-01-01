@@ -42,8 +42,9 @@ def git(*args: str) -> str:
 
 # 05.10.2026 (Audit F-10): eine neue, noch nicht eingecheckte Code-Datei (z. B. core/inhalt.py) machte den Stand nicht
 # „unsauber" — die Suite lief grün, weil die Datei auf der Platte lag, der Commit ohne sie wäre aber kaputt.
+# 31.12.2026: in ui/ und modules/ zählt jede neue Datei — neue .mp4-Clips fehlten im Stempel von 0.9.886.
 # 26.12.2026: auch neue Symbole, Bilder, Schriften und Skripte — sonst galt ein Tag mit einer neuen .svg als „nicht getestet".
-CODE_NEU = re.compile(r"^(app\.py|(core|scripts)/.+\.(py|sh|json|js)|(modules|ui)/.+\.(js|css|html|json|svg|png|jpe?g|webp|woff2?|ttf)"
+CODE_NEU = re.compile(r"^(app\.py|(core|scripts)/.+\.(py|sh|json|js)|(modules|ui)/.+"
                       r"|i18n/.+\.json|requirements\.txt|.+\.spec)$")
 
 

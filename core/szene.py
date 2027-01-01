@@ -390,6 +390,39 @@ async def _gelaende_nachladen(page, max_runden: int = 2, melden=None, is_cancell
     return (await (_mit_meldung(aw, melden, is_cancelled) if melden else aw)) or {}
 
 
+_MITTE_HOEHE_JS = """() => { const m = window.__rzLetzteKarte; try {
+  if (!m || !m.getTerrain || !m.getTerrain()) return null;
+  const v = m.getCenterElevation ? m.getCenterElevation() : (m.transform && m.transform.elevation);
+  return typeof v === "number" && isFinite(v) ? v : null; } catch (_) { return null; } }"""
+
+
+async def _anfang_hoehe_ruhig(page, t: float, max_runden: int = 12, pause_s: float = 0.25) -> int:
+    """01.01.2027 — vor dem ERSTEN Bild einer frischen Seite: Geländehöhe unter der Bildmitte abwarten. Auf einem
+    ausgelasteten Rechner meldet die Karte „geladen“, rechnet die Mitte aber noch mit der groben Höhenkachel — Bild 1 stand
+    410 m falsch, ab Bild 2 stimmte es (Kamerasprung). Neu springen, bis die Höhe dreimal hintereinander gleich ist
+    (≤ 0,5 m). Ohne Gelände kostet es nichts. Gibt die Zahl der Runden zurück."""
+    alt = await page.evaluate(_MITTE_HOEHE_JS)
+    if alt is None:
+        return 0
+    nr = await page.evaluate("() => window.__rzBildNr || 0")
+    gleich = runde = 0
+    while runde < max_runden and gleich < 2:
+        runde += 1
+        await asyncio.sleep(pause_s)
+        await page.evaluate(f"() => window.__rzPreviewStep.seek({t:.6f})")
+        await page.evaluate(_WARTE_BILD_JS)
+        await _gelaende_nachladen(page, 2)
+        neu = await page.evaluate(_MITTE_HOEHE_JS)
+        if neu is not None and abs(neu - alt) <= 0.5:
+            gleich += 1
+        else:
+            _log.info("Szene: Geländehöhe am Anfang noch in Bewegung (%s → %s m) — warte", alt, neu)
+            gleich = 0
+        alt = neu if neu is not None else alt
+    await page.evaluate("(n) => { window.__rzBildNr = n; }", nr)   # Warterunden zählen nicht als Anlauf-Bilder
+    return runde
+
+
 def _gelaende_warnen(wo: str, dem: dict) -> None:
     if dem and (dem.get("errored") or dem.get("loading")):
         _log.warning("Szene %s: Geländekacheln unvollständig (fehlerhaft %d, ladend %d, Runden gesamt %d) — "
@@ -949,12 +982,26 @@ def _bild_haengt(e: BaseException) -> bool:
     return "screenshot" in t and "timeout" in t
 
 
+class BildSchwarz(RuntimeError):
+    """31.12.2026 — der Render-Browser liefert mitten im Video nur noch schwarze Bilder (Seite lebt, keine Fehlermeldung;
+    gesehen bei drei Renders zugleich mit 2,6 GB freiem Speicher: 15 von 21 s schwarz, Render meldete „fertig“)."""
+
+
+SCHWARZ_AB = 0.98      # Anteil schwarzer Bildpunkte, ab dem ein Bild als ausgefallen gilt
+
+
+def _ploetzlich_schwarz(shot: bytes, letztes_gutes: int) -> bool:
+    """Ist das Bild schwarz, obwohl das vorige es nicht war? Zuerst die Dateigröße (kostet nichts): ein schwarzes Bild ist
+    viel kleiner als ein Kartenbild; nur dann wird es geöffnet und nachgemessen."""
+    return letztes_gutes > 0 and len(shot) < 0.4 * letztes_gutes and A._frame_black_ratio(shot) >= SCHWARZ_AB
+
+
 def _browser_weg(e: BaseException) -> bool:
     """Ist der Fehler „Treiber oder Browser nicht mehr da“ (→ Neustart), nicht ein Fehler in der Seite?"""
     if isinstance(e, A.RenderCancelled):
         return False
     t = str(e).lower()
-    return any(m in t for m in _WEG_MUSTER) or _bild_haengt(e)
+    return any(m in t for m in _WEG_MUSTER) or _bild_haengt(e) or isinstance(e, BildSchwarz)
 
 
 async def _treiber_ende(cm) -> str:
@@ -1100,6 +1147,8 @@ async def kamera_export(cfg, *, api, projekt_id: str, ziel: str, params: Optiona
                 await page.evaluate(f"() => window.__rzPreviewStep.seek({t:.6f})")
                 await page.evaluate(_WARTE_BILD_JS)
                 await _gelaende_nachladen(page, 2)
+                if frame == 0:
+                    await _anfang_hoehe_ruhig(page, t)
                 bilder[frame] = await _kamera_bild(page, frame, t)
                 if frame % 10 == 0:
                     emit(0.05 + 0.9 * (frame + 1) / total_frames, f"Kamera {frame + 1} / {total_frames}")
@@ -1472,6 +1521,8 @@ async def render_szene(cfg, *, api, projekt_id: str, params: Optional[dict] = No
             frame = 0
             _neustarts = 0
             _nach_neustart = -1
+            _gut_gross = 0            # Dateigröße des letzten nicht schwarzen Bilds (31.12.2026, s. BildSchwarz)
+            _schwarz_wache = not (bool(getattr(cfg, "transparent_background", False)) or _nur)
             while frame < total_frames:
                 if _nur and frame > _nur_max:
                     break
@@ -1515,6 +1566,8 @@ async def render_szene(cfg, *, api, projekt_id: str, params: Optional[dict] = No
                     if _dem and (_dem.get("errored") or _dem.get("loading")) and not _dem_warnt:
                         _dem_warnt = True
                         _gelaende_warnen(f"Frame {frame + 1}", _dem)
+                    if frame == 0 or frame == _nach_neustart:
+                        await _anfang_hoehe_ruhig(page, t)
                     if _nur:
                         # 29.10.2026 — Einzelbilder (--frames/--thumbs): nach dem Bündelsprung lädt die Karte die Stelle zum
                         # ersten Mal; eine langsame Quelle (Luftbild Brandenburg) brauchte länger als die 5 s je Bild →
@@ -1571,6 +1624,25 @@ async def render_szene(cfg, *, api, projekt_id: str, params: Optional[dict] = No
                             await asyncio.sleep(0.5)
                             await page.evaluate(_WARTE_BILD_JS)
                             shot = await A._grab_frame(page, cfg)
+                    # 31.12.2026 — wird das Bild mittendrin schwarz: neu greifen, sonst Render-Browser neu starten und bei
+                    # diesem Bild weitermachen. Ist es auch danach schwarz, gehört es so (dann keine weitere Prüfung).
+                    if _schwarz_wache and _ploetzlich_schwarz(shot, _gut_gross):
+                        for _k in range(4):
+                            await asyncio.sleep(0.5)
+                            await page.evaluate(_WARTE_BILD_JS)
+                            shot = await A._grab_frame(page, cfg)
+                            if not _ploetzlich_schwarz(shot, _gut_gross):
+                                break
+                        else:
+                            if frame == _nach_neustart:
+                                _schwarz_wache = False
+                                _log.warning("Szene: Bild %d bleibt auch nach dem Neustart schwarz — wird so übernommen", frame + 1)
+                            else:
+                                raise BildSchwarz(_i18n.t_aktiv("szene.schwarz", "Die Grafik liefert nur noch schwarze Bilder (oft zu wenig "
+                                                  "Arbeitsspeicher). Schließe andere Programme oder andere Renders und versuche es noch einmal."))
+                        _still_ref, _still_n = shot, 0
+                    if len(shot) > _gut_gross * 0.4:
+                        _gut_gross = len(shot)
                     _t = time.perf_counter()
                     if _nur:
                         NUR_PNG.append(_png_schreiben(shot, f"{_nur_basis}_{frame}.png", cfg.width, cfg.height))

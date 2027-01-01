@@ -192,7 +192,7 @@ else:
 ci18n.set_i18n_dir(I18N_DIR)
 
 # App-Version — wird im Über-Dialog + im Topbar gezeigt. Bei Release bumpen.
-APP_VERSION = "0.9.886"
+APP_VERSION = "0.9.887"
 
 # ── Cloud ────────────────────────────────────────────────────────────────────
 # War vom 02.09.2026 für die Dauer des Bibliotheks-Umbaus stillgelegt. Seit
@@ -17847,7 +17847,9 @@ class Api:
                     ziel["tempo_rate"] = None
                     ziel["tempo_basis"] = None
                 if "container" in patch:
-                    self._schnell_logo_bild(ziel, (vorgaben.get("animator") or {}).get("watermark"))
+                    # 31.12.2026 — ob ein Logo ins Video kommt, sagt der Schalter im Assistenten. Die Werksvorgaben kennen kein
+                    # Wasserzeichen; ohne den Rückfall flog das Logo hier jedes Mal raus. Nur ein eigenes Bild aus der Vorlage ersetzt es
+                    self._schnell_logo_bild(ziel, (vorgaben.get("animator") or {}).get("watermark") or {"path": "@lockup-white"})
                 signs_vorher = json.loads(json.dumps(p.get("signs") or []))
                 n_fs = self._schnell_schilder_einsetzen(p, schilder)   # 01.10.2026 — Fotostopps (frühere ersetzen)
                 _projekte._angefasst(p)

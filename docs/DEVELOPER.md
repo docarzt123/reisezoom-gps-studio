@@ -3574,6 +3574,25 @@ werden in app.py an `_vm` gehängt. Der Foto-Bestand hat zusätzlich seinen eige
 (`scanKlartextHtml`, Zustand `art/aktuell/zwischen/fertig_um`). Wächter
 `tests/test_vorgang_melden.py`, `tests/test_fotos_klartext.py`.
 
+**Luftbild Hamburg (v0.9.887, 31.12.2026):** `de-hh` ist eine WMS-Zeitreihe, `TIME=2024` steht fest in `base` (belaubt 2022
+hat eine geschlossene Lizenz; bei einem neuen Jahrgang erst die Lizenz prüfen). Zwei neue Felder je Region: `fein_bis` (WMS) =
+Kacheln von z10 bis zu dieser Stufe mindestens mit 512 px anfordern, weil der Dienst beim Verkleinern Pixel auslässt (Korn),
+greift in `oversample_factor()` und damit auch im Render ohne Weiche; `ipv4: True` = Host über `net.ipv4_zuerst()` eintragen.
+Der Dienst hat eine IPv6-Adresse, die nicht antwortet: `urllib` hing je Kachel 30 s, über IPv4 0,1–0,7 s. `ipv4_zuerst()`
+ersetzt `socket.getaddrinfo` einmal je Prozess und sortiert nur für eingetragene Hosts um. Test: `test_luftbild_hamburg.py`. Alster und Fleete sind im Original fast
+schwarz: `tiefen: 34` der Region hebt dunkle Stellen in `tileproxy.tiefen_aufhellen` an (eigener Cache-Schlüssel `#t34`).
+
+**Schwarzes Bild mitten im Render (v0.9.887, 31.12.2026):** Bei knappem Grafikspeicher liefert Chromium nur noch schwarze
+Bilder; die Seite lebt weiter und meldet nichts. `core/szene.py` vergleicht je Bild die Dateigröße mit dem letzten guten Bild und
+misst nur bei einem Einbruch nach (`_ploetzlich_schwarz`): viermal neu greifen, dann `BildSchwarz` → Neustart des Render-Browsers
+bei diesem Bild. Bleibt es danach schwarz, gehört es so (Schnitt auf Schwarz). Zu viele Neustarts: Fehler statt schwarzem Video.
+Test: `tests/test_render_schwarz.py`.
+
+**Erstes Bild erst bei ruhiger Geländehöhe (v0.9.887, 01.01.2027):** Auf einem ausgelasteten Rechner meldet die Karte „geladen“,
+rechnet die Bildmitte aber noch mit einer groben Höhenkachel (Bild 1 stand 410 m falsch). `_anfang_hoehe_ruhig()` springt vor
+Bild 0 und nach einem Neustart des Render-Browsers so oft neu, bis die Mittenhöhe dreimal gleich ist (höchstens 12 Runden;
+ohne Gelände sofort fertig). Gilt für Video und Kamera-Export. Test: `tests/test_anfang_hoehe_ruhig.py`.
+
 **Luftbild-Länder mit eigenem Schlüssel (18.09.2026):** `ORTHO_REGIONS`-Einträge mit
 `key` (Name der Einstellung: `dk_key`, `fi_key`, `linz_key`) und `{key}` in der Kachel-
 vorlage. `mapstyles.set_region_keys()` bekommt die Werte aus den Einstellungen (app.py
@@ -7942,7 +7961,7 @@ Abschnitt], abschnitte:[{art, von, bis}], km}`. Sie läuft durch dieselbe Reise 
 - **Flugstil „Dicht hinterher“ (`verfolger`, CLI `chaser`, 30.12.2026):** `FLUGSTILE.verfolger.nah` = Vorgaben der drei Regler
   (`abstand` Faktor 0,5–3 · `blick` Grad unter der Waagerechten, Neigung = 90 − blick · `punkt` Höhe im Bild in %), `nahVon(w)`
   klemmt. `kamerafahrt` markiert die Zoom-Keyframes der Fahrt mit `nah` (Zoomstufen gegenüber dem Abstand); `__rzSchnellKamera`
-  mit `abstand_f` macht daraus feste `value_absolute`: `_abstandMeter` = max(600 m, 2,2 s Fahrt) × Faktor, `_abstandZoom` aus
+  mit `abstand_f` macht daraus feste `value_absolute`: `_abstandMeter` = max(600 m, 2,2 s Fahrt; über 1,5 km gedämpft mit ^0,3, seit v0.9.887) × Faktor, `_abstandZoom` aus
   Bildwinkel, Breitengrad und Bezugsbreite (unabhängig von der Fenstergröße). Blickrichtung `_kursKeyframes` `modus: "voraus"`:
   Fenster ~5 s Fahrt, 0,75 s voraus, Gauß σ 1…7 s, bis ≤ `dreh_max` (10°/s); der Rest wird vorwärts und rückwärts gedeckelt und
   gemittelt. Test `test_dicht_hinterher.py`.
@@ -9523,6 +9542,16 @@ Marc: „baue den Assistenten so, wie es im Web ist … auch mit den Erklärvide
   kontur_breite/shadow_strength/glow_strength`; Vorab-Strecke → `ghost_track_enabled`.
 - Folgen (genordet): `vaFolgenHoehe()` nach dem Schreiben setzt `#anim-zoom` = Basis + {nah 1,2 · mittel 0 · hoch −0,8};
   die Basis wird nur neu gelesen, wenn dort nicht mehr der eigene Wert steht (sonst wanderte „Hoch“ bei jedem Schreiben).
+  Seit v0.9.887 rechnet `vaFolgenSoll()`; der Wert geht als `static_zoom` gleich im Patch mit (ein zweites Schreiben stellte
+  sonst den alten zurück), beim erneuten Öffnen wird der Zuschlag aus `va_wahl.letzte.hoehe` erst abgezogen.
+- `animatorPatch`: `va.orig` wird NACH `rzLooks.anwenden` festgehalten (v0.9.887) — der Kartenstil färbt die Einblendungen um,
+  sonst galt die Farbe beim nächsten Schreiben als von Hand geändert. Test: `test_videoassistent_kreuz`.
+- Fotohalte und Länge (v0.9.887): `laengerS()` = selbst gewählte Fotos + `sofortHaltS()` (Sofortbilder mit Halt: Halte über der
+  halben Fahrzeit) + Mehrzeit von „Lang“. `stopp_kamera: false` erst NACH dem Setzen der Halte. Test: `test_videoassistent_fotokreuz`.
+- Live-Schreiben bei Klicks hängt an `composedPath()`, nicht an `closest()`: der erste Handler zeichnet die Fotokacheln neu, das
+  angeklickte Element ist dann nicht mehr im Fenster (v0.9.887).
+- „Wie die Karte“: `LS_GRUND` (Stand beim Öffnen, sonst Neuprojekt-Werte) für alles, was der Kartenstil nicht mitbringt;
+  `vaLookLinie()` legt die Linie der Stil-Vorlage (`w.stilAnimator`) über die des Kartenstils.
 - Vorlage folgt der Karte: `LOOK_VORLAGE` (wie `studio.js` im Web). `#sv-vorlagen` bleibt versteckt für die Logik.
 - „?“: `hilfeKnopf(k)`/`hilfeBox(k)` in `feldKopf`/`schalter` (5./4. Parameter); Klick (Capture auf dem Rumpf) füllt die
   Klappe mit `va.w.hilfe_<k>` und den Clips aus `HILFE_CLIPS` → `ui/media/hilfe/*.mp4` (aus `gps-studio-web/assets/hilfe/clips`,
@@ -9628,8 +9657,9 @@ kann es verfeinern und dann direkt rendern oder als Projekt übernehmen“ — V
 - **Wie die iPhone-App (01.11.2026):** Reiter Format mit `[data-va-aufl-w]` (`w.qualitaet` 1080/1440/4k, `QUALI_FAKTOR`,
   Kanten gerade gerundet) und `[data-va-fps-w]` (`w.fps` 25/30/60 → `fps` im Patch), Anzeige `#va-ausgabe`; beim Öffnen aus
   dem Projekt (Kante ≥ 2400 = 1440p) gelesen. Reiter Video: `#va-logo-an` / `[data-va-logo-w]` → `einblendungen()` lässt den
-  Logo-Container weg bzw. setzt `anker` tl/tc/tr (Übersichtskarte dann `tl`). Achtung: ohne Wasserzeichen in den Vorgaben
-  nimmt `_schnell_logo_bild` (app.py) den Logo-Container ohnehin heraus. Reiter Infos: „Wichtige Orte unterwegs“
+  Logo-Container weg bzw. setzt `anker` tl/tc/tr (Übersichtskarte dann `tl`). Seit v0.9.887 entscheidet allein der
+  Schalter: `schnellvideo_uebernehmen` fällt ohne Wasserzeichen in den Vorgaben auf `@lockup-white` zurück (vorher flog der
+  Logo-Container bei jedem Schreiben raus, weil `DEFAULT_SETTINGS` keinen Schlüssel `watermark` kennt). Reiter Infos: „Wichtige Orte unterwegs“
   (`#va-orte-an`, `#va-orte-text`): beim Start `highlights_vorschlaege(pfad, [], {orte: true})` (Overpass/Ortsdaten-Kacheln,
   dauert), `orteGewaehlt()` = max(2, Länge/8) Orte, Pass vor Stadt vor Dorf (`rang`), ≥ 6 % auseinander, nicht < 4 %/> 96 %,
   nicht ±3 % um ein gewähltes Highlight; `window.__rzOrteSchild(v)` (animator/module.js, neben `_hlOrteRang`) baut das Schild

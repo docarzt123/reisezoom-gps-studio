@@ -4299,6 +4299,7 @@ button .rz-i + span, .rz-i + .rz-i-text { margin-left: 0.35em; }
 .va-rumpf .sv-titel-vorschlaege { margin-top: 8px; }
 .va-regler { width: 100%; accent-color: var(--accent); margin: 2px 0; }
 .va-regler-enden { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
+.va-nah-meter { font-size: 12.5px; margin: 2px 0 8px; }
 .va-regler-enden span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Musik */

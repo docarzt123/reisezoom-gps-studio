@@ -34,7 +34,9 @@ import math
 from pathlib import Path
 
 from typing import Optional
+from urllib.parse import urlsplit as _urlsplit
 
+from core import net as _net
 from core import kartenquellen as _kq   # 07.09.2026 — Quellen-Register (Lizenz, Nennung, Video-Freigabe, Prüfdatum)
 
 # ── Anbieter ────────────────────────────────────────────────────────────────
@@ -187,8 +189,7 @@ MAP_STYLES = {s["key"]: s["style_url"] for s in STYLES if s["provider"] == "mapb
 # bbox: (lon_min, lat_min, lon_max, lat_max). Kleinere Flächen (Bundesländer,
 # Stadtstaaten) stehen VOR den Ländern und gewinnen, weil `region_for_bbox`
 # nach Fläche sortiert. Alle Endpunkte am 03.09.2026 mit echten Kacheln
-# geprüft (z14, Bild nicht einfarbig). Hamburg fehlt: der katalogisierte
-# Dienst `HH_WMS_DOP20` antwortet 404.
+# geprüft (z14, Bild nicht einfarbig). Hamburg kam am 31.12.2026 dazu.
 #
 # Zwei Formen:
 #   "tiles": XYZ/WMTS-Vorlage mit {z}/{x}/{y}   (MapLibre + Leaflet direkt)
@@ -207,6 +208,13 @@ ORTHO_REGIONS = [
     {"id": "de-hb", "name": "Bremen", "country": "DE", "bbox": (8.48, 53.01, 8.99, 53.61), "maxzoom": 20,
      "wms": _wms("https://geodienste.bremen.de/wms_dop20_2023", "DOP20_2023_HB,DOP20_2023_BHV"),
      "attribution": "Aerial imagery: Landesamt GeoInformation Bremen (CC BY 4.0)"},
+    # 31.12.2026 — TIME=2024 ist Pflicht: nur dieser Jahrgang ist frei (dl-de/by-2-0) UND aktuell; belaubt 2022 (Airbus)
+    # hat eine geschlossene Lizenz. Der Dienst lässt beim Verkleinern Pixel aus → bis z15 größer anfordern.
+    {"id": "de-hh", "name": "Hamburg", "country": "DE", "bbox": (9.72, 53.39, 10.33, 53.75), "maxzoom": 20,
+     "wms": _wms("https://geodienste.hamburg.de/wms_dop_zeitreihe_belaubt?TIME=2024", "dop_zeitreihe_belaubt", "image/png"),
+     "scale_z": 14, "fein_bis": 15, "ipv4": True,
+     "tiefen": 34,   # Alster und Fleete sind im Original fast schwarz (tileproxy.tiefen_aufhellen)
+     "attribution": "Aerial imagery: Freie und Hansestadt Hamburg, LGV (dl-de/by-2-0)"},
     {"id": "de-sl", "name": "Saarland", "country": "DE", "bbox": (6.36, 49.11, 7.40, 49.64), "maxzoom": 20,
      "wms": _wms("https://geoportal.saarland.de/freewms/truedop", "sl_dop20_rgb"),
      "attribution": "Aerial imagery: LVGL Saarland (dl-de/by-2-0)"},
@@ -360,6 +368,8 @@ for _r in ORTHO_REGIONS:
     _n = _kq.nennung(_r["id"])
     if _n:
         _r["attribution"] = "Aerial imagery: " + _n
+    if _r.get("ipv4") and _r.get("wms"):   # Dienst antwortet über IPv6 nicht (core/net.ipv4_zuerst)
+        _net.ipv4_zuerst(_urlsplit(_r["wms"]["base"]).hostname)
 
 
 # ── Weltweiter Untergrund für die Orthofotos ────────────────────────────────
@@ -496,10 +506,8 @@ def bbox_tuple(bbox) -> Optional[tuple]:
 # Gebiete, die im Rechteck eines Landesdienstes liegen, aber KEINE Luftbilder
 # liefern (durchsichtig → Blue Marble). Die Karte sagt es dann klar, statt
 # dass Tester rätseln („Satellit fehlt in meinem Fall die Kachel Hamburg").
-KNOWN_GAPS = [
-    {"id": "de-hh", "name": "Hamburg", "bbox": (9.73, 53.39, 10.33, 53.74),
-     "reason": "Der Luftbild-Dienst der Stadt Hamburg ist abgeschaltet (alle bekannten Adressen 404, Stand 04.09.2026)."},
-]
+# Hamburg stand hier bis zum 31.12.2026 (alter Dienst abgeschaltet), jetzt mit der DOP-Zeitreihe dabei.
+KNOWN_GAPS: list[dict] = []
 
 # 12.10.2026 (Web-Version, Marc: „weglassen“) — Luftbild-Länder, deren Freigabe für Videos im Quellen-Register nicht
 # geklärt („unknown“) oder verneint („false“) ist, benutzt die App nicht: Vorschau und Video zeigen dort den Untergrund

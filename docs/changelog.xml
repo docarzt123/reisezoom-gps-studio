@@ -5,8 +5,21 @@
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html</link>
 <description>Was sich in jeder Version von GPS Studio ändert.</description>
 <language>de</language>
-<lastBuildDate>Thu, 31 Dec 2026 14:53:38 +0000</lastBuildDate>
+<lastBuildDate>Fri, 01 Jan 2027 12:58:52 +0000</lastBuildDate>
 <atom:link href="https://reisezoom.com/downloads/gps-studio/latest/changelog.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>v0.9.887</title>
+<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-887</link>
+<guid isPermaLink="false">gps-studio-v0.9.887</guid>
+<pubDate>Fri, 01 Jan 2027 12:00:00 +0000</pubDate>
+<description>Scharfe Luftbilder für Hamburg — „Satellit (kostenlos)“ zeigt in Hamburg jetzt die amtlichen Luftbilder der Stadt von 2024 statt des groben Satellitenbilds. Du siehst Häuser, Straßen und den Hafen auch aus der Nähe. Die Quelle steht im Video, veröffentlichen darfst du es.
+
+„Dicht hinterher“ bleibt auch bei langen Touren nah dran — Bei einer langen Tour in einem kurzen Video flog die Kamera bisher viele Kilometer hinter dem Laufpunkt. Jetzt bleibt sie deutlich näher. Unter dem Regler steht, wie weit sie weg ist.
+
+Keine schwarzen Videos mehr bei wenig Arbeitsspeicher — Wird das Bild beim Rendern plötzlich schwarz, startet GPS Studio die Grafik neu und macht an derselben Stelle weiter.
+
+Kein Kamerasprung nach dem ersten Bild — War der Rechner stark ausgelastet, konnte die Kamera im ersten Bild auf der falschen Höhe stehen und danach springen. Jetzt wartet GPS Studio, bis die Höhe stimmt.</description>
+</item>
 <item>
 <title>v0.9.886</title>
 <link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-886</link>
@@ -229,19 +242,6 @@ Die Zeitleiste klappt nichts mehr von selbst zu — Wer die Kamera-Spuren aufkla
 Video-Assistent behält deine Änderungen an den Einblendungen — Der Assistent trägt jede Wahl sofort ins Projekt ein und baute dabei alle Einblendungen neu aus der Vorlage. Wer im Vorschaubild einen Text geändert, eine Box verschoben, eine eigene Einblendung angelegt oder eine gelöscht hatte, verlor das beim nächsten Klick im Assistenten. Jetzt gilt immer die neueste Änderung: Was du von Hand geändert hast, bleibt, außer du änderst im Assistenten genau das noch einmal, zum Beispiel den Titel, das Format oder den Stil. Eigene Einblendungen bleiben immer, gelöschte kommen nicht von allein zurück.
 
 Beim Start den ganzen Bildschirm nutzen — Neu in den Einstellungen unter „Allgemein“: Das Fenster öffnet maximiert. Unter Windows ist das von Haus aus an, auf dem Mac aus. Ausgeschaltet öffnet das Fenster so groß und dort, wo du es zuletzt hattest.</description>
-</item>
-<item>
-<title>v0.9.863</title>
-<link>https://reisezoom.com/downloads/gps-studio/latest/changelog.html#v0-9-863</link>
-<guid isPermaLink="false">gps-studio-v0.9.863</guid>
-<pubDate>Sun, 15 Nov 2026 12:00:00 +0000</pubDate>
-<description>Mehrere Fotos an einer Stelle — Fotos, die auf der Strecke dicht beieinander liegen, gehören jetzt zu einer Stelle (bis zu vier, in Aufnahme-Reihenfolge), genau wie in der iPhone-App. Bei „Groß mit Halt“ zeigt der Video-Assistent sie bei einem Stopp nacheinander: das erste 3 Sekunden, jedes weitere 2,5 Sekunden. Das Video wird um diese Zeit länger, und der Assistent sagt, um wie viel. Die Kamera bleibt dabei stehen, nur das Bild in der großen Karte wechselt. Beim Sofortbild und bei Bild im Bild gibt es den neuen Schalter „Als Collage zeigen“: zwei Fotos nebeneinander, drei als ein großes und zwei kleine, vier im Raster. In der Timeline kannst du im Schild-Editor unter „Weitere Fotos an dieser Stelle“ Fotos dazunehmen, entfernen oder als Collage zeigen.
-
-Web-Karte: Klick auf einen Track zeigt erst ein Schild — Bisher sprang die Karte beim Klick auf einen Track sofort auf die verlinkte Seite. Jetzt erscheint wie bei den Pins ein Schild mit dem Namen der Tour und „Zur Tour →“, erst dieser Link öffnet die Seite. Das hilft vor allem auf dem Handy, wo man eine Linie antippt, um zu sehen, was sie ist. Wer lieber direkt springt, stellt „Klick auf einen Track“ auf „öffnet den Link sofort“.
-
-Archiv „Zeile mit Kartenbild“ zeigt wieder alle Touren — Kacheln und Liste laden beim Scrollen weitere Touren nach, die Zeilen-Ansicht hörte nach den ersten 200 auf. Bei einem Schlagwort mit mehr Touren erschienen und markierten sich deshalb nur die ersten 200, auch mit Shift-Klick von der ersten bis zur letzten. Jetzt lädt auch die Zeilen-Ansicht beim Scrollen nach.
-
-Web-Karte zeigt unter Windows nicht mehr den ganzen Dateipfad — Beim Darüberfahren und im Schild einer exportierten Karte stand statt des Tournamens der ganze Pfad („C:\Users\…\Tour“). Jetzt steht dort nur der Name. Bestehende Karten werden beim nächsten Export automatisch richtig. Dieselbe Korrektur gilt für Dateinamen an anderen Stellen der App.</description>
 </item>
 </channel>
 </rss>

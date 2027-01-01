@@ -14,6 +14,37 @@ Bei jeder neuen Version:
 
 ## [Unreleased]
 
+## [0.9.887] – 2027-01-01
+
+### Added
+- **Official aerial imagery for Hamburg.** "Satellite (free)" now shows the city's own aerial photos (2024, 20 cm) instead of the
+  coarse satellite image. The source is credited in the video, videos may be published.
+
+### Fixed
+- **Maps no longer stall when a map service announces an IPv6 address that does not answer.** Affects Hamburg: a tile took up to
+  30 seconds, now a fraction of a second.
+- **"Close behind" really stays close on long tours.** The distance grew with the length of the tour per second of video: 38 km in
+  8 seconds put the camera 10.5 km behind the dot. Above 1.5 km it now grows only slowly (2.7 km in this case). Below the slider
+  you see how far behind the camera flies.
+- **No more black videos when the graphics run out of memory.** If the picture suddenly turns black during rendering, the render
+  browser restarts and continues at the same frame. If it stays black, the render stops with an explanation.
+- **No camera jump after the first frame.** On a very busy computer the first frame could be taken before the terrain height
+  below the camera was settled; the camera then jumped with the second frame.
+- **Video assistant: the logo switch works.** When the assistant wrote into an open project, the logo was always removed, whatever
+  the switch said.
+- **Video assistant: text colour follows the map style.** Dark text from "Topo" or "Treasure map" could stay on the satellite
+  image after switching back in the "Classic" style.
+- **Video assistant: "Follow (north up)" keeps its height.** With "Near" or "High" the camera moved another step with every
+  opening of the assistant; quick clicks could also mix up the height.
+- **Video assistant: photos you deselect leave the video.** The tile looked switched off, but the photo stayed in.
+- **Video assistant: the ride keeps its time when photos pause it.** Eight pausing instant photos left the route 4 seconds of a
+  33-second ride, "Long" pauses even less. Now at least half the time stays for the ride and the video gets longer instead; the
+  assistant says by how much. "Move in on the photos" off now also works for instant photos.
+- **Video assistant: "Vehicle" selects a vehicle right away**, "Like the map" also resets line style, shadow, trail and glow, and
+  with a video template the line colour and width shown are the ones used in the video.
+- **Video assistant: no more false warning about old zoom keyframes**, and "Beginning" and "End" are only shown where they have an
+  effect ("Fly along"). The report of the previous run disappears when the assistant is opened again.
+
 ## [0.9.886] – 2026-12-31
 
 ### Added
